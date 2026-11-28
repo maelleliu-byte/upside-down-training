@@ -318,6 +318,13 @@ nav.tabs button{font-size:11px;letter-spacing:-.01em}
 .toggle{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);margin-top:8px}
 .toggle input{width:20px;height:20px;min-height:0}
 </style>
+<style>
+html.ro nav.tabs .in{grid-template-columns:repeat(3,1fr)}
+html.ro .btn[data-tab=proto],html.ro [data-act=newtest]{display:none}
+html.ro nav.tabs button[data-tab=proto],html.ro nav.tabs button[data-tab=test],html.ro nav.tabs button[data-tab=suivi]{display:none}
+.mg{display:flex;gap:8px;margin-top:10px}.mg button{flex:1;min-height:44px;border:1px solid var(--line);border-radius:10px;font:600 14px var(--sg);color:var(--text);background:transparent}
+.mg button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+</style>
 <link rel="stylesheet" href="/charte-v2.css?v=2">
 </head>
 <body>
@@ -364,7 +371,7 @@ const ZONES=[
   {z:"Z1",n:"Récupération active",lo:45,hi:72,dom:"Modéré",dur:"plusieurs heures"}
 ];
 const store={sb:null,uid:null,sync:"wait",syncMsg:"",athletes:[],viewId:null,prs:[],gender:null,mod:"row",
-  tests:[],tab:"proto",d3:"",v3:"",d12:"",v12:"",tP:null,tT:"",ov:[],canVal:false,ef:[],busy:false,confirmDel:null,touched:false};
+  tests:[],tab:"proto",canMargin:false,ro:/[?&]ro=1/.test(location.search),selfName:"",d3:"",v3:"",d12:"",v12:"",tP:null,tT:"",ov:[],canVal:false,ef:[],busy:false,confirmDel:null,touched:false};
 
 function esc(s){return (s==null?"":String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;")}
 function num(s){if(s==null||s==="")return null;const n=parseFloat(String(s).replace(",",".").trim());return isFinite(n)?n:null}
@@ -431,7 +438,7 @@ function syncHTML(){const m={ok:["ok","Synchronisé"],err:["err",store.syncMsg||
   return `<span class="sync" id="sync"><span class="dot ${m[0]}"></span>${esc(m[1])}</span>`}
 async function loadAthletes(){try{const {data}=await store.sb.rpc("ef_my_athletes");store.athletes=(data||[]).sort((a,b)=>String(a.name).localeCompare(b.name,"fr"))}catch(e){store.athletes=[]}}
 function whoHTML(){
-  if(!store.athletes.length&&!store.viewId)return "";
+  if(store.ro||(!store.athletes.length&&!store.viewId))return "";
   const cur=store.viewId||"";
   return `<div class="who"><label class="f" for="who">Athlète testé</label><select id="who" data-who="1">
     <option value="">Moi</option>
@@ -457,7 +464,21 @@ function model(a3,a12){
   return {a3,a12,cp,wp:m.run?(a3-cp)*50:(a3-cp)*180,ratio:a12/a3*100};
 }
 function testsOf(k){return store.tests.filter(t=>t.modality===k).sort((a,b)=>String(a.date12>a.date3?a.date12:a.date3).localeCompare(String(b.date12>b.date3?b.date12:b.date3))||String(a.created_at).localeCompare(String(b.created_at)))}
-function asRef(t){const p=model(+t.value3,+t.value12);return Object.assign(p,{row:t,date:t.date12>t.date3?t.date12:t.date3})}
+/* Marge de performance (coach) : % ajouté au test 3′ et/ou 12′ ; value3 / value12 restent les valeurs saisies */
+function asRef(t){const j3=+t.adj3||0,j12=+t.adj12||0;const p=model(+t.value3*(1+j3/100),+t.value12*(1+j12/100));return Object.assign(p,{row:t,date:t.date12>t.date3?t.date12:t.date3,raw3:+t.value3,raw12:+t.value12,adj3:j3,adj12:j12})}
+const MARGE=5;
+function margeTxt(p,m){const l=[];if(p.adj3)l.push("3′ +"+fr(p.adj3,0)+" % ("+valTxtM(p.raw3,m)+" → "+valTxtM(p.a3,m)+")");if(p.adj12)l.push("12′ +"+fr(p.adj12,0)+" % ("+valTxtM(p.raw12,m)+" → "+valTxtM(p.a12,m)+")");return l.join(" · ")}
+function margeHTML(src){
+  const m=mod();if(!src||!src.row)return "";
+  const on=!!(src.adj3||src.adj12);
+  if(store.ro||!store.canMargin)return on?`<div class="banner">Marge de performance appliquée : ${esc(margeTxt(src,m))}.</div>`:"";
+  return `<div class="card" style="margin-top:12px"><div class="eyebrow" style="margin:0">Marge de performance</div>
+    <p class="hint" style="margin:4px 0 0">L'athlète avait de la marge sur un test : +${MARGE} % sur le résultat. ${RC()}, réserve, zones, fiches et formules Séance+ sont recalculées.</p>
+    <div class="mg" role="group" aria-label="Marge de performance">
+      <button data-marge="3" aria-pressed="${!!src.adj3}" ${store.busy?"disabled":""}>Test 3′ +${MARGE} %</button>
+      <button data-marge="12" aria-pressed="${!!src.adj12}" ${store.busy?"disabled":""}>Test 12′ +${MARGE} %</button></div>
+    ${on?`<p class="hint" style="margin:8px 0 0">Appliquée : ${esc(margeTxt(src,m))}. Saisi : ${valTxtM(src.raw3,m)} / ${valTxtM(src.raw12,m)}.</p>`:""}</div>`;
+}
 function reference(){const l=testsOf(store.mod);return l.length?asRef(l[l.length-1]):null}
 function draft(){return model(num(store.v3),num(store.v12))}
 /* tests 3′ / 12′ saisis en séance (PR) : secondaires */
@@ -487,7 +508,7 @@ function curve(list){
 }
 
 /* ---------- vues ---------- */
-function modChips(){return `<div class="chips" role="group" aria-label="Modalité">${MODS.map(x=>`<button data-mod="${x.k}" aria-pressed="${x.k===store.mod}">${esc(x.label)}</button>`).join("")}</div>`}
+function modChips(){const L=store.ro?MODS.filter(x=>x.k===store.mod||store.tests.some(t=>t.modality===x.k)||store.prs.some(p=>p.mv===x.mv&&/test/i.test(p.format))):MODS;return `<div class="chips" role="group" aria-label="Modalité">${L.map(x=>`<button data-mod="${x.k}" aria-pressed="${x.k===store.mod}">${esc(x.label)}</button>`).join("")}</div>`}
 function title(eb,h){return `<div class="titlerow" style="align-items:flex-start"><div><div class="eyebrow">${eb}</div><h1>${h}</h1></div>${themeHTML()}</div>`}
 const RC=()=>mod().run?"VC":"PC";
 function viewProto(){
@@ -539,13 +560,13 @@ function liveFit(p){
 const ZCOL={Z5:"#C24A3D",Z4:"#D98A2B",Z3:"#C9A93A",Z2:"#1E8F55",Z1:"#3F7FBF"};
 /* Fiche exportée : palette officielle UDT (même rendu que les autres fiches de zones) */
 const ZEXP={Z5:"#E5483B",Z4:"#F58A1F",Z3:"#E8C21C",Z2:"#22B35E",Z1:"#3B8FEA"};
-function athleteName(){const a=store.athletes.find(x=>x.id===store.viewId);return a?a.name:""}
+function athleteName(){if(store.ro)return store.selfName;const a=store.athletes.find(x=>x.id===store.viewId);return a?a.name:""}
 function pcExport(){
   const m=mod(),p=srcProfile();if(!p)return null;
   const R=m.run?"Vitesse Critique":"Puissance Critique";
   const val=v=>m.run?fr(v,1)+" km/h":Math.round(v)+" W";
   const refs=[[R,val(p.cp)+(m.run?" · "+mmss(allure(p.cp))+"/km":m.p500?" · "+mmss(pace500(p.cp))+"/500m":"")],[m.run?"D′":"W′",m.run?Math.round(p.wp)+" m":fr(p.wp/1000,1)+" kJ"]];
-  if(p.a3&&p.a12)refs.push(["Tests 3′ / 12′",(m.run?fr(p.a3,1)+" / "+fr(p.a12,1)+" km/h":Math.round(p.a3)+" / "+Math.round(p.a12)+" W")]);
+  if(p.a3&&p.a12)refs.push(["Tests 3′ / 12′",(m.run?fr(p.a3,1)+" / "+fr(p.a12,1)+" km/h":Math.round(p.a3)+" / "+Math.round(p.a12)+" W")+(p.adj3||p.adj12?" (marge "+[p.adj3?"3′ +"+fr(p.adj3,0)+" %":"",p.adj12?"12′ +"+fr(p.adj12,0)+" %":""].filter(Boolean).join(", ")+")":"")]);
   return {kind:"Zones d'intensité · "+(m.run?"VC":"PC"),theme:"teal",logo:(window.udtZonesExport&&udtZonesExport.logo)||"",title:m.run?"Course à pied":m.mv,athlete:athleteName(),
     date:p.preview?"":p.fromPr?dateFR(p.date)+" (PR 3′ / 12′)":dateFR(p.date),refs,
     head:["Zone","% "+(m.run?"VC":"PC"),m.run?"Vitesse":"Puissance"],
@@ -565,7 +586,7 @@ async function openDossier(){
   udtDossier.open({type:"pc",athlete:nice,gender:store.gender,run:!!m.run,mv:m.mv,k:m.k,p500:!!m.p500,date:p.date||"",a3:p.a3,a12:p.a12,
     zones:zonesFor(m).map(z=>({z:z.z,lo:z.lo,hi:z.hi})),orient:orientPC(p)});
 }
-function srcProfile(){const ref=reference();if(ref)return ref;const pr=prModel();if(pr)return Object.assign({},pr,{fromPr:true,date:pr.b12.date>pr.b3.date?pr.b12.date:pr.b3.date});const d=draft();return d.err?null:Object.assign(d,{preview:true})}
+function srcProfile(){const ref=reference();if(ref)return ref;const pr=prModel();if(pr)return Object.assign({},pr,{fromPr:true,date:pr.b12.date>pr.b3.date?pr.b12.date:pr.b3.date});if(store.ro)return null;const d=draft();return d.err?null:Object.assign(d,{preview:true})}
 
 /* Résumé dans le Profil + onglet Orientation (dernier onglet) */
 function oriSummary(o){
@@ -641,7 +662,7 @@ function viewProfil(){
     return h;
   }
   const e=energy(src.ratio);
-  h+=src.fromPr?`<div class="banner warn">Pas encore de test standardisé : calculs à partir des tests saisis dans les PR (3′ du ${esc(dateFR(src.b3.date))}, 12′ du ${esc(dateFR(src.b12.date))}).</div>`:src.preview?`<div class="banner warn">Aperçu du test en cours : <b>pas encore enregistré</b>.</div>`:`<p class="lede">Profil de référence : test standardisé du ${esc(dateFR(src.row.date3))} (3′) et du ${esc(dateFR(src.row.date12))} (12′).</p>`;
+  h+=src.fromPr?`<div class="banner warn">Pas encore de test standardisé : calculs à partir des tests saisis dans les PR (3′ du ${esc(dateFR(src.b3.date))}, 12′ du ${esc(dateFR(src.b12.date))}).</div>`:src.preview?`<div class="banner warn">Aperçu du test en cours : <b>pas encore enregistré</b>.</div>`:`<p class="lede">Profil de référence : test standardisé du ${esc(dateFR(src.row.date3))} (3′) et du ${esc(dateFR(src.row.date12))} (12′).</p>`+margeHTML(src);
   h+=`<div class="kpis" style="margin-top:12px">
     <div class="card kpi main"><div><span>${m.run?"Vitesse critique":"Puissance critique"}</span><b>${m.run?fr(src.cp,1):Math.round(src.cp)} <small style="font-size:16px">${unitOf(m)}</small></b></div>${subTxt(src.cp)?`<div class="r"><b>${subTxt(src.cp)}</b><span>${m.run?"allure":"au 500 m"}</span></div>`:""}</div>
     <div class="card kpi"><b>${m.run?Math.round(src.wp)+" m":fr(src.wp/1000,1)+" kJ"}</b><span>${m.run?"D′":"W′"} (réserve)</span></div>
@@ -654,7 +675,7 @@ function viewProfil(){
   <p class="hint" style="margin:8px 0 0"><b>${esc(e.label)}</b> : ${esc(e.tip)} Seuils ${store.gender==="female"?"femme":"homme"}.</p></div>`;
   h+=oriSummary(orientPC(src));
   if(pr&&!src.fromPr)h+=secondaryHTML(pr,src);
-  if(src.fromPr)h+=`<button class="btn full" style="margin-top:12px" data-act="tab" data-tab="proto">Faire le test standardisé</button>`;
+  if(src.fromPr&&!store.ro)h+=`<button class="btn full" style="margin-top:12px" data-act="tab" data-tab="proto">Faire le test standardisé</button>`;
   h+=sustainHTML(src);
   h+=`<button class="btn primary full" style="margin-top:14px" data-act="tab" data-tab="zones">Voir les zones →</button>`;
   return h;
@@ -686,7 +707,7 @@ function viewZones(){
   let h=`${title("Zones d'intensité","Zones <span class=\"ac\">"+RC()+"</span> · "+esc(m.label))}<div style="margin-top:12px">${modChips()}</div>`;
   if(!src)return h+`<div class="empty">Ni test standardisé, ni tests 3′ / 12′ dans les PR pour cette modalité.</div>`;
   const p=src;
-  h+=`<p class="lede">${src.fromPr?"Pas de test standardisé : calculées sur les tests 3′ / 12′ saisis dans les PR.":src.preview?"Test en cours (non enregistré).":"Calculées sur le test standardisé du "+esc(dateFR(src.date))+"."} % de la ${RC()}.</p>`;
+  h+=`<p class="lede">${src.fromPr?"Pas de test standardisé : calculées sur les tests 3′ / 12′ saisis dans les PR.":src.preview?"Test en cours (non enregistré).":"Calculées sur le test standardisé du "+esc(dateFR(src.date))+"."} % de la ${RC()}.</p>`+(src.adj3||src.adj12?`<div class="banner">Marge de performance : ${esc(margeTxt(src,m))}.</div>`:"");
   const f=m.run?"VITESSE CRITIQUE":"PUISSANCE CRITIQUE";
   const fx=pc=>`${pc}%|${f}|${m.tok}|`;
   h+=`<div class="card zl">
@@ -697,10 +718,11 @@ function viewZones(){
       return `<div class="zr"><div class="zh"><b class="zn z${z.z.slice(1)}">${z.z}</b><span class="znm">${esc(z.n)}${z.custom?' <span class="cust">validée EF</span>':""}</span><span class="zp">${z.hi?z.lo+"–"+z.hi:"&gt; "+z.lo} %</span></div>
         <div class="zv"><b>${v}</b>${sp?`<span>${sp}</span>`:""}</div>
         <div class="pct">Domaine ${esc(z.dom.toLowerCase())} · ${esc(z.dur)}</div>
-        <button class="fx" data-copy="${esc(fo)}" title="Copier la formule">${esc(fo)}</button></div>`}).join("")}
-    <p class="hint" style="margin:10px 0 0">Touche une formule pour la copier, puis colle-la dans Séance+ : l'app calcule la cible de chaque athlète à partir de sa ${RC()} de référence (dernier test standardisé). Au-delà de la Z5, on travaille sur la réserve ${m.run?"D′":"W′"}.</p></div>`;
+        ${store.ro?"":`<button class="fx" data-copy="${esc(fo)}" title="Copier la formule">${esc(fo)}</button>`}</div>`}).join("")}
+    ${store.ro?"":`<p class="hint" style="margin:10px 0 0">Touche une formule pour la copier, puis colle-la dans Séance+ : l'app calcule la cible de chaque athlète à partir de sa ${RC()} de référence (dernier test standardisé). Au-delà de la Z5, on travaille sur la réserve ${m.run?"D′":"W′"}.</p>`}</div>`;
   h+=`<div class="exp"><button class="btn primary grow" data-act="exppng">Télécharger les zones</button><button class="btn ghost" data-act="expcsv">CSV</button></div>`;
   if(!p.preview&&window.udtDossier)h+=`<div class="exp"><button class="btn primary grow" data-act="dossier">Profil complet · fiches · séances clés</button></div><p class="hint" style="margin:6px 0 0">Profil complet en PDF, ou chaque fiche à part : zones, profil, orientation, et les 7 séances clés calculées sur ses résultats. Chaque fiche se partage (WhatsApp…) ou se télécharge.</p>`;
+  if(store.ro)return h;
   // calibrage EF (inchangé)
   {const rows=efRows(m,p.cp),pr=proposal(rows),o=ovFor(m.k),R=RC();
    const def=(m.run?ZONES:ZONES_ERG).find(z=>z.z==="Z2").hi;
@@ -772,7 +794,7 @@ async function load(){
     if(target()!==id)return;
     if(pc.error)throw pc.error;
     const data=pc.data;
-    store.prs=(data&&data.prs)||[];store.gender=data&&data.gender;store.ov=(data&&data.overrides)||[];store.canVal=!!(data&&data.can_validate);
+    store.prs=(data&&data.prs)||[];store.gender=data&&data.gender;store.ov=(data&&data.overrides)||[];store.canVal=!!(data&&data.can_validate);store.canMargin=!!(data&&data.can_margin);
     store.tests=(t&&t.data)||[];
     try{const ef=await store.sb.rpc("ef_profile",{p_athlete:id});
       store.ef=((ef&&ef.data)||[]).map(r=>{const e=r.ef||{},c=r.cfg||{};const x=Object.assign({},e,{mod:e.mod||c.mod||"autre",unit:e.unit||c.unit||"W"});return {date:r.date,title:r.title||"Séance",mod:x.mod,k:efCalc(x)}}).filter(r=>r.k)}catch(_){store.ef=[]}
@@ -799,6 +821,17 @@ async function del(id){
   if(error){setSync("err","Suppression impossible");render();return}
   store.touched=true;await load();
 }
+async function marge(k){
+  const src=reference();if(!src||!src.row||store.busy)return;
+  const t=src.row,a3=k==="3"?(src.adj3?0:MARGE):src.adj3,a12=k==="12"?(src.adj12?0:MARGE):src.adj12;
+  const p=model(+t.value3*(1+a3/100),+t.value12*(1+a12/100));
+  if(p.err){setSync("err",p.err);render();return}
+  store.busy=true;render();
+  const {error}=await store.sb.from("cp_tests").update({adj3:a3,adj12:a12,cp:+p.cp.toFixed(2),wprime:Math.round(p.wp),ratio:+p.ratio.toFixed(1)}).eq("id",t.id);
+  store.busy=false;
+  if(error){setSync("err","Enregistrement impossible");render();return}
+  store.touched=true;await load();
+}
 async function validate(v,n){
   if(store.busy)return;store.busy=true;render();
   const {error}=await store.sb.rpc("pc_validate_ef",{p_athlete:target(),p_mod:mod().k,p_z2hi:v,p_n:n||null});
@@ -820,6 +853,7 @@ document.addEventListener("click",e=>{
   if(a==="dossier"){openDossier();return}
   if(a==="newtest"){store.v3="";store.v12="";store.d3=today();store.d12="";saveDraft();store.tab="test";render();window.scrollTo(0,0);return}
   if(a==="del"){const id=t.dataset.id;if(store.confirmDel===id)del(id);else{store.confirmDel=id;render()}return}
+  if(t.dataset.marge){marge(t.dataset.marge);return}
   if(t.dataset.val||t.dataset.unval){validate(t.dataset.val?+t.dataset.val:null,+(t.dataset.n||0));return}
   if(t.dataset.copy){const s=t.dataset.copy;(navigator.clipboard?navigator.clipboard.writeText(s):Promise.reject()).then(()=>{t.classList.add("ok");setTimeout(()=>t.classList.remove("ok"),900)}).catch(()=>{});return}
   if(a==="theme"){document.documentElement.dataset.theme=t.dataset.v;try{localStorage.setItem("udt-vbt-theme",t.dataset.v)}catch(_){}render()}
@@ -837,6 +871,7 @@ document.addEventListener("change",e=>{
   if(d.tt){store.tT=e.target.value;render();return}
 });
 async function connect(){
+  if(store.ro){document.documentElement.classList.add("ro");if(!["profil","zones","orient"].includes(store.tab))store.tab="zones"}
   render();
   try{
     if(!window.supabase){setSync("none");render();return}
@@ -844,12 +879,14 @@ async function connect(){
     const {data:{session}}=await sb.auth.getSession();
     if(!session||!session.user){setSync("none","Connecte-toi à l’app UDT");render();return}
     store.sb=sb;store.uid=session.user.id;
-    await loadAthletes();
+    if(store.ro){try{const {data}=await sb.from("profiles").select("full_name").eq("id",store.uid).maybeSingle();store.selfName=String((data&&data.full_name)||"").toLowerCase().replace(/(^|[\s-])\S/g,c=>c.toUpperCase())}catch(_){}}
+    else await loadAthletes();
     const qa=new URLSearchParams(location.search).get("athlete");
-    if(qa&&qa!==store.uid)store.viewId=qa;
+    if(qa&&qa!==store.uid&&!store.ro)store.viewId=qa;
     const qs=new URLSearchParams(location.search),qm=qs.get("mod"),qt=qs.get("tab");
     if(qm&&MODS.some(m=>m.k===qm)){store.mod=qm;store.touched=true}
     if(qt&&["proto","test","profil","zones","suivi","orient"].includes(qt))store.tab=qt;
+    if(store.ro&&!["profil","zones","orient"].includes(store.tab))store.tab="zones";
     await load();
   }catch(e){setSync("err");render()}
 }

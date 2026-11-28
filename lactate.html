@@ -370,6 +370,11 @@ nav.tabs button{font-size:11px;letter-spacing:-.01em}
 .kpi.hero span{color:color-mix(in srgb,var(--accent-ink) 82%,transparent)}
 textarea.exp{font:400 12px ui-monospace,monospace;min-height:140px}
 </style>
+<style>
+html.ro nav.tabs .in{grid-template-columns:repeat(2,1fr)}
+html.ro nav.tabs button[data-tab=proto],html.ro nav.tabs button[data-tab=test],html.ro nav.tabs button[data-tab=profil],html.ro nav.tabs button[data-tab=suivi]{display:none}
+html.ro [data-act=newtest],html.ro .btn[data-tab=test],html.ro .btn[data-tab=proto]{display:none}
+</style>
 <link rel="stylesheet" href="/charte-v2.css?v=2">
 </head>
 <body>
@@ -398,7 +403,7 @@ function syncHTML(){const m={ok:["ok","Synchronisé"],err:["err",store.syncMsg||
   return `<span class="sync" id="sync"><span class="dot ${m[0]}"></span>${esc(m[1])}</span>`}
 async function loadAthletes(){try{const {data}=await store.sb.rpc("ef_my_athletes");store.athletes=(data||[]).sort((a,b)=>String(a.name).localeCompare(b.name,"fr"))}catch(e){store.athletes=[]}}
 function whoHTML(){
-  if(!store.athletes.length&&!store.viewId)return "";
+  if(store.ro||(!store.athletes.length&&!store.viewId))return "";
   const cur=store.viewId||"";
   return `<div class="who"><label class="f" for="who">Athlète testé</label><select id="who" data-who="1">
     <option value="">Moi</option>
@@ -431,7 +436,7 @@ const ZD=[
   ["Z6/7","Puissance","Capacité à générer de la puissance"]
 ];
 function emptyDraft(){return {method:"t20",p3:"",p12:"",p20:"",pct:"85",wt:"",la0:"",la:E12(),fc:E12(),rj:E12(),rc:E12(),rr:E12(),off:"0:00",end:"",s1o:"",s2o:"",plat:"",date:today(),hr:null,hrName:""}}
-const store={sb:null,uid:null,sync:"wait",syncMsg:"",athletes:[],viewId:null,tab:"proto",mod:"bike",tests:[],d:null,
+const store={sb:null,uid:null,sync:"wait",syncMsg:"",athletes:[],viewId:null,tab:"proto",ro:/[?&]ro=1/.test(location.search),selfName:"",mod:"bike",tests:[],d:null,
   fileErr:"",busy:false,confirmDel:null,copyMsg:"",copyOk:false,showExp:false,saveMsg:"",touched:false};
 const target=()=>store.viewId||store.uid;
 const mod=()=>MODS.find(m=>m.k===store.mod)||MODS[0];
@@ -590,7 +595,7 @@ function testsOf(k){return store.tests.filter(t=>t.modality===k).sort((a,b)=>Str
 function rowDraft(t){const d=Object.assign(emptyDraft(),t.data||{});if(d.hr5&&!d.hr){const h=[];d.hr5.forEach(v=>{for(let k=0;k<5;k++)h.push(v)});d.hr=h}return d}
 function source(){
   const dr=calc(store.d);
-  if(dr.ok)return {d:store.d,R:dr,draft:true};
+  if(dr.ok&&!store.ro)return {d:store.d,R:dr,draft:true};
   const l=testsOf(store.mod);
   if(l.length){const t=l[l.length-1],d=rowDraft(t);return {d,R:calc(d),draft:false,row:t}}
   return {d:store.d,R:dr,draft:true};
@@ -689,7 +694,7 @@ function chartLinear(R){
 
 /* ---------- vues ---------- */
 function title(eb,h){return `<div class="titlerow" style="align-items:flex-start"><div><div class="eyebrow">${eb}</div><h1>${h}</h1></div>${themeHTML()}</div>`}
-function modChips(){return `<div class="chips" role="group" aria-label="Modalité">${MODS.map(x=>`<button data-mod="${x.k}" aria-pressed="${x.k===store.mod}" class="${testsOf(x.k).length?"":"nodata"}">${esc(x.label)}</button>`).join("")}</div>`}
+function modChips(){const L=store.ro?MODS.filter(x=>x.k===store.mod||testsOf(x.k).length):MODS;return `<div class="chips" role="group" aria-label="Modalité">${L.map(x=>`<button data-mod="${x.k}" aria-pressed="${x.k===store.mod}" class="${testsOf(x.k).length?"":"nodata"}">${esc(x.label)}</button>`).join("")}</div>`}
 const NAME=LAC?"lactate":"RPE";
 function viewProto(){
   const d=store.d,R=calc(d),m=mod();
@@ -899,7 +904,7 @@ async function openDossier(){
   udtDossier.open({type:"seuils",lac:LAC,athlete:nice,mv:m.label,k:m.k,date:s.draft?(s.d.date||""):String(s.row.test_date||""),
     s1:R.s1,s2:R.s2,fcMax:R.fcMax,b:R.b,fcAt:R.fcAt,pts:R.pts,plat:s.d.plat,limiter:R.limiter,orient:orientHTML(R)});
 }
-function athleteName(){const a=store.athletes.find(x=>x.id===store.viewId);return a?a.name:""}
+function athleteName(){if(store.ro)return store.selfName;const a=store.athletes.find(x=>x.id===store.viewId);return a?a.name:""}
 function zonesExport(){
   const s=source(),R=s.R,m=mod();if(!R.thrOk)return null;
   const b=R.b,bpm=w=>{const f=R.fcAt(w);return isFinite(f)?Math.round(f):null};
@@ -1045,6 +1050,7 @@ document.addEventListener("change",e=>{
   if(ds.rr){render();return}
 });
 async function connect(){
+  if(store.ro){document.documentElement.classList.add("ro");store.tab="zones"}
   store.d=emptyDraft();render();
   try{
     if(!window.supabase){setSync("none");render();return}
@@ -1052,12 +1058,14 @@ async function connect(){
     const {data:{session}}=await sb.auth.getSession();
     if(!session||!session.user){setSync("none","Connecte-toi à l’app UDT");render();return}
     store.sb=sb;store.uid=session.user.id;
-    await loadAthletes();
+    if(store.ro){try{const {data}=await sb.from("profiles").select("full_name").eq("id",store.uid).maybeSingle();store.selfName=String((data&&data.full_name)||"").toLowerCase().replace(/(^|[\s-])\S/g,c=>c.toUpperCase())}catch(_){}}
+    else await loadAthletes();
     const qa=new URLSearchParams(location.search).get("athlete");
-    if(qa&&qa!==store.uid)store.viewId=qa;
+    if(qa&&qa!==store.uid&&!store.ro)store.viewId=qa;
     const qs=new URLSearchParams(location.search),qm=qs.get("mod"),qt=qs.get("tab");
     if(qm&&MODS.some(m=>m.k===qm)){store.mod=qm;store.touched=true}
     if(qt&&["proto","test","profil","zones","suivi","orient"].includes(qt))store.tab=qt;
+    if(store.ro&&!["zones","orient"].includes(store.tab))store.tab="zones";
     await load();
   }catch(e){setSync("err");render()}
 }
