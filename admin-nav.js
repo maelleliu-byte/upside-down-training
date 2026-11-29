@@ -408,12 +408,12 @@
   function applyLook(l) {
     var bg = globalBg(); if (!bg) return;
     var pr = PRESETS.find(function (p) { return p.id === l.preset; }) || (l.preset === 'none' ? null : PRESETS[1]);
-    var src = canLook() ? (l.img ? 'url("' + l.img + '")' : (pr && pr.css !== 'none' ? pr.css : null)) : null;
+    var src = canLook() ? (l.img && isAdm() ? 'url("' + l.img + '")' : (pr && pr.css !== 'none' ? pr.css : null)) : null;
     bg.classList.toggle('on', !!src);
     document.body.classList.toggle('anv-allbg', !!src);
     if (!src) return;
     var im = $('.anv-bg-img', bg), veil = $('.anv-bg-veil', bg);
-    if (l.img) {
+    if (l.img && isAdm()) {
       // photo : noir & blanc, flou et voile gris sombre
       im.style.inset = '-40px';
       im.style.backgroundImage = src;
@@ -468,20 +468,23 @@
   }
   function renderLook(msg) {
     var box = document.getElementById('anv-look'); if (!box || !_draft) return;
+    // Photo perso : réservée aux coachs (admin). Les athlètes n'ont que les fonds unis (aucun stockage).
+    var photo = isAdm();
+    if (!photo && _draft.img) { _draft.img = null; _draft._file = null; }
     var l = _draft, rd = readability(l);
     box.innerHTML =
       '<button type="button" class="anv-t" id="anv-t">MON FOND D\'ÉCRAN<span class="anv-chev" aria-hidden="true">▾</span></button>' +
       '<div class="anv-body">' +
-      '<div class="anv-sub">Visible uniquement par toi, dans toute l\'app (ordi et téléphone) ; personne d\'autre ne le voit. Sur téléphone, une photo verticale rend le mieux.</div>' +
+      '<div class="anv-sub">Visible uniquement par toi, dans toute l\'app (ordi et téléphone) ; personne d\'autre ne le voit.' + (photo ? ' Sur téléphone, une photo verticale rend le mieux.' : '') + '</div>' +
       '<div class="anv-pres">' +
         PRESETS.map(function (p) {
           return '<button type="button" class="anv-pre' + (!l.img && l.preset === p.id ? ' sel' : '') + '" data-p="' + p.id + '" style="' + (p.css !== 'none' ? 'background-image:' + NOISE.replace(/"/g, '&quot;') + ',' + p.css + ';background-size:180px 180px,100% 100%' : '') + '">' + p.label + '</button>';
         }).join('') +
-        '<label class="anv-pre' + (l.img ? ' sel' : '') + '" style="align-items:center;justify-content:center;text-align:center;' + (l.img ? 'background:url(&quot;' + l.img + '&quot;) center/cover;filter:grayscale(1)' : 'border-style:dashed;color:var(--muted)') + '">Ma photo<input type="file" accept="image/*" id="anv-file"></label>' +
+        (!photo ? '' : '<label class="anv-pre' + (l.img ? ' sel' : '') + '" style="align-items:center;justify-content:center;text-align:center;' + (l.img ? 'background:url(&quot;' + l.img + '&quot;) center/cover;filter:grayscale(1)' : 'border-style:dashed;color:var(--muted)') + '">Ma photo<input type="file" accept="image/*" id="anv-file"></label>') +
       '</div>' +
-      '<label class="anv-rg">Voile gris sombre (photo) : <b id="anv-v">' + l.veil + ' %</b><input type="range" min="0" max="85" value="' + l.veil + '" id="anv-veil"></label>' +
-      '<label class="anv-rg">Flou (photo) : <b id="anv-b">' + l.blur + ' px</b><input type="range" min="0" max="30" value="' + l.blur + '" id="anv-blur"></label>' +
-      (l.img ? '<div class="anv-crop" role="group" aria-label="Cadrage de la photo">' +
+      (!photo ? '' : '<label class="anv-rg">Voile gris sombre (photo) : <b id="anv-v">' + l.veil + ' %</b><input type="range" min="0" max="85" value="' + l.veil + '" id="anv-veil"></label>' +
+      '<label class="anv-rg">Flou (photo) : <b id="anv-b">' + l.blur + ' px</b><input type="range" min="0" max="30" value="' + l.blur + '" id="anv-blur"></label>') +
+      (photo && l.img ? '<div class="anv-crop" role="group" aria-label="Cadrage de la photo">' +
         '<div class="anv-crop-h"><b style="color:var(--text)">Cadrage</b> : fais glisser la photo dans un des aperçus, règle le zoom.</div>' +
         '<div class="anv-frames">' +
           '<div class="anv-fr"><div class="anv-frame anv-f-tel" data-fr="1"><div class="anv-fi"></div><div class="anv-fv"></div><div class="anv-fu"></div></div>TÉLÉPHONE</div>' +
@@ -491,12 +494,12 @@
         '<div><button type="button" class="anv-btn" id="anv-recenter">Recentrer</button></div>' +
       '</div>' : '') +
       '<div class="anv-row">' +
-        '<button type="button" class="anv-btn" id="anv-bw" aria-pressed="' + (l.bw ? 'true' : 'false') + '">Noir &amp; blanc : ' + (l.bw ? 'oui' : 'non') + '</button>' +
-        '<button type="button" class="anv-btn" id="anv-post">Style « post photo »</button>' +
+        (!photo ? '' : '<button type="button" class="anv-btn" id="anv-bw" aria-pressed="' + (l.bw ? 'true' : 'false') + '">Noir &amp; blanc : ' + (l.bw ? 'oui' : 'non') + '</button>' +
+        '<button type="button" class="anv-btn" id="anv-post">Style « post photo »</button>') +
         '<button type="button" class="btn-primary" id="anv-save" style="width:auto;padding:0 18px;min-height:40px">Enregistrer</button>' +
         '<span class="anv-msg" id="anv-msg">' + (msg || '') + '</span>' +
       '</div>' +
-      '<div class="anv-read" id="anv-read"><i style="background:' + rd[0] + '"></i>' + rd[1] + '</div>' +
+      (!photo ? '' : '<div class="anv-read" id="anv-read"><i style="background:' + rd[0] + '"></i>' + rd[1] + '</div>') +
       '</div>';
     var tt = $('#anv-t', box);
     tt.setAttribute('aria-expanded', box.classList.contains('anv-in-profil') ? (box.classList.contains('open') ? 'true' : 'false') : 'true');
@@ -510,6 +513,7 @@
     $$('.anv-pre[data-p]', box).forEach(function (b) {
       b.addEventListener('click', function () { _draft.preset = b.dataset.p; _draft.img = null; _draft._file = null; applyLook(_draft); renderLook(); });
     });
+    if (!photo) { $('#anv-save', box).addEventListener('click', save); return; }
     $('#anv-file', box).addEventListener('change', onFile);
     function live() {
       _draft.veil = +$('#anv-veil', box).value; _draft.blur = +$('#anv-blur', box).value;
@@ -592,6 +596,7 @@
   async function save() {
     var id = uid(); if (!id || typeof sb === 'undefined') return;
     renderLook('Enregistrement…');
+    if (!isAdm()) { _draft.img = null; _draft._file = null; }
     var out = { preset: _draft.preset, veil: _draft.veil, blur: _draft.blur, bw: _draft.bw, img: _draft.img, px: crop(_draft).x, py: crop(_draft).y, zoom: crop(_draft).z };
     try {
       if (_draft._file) {
