@@ -438,9 +438,9 @@ function buildSeparatorCard(s){
 // CALCUL AUTOMATIQUE DES CHARGES & ALLURES
 function _kmhToPaceStr(kmh){
   if(!kmh||kmh<=0)return '';
-  const secPerKm=3600/kmh;
+  const secPerKm=Math.round(3600/kmh);
   const m=Math.floor(secPerKm/60);
-  const s=Math.round(secPerKm%60);
+  const s=secPerKm%60;
   return `${m}:${String(s).padStart(2,'0')}/km`;
 }
 function _extractRunDistanceKm(fmt){
@@ -459,9 +459,9 @@ function _formatChargeForMovement(mvt,bestPR,pct){
   const mode=getPRModeFor(mvt,fmt);
   if(mode==='run'){
     // bestPR.value stocké en km/h
-    const targetKmh=Math.round((parseFloat(pct)/100)*bestPR.value*10)/10;
-    const pace=_kmhToPaceStr(targetKmh);
-    return `<span style="color:#2dd4bf">${pace}</span> <span style="opacity:.7;font-weight:400">(${String(targetKmh).replace('.',',')} km/h)</span>`;
+    // séances en allure uniquement
+    const pace=_kmhToPaceStr((parseFloat(pct)/100)*bestPR.value);
+    return `<span style="color:#2dd4bf">${pace}</span>`;
   }
   if(mode==='watt'){
     const target=Math.round((parseFloat(pct)/100)*bestPR.value);

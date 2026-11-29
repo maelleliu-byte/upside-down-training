@@ -301,14 +301,14 @@
     var at = function (pc) { return cp * pc / 100; };
     var main = function (v) { return run ? pace(v) + " /km" : Math.round(v) + " W"; };
     var rngMain = function (lo, hi) { return run ? pace(at(lo)) + " – " + pace(at(hi)) + " /km" : Math.round(at(lo)) + " – " + Math.round(at(hi)) + " W"; };
-    var rngSub = function (lo, hi) { return run ? fr(at(lo)) + "–" + fr(at(hi)) + " km/h" : d.p500 ? p500(at(lo)) + "–" + p500(at(hi)) + " /500m" : ""; };
+    var rngSub = function (lo, hi) { return run ? "" : d.p500 ? p500(at(lo)) + "–" + p500(at(hi)) + " /500m" : ""; };
     var sh = function (s) { return s.replace(" /km", "").replace(" W", ""); };
     var LAB = run ? "allure /km" : "puissance (W)", word = run ? "allure" : "puissance";
-    var val = function (pc) { return run ? fr(at(pc)) + " km/h" : Math.round(at(pc)) + " W"; };
+    var val = function (pc) { return run ? pace(at(pc)) : Math.round(at(pc)) + " W"; }, vu = run ? " /km" : "";
     var res = run ? Math.round(wp) + " m" : fr(wp / 1000) + " kJ", big = run ? wp > 250 : wp > 20000, small = run ? wp < 120 : wp < 10000;
     var ori = ei <= 1 ? { title: "Profil puissant : priorité à ta " + R,
         why: "Tu produis beaucoup sur 3′ grâce à ta réserve, mais ta " + R + " est basse par rapport à ce potentiel : tu t'uses vite dès que l'effort dure.",
-        prio: ["Monter ta " + R + " : volume en Z2 et blocs longs proches de ta " + R, "Tempo / seuil : 2 × 20′ à " + val(88) + "–" + val(95) + ", puis 4 × 10′ à " + val(95) + "–" + val(100), "Ta réserve s'entretient avec une séance courte par semaine, pas plus"] }
+        prio: ["Monter ta " + R + " : volume en Z2 et blocs longs proches de ta " + R, "Tempo / seuil : 2 × 20′ à " + val(88) + "–" + val(95) + vu + ", puis 4 × 10′ à " + val(95) + "–" + val(100) + vu, "Ta réserve s'entretient avec une séance courte par semaine, pas plus"] }
       : ei >= 3 ? { title: "Profil endurant : développer ta réserve",
         why: "Ta " + R + " est haute par rapport à ton 3′ : tu tiens longtemps, mais tu manques de « carburant » au-dessus de ta " + R + " pour les attaques, les relances et les fins de course.",
         prio: ["Travail au-dessus de ta " + R + " (domaine sévère) : 1 à 2 séances par semaine", "Intervalles courts et VO2max, sprints, et force-vitesse en salle", "Garder la Z2 pour ne pas perdre ta base"] }
@@ -322,8 +322,8 @@
       sub: (run ? "Course à pied" : (d.mv || "Ergo")) + (d.date ? " · test du " + dateFR(d.date) : ""),
       orient: ori,
       retest: "Nouveau test 3′ / 12′ pour mesurer la progression",
-      cards: run ? [[[main(cp), "vitesse critique ≈ S2 · " + fr(cp) + " km/h", S2C], [fr(ratio, 0) + " %", "ratio 12′ / 3′ · " + labs[ei].toLowerCase(), ACC]],
-        [["3′ · " + main(a3), "test 3′ · " + fr(a3, 2) + " km/h", CREAM], ["12′ · " + main(a12), "test 12′ · " + fr(a12, 2) + " km/h", CREAM]]]
+      cards: run ? [[[main(cp), "vitesse critique ≈ S2", S2C], [fr(ratio, 0) + " %", "ratio 12′ / 3′ · " + labs[ei].toLowerCase(), ACC]],
+        [["3′ · " + main(a3), "test 3′ · " + Math.round(a3 / 3.6 * 180) + " m", CREAM], ["12′ · " + main(a12), "test 12′ · " + Math.round(a12 / 3.6 * 720) + " m", CREAM]]]
         : [[[main(cp), "puissance critique ≈ S2" + (d.p500 ? " · " + p500(cp) + " /500m" : ""), S2C], [fr(ratio, 0) + " %", "ratio 12′ / 3′ · " + labs[ei].toLowerCase(), ACC]],
           [["3′ · " + main(a3), "test 3′", CREAM], ["12′ · " + main(a12), "test 12′", CREAM]]],
       gauge: { lo: 64, hi: 90, cuts: th, labs: labs, ei: ei, ratio: ratio, what: "Ratio 12′ / 3′ : " + fr(ratio, 0) + " %",
@@ -331,13 +331,13 @@
       zone: function (z) {
         if (z >= 6) return [run ? "< " + pace(a3) + " /km" : "effort max", run ? "plus vite que ton 3′" : "au-delà du 3′", ""];
         var lo = zr[z][0], hi = zr[z][1], pc = " · " + lo + (hi != null ? "–" + hi : "+") + " % " + R;
-        if (hi == null) return [run ? "< " + pace(at(lo)) + " /km" : "> " + Math.round(at(lo)) + " W", run ? "> " + fr(at(lo)) + " km/h" : d.p500 ? "< " + p500(at(lo)) + " /500m" : "", pc];
-        if (z === 1) return [run ? "> " + pace(at(hi)) + " /km" : "< " + Math.round(at(hi)) + " W", run ? "< " + fr(at(hi)) + " km/h" : d.p500 ? "> " + p500(at(hi)) + " /500m" : "", pc];
+        if (hi == null) return [run ? "< " + pace(at(lo)) + " /km" : "> " + Math.round(at(lo)) + " W", run ? "" : d.p500 ? "< " + p500(at(lo)) + " /500m" : "", pc];
+        if (z === 1) return [run ? "> " + pace(at(hi)) + " /km" : "< " + Math.round(at(hi)) + " W", run ? "" : d.p500 ? "> " + p500(at(hi)) + " /500m" : "", pc];
         return [rngMain(lo, hi), rngSub(lo, hi), pc];
       },
       courbeEy: "TON TEST · 3′ PUIS 12′ À FOND",
-      courbeCards: [["3′ · " + main(a3), run ? fr(a3, 2) + " km/h · " + Math.round(a3 / 3.6 * 180) + " m" : d.p500 ? p500(a3) + " /500m" : "", ACC],
-        ["12′ · " + main(a12), run ? fr(a12, 2) + " km/h · " + Math.round(a12 / 3.6 * 720) + " m" : d.p500 ? p500(a12) + " /500m" : "", ACC]],
+      courbeCards: [["3′ · " + main(a3), run ? Math.round(a3 / 3.6 * 180) + " m" : d.p500 ? p500(a3) + " /500m" : "", ACC],
+        ["12′ · " + main(a12), run ? Math.round(a12 / 3.6 * 720) + " m" : d.p500 ? p500(a12) + " /500m" : "", ACC]],
       courbeTxt: 'Ta <b style="color:' + S2C + '">' + (run ? "vitesse" : "puissance") + " critique</b> se rapproche de ton S2.<br><span class=\"uacc\">Au-dessus, l'effort devient vite limité dans le temps.</span>",
       courbeFoot: "",
       courbe: function () {

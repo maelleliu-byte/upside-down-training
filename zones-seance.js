@@ -131,7 +131,7 @@
     }
     var lo = c.v * pct[0] / 100, hi = pct[1] ? c.v * pct[1] / 100 : null;
     return { lo: lo, hi: hi, unit: run ? 'km/h' : 'W', fcAt: null,
-      src: (run ? 'VC' : 'PC') + ' ' + (run ? fr(c.v, 1) + ' km/h' : Math.round(c.v) + ' W') + (c.std ? ' · test standardisé' : ' · PR 3′/12′') };
+      src: (run ? 'VC' : 'PC') + ' ' + (run ? mmss(3600 / c.v) + ' /km' : Math.round(c.v) + ' W') + (c.std ? ' · test standardisé' : ' · PR 3′/12′') };
   }
   function dateFR(iso) {
     if (!iso) return '';
@@ -234,7 +234,6 @@
     if (b.unit === 'km/h') {
       // allure en premier (teal), dans le même ordre que la vitesse : vitesse basse ↔ allure lente
       v = b.hi == null ? '&lt; ' + mmss(3600 / b.lo) + ' /km' : mmss(3600 / b.lo) + ' – ' + mmss(3600 / b.hi) + ' /km';
-      sub = b.hi == null ? '&gt; ' + fr(b.lo, 1) + ' km/h' : fr(b.lo, 1) + ' – ' + fr(b.hi, 1) + ' km/h';
     } else {
       v = b.lo == null ? '&lt; ' + Math.round(b.hi) + ' W' : b.hi == null ? '&gt; ' + Math.round(b.lo) + ' W' : Math.round(b.lo) + ' – ' + Math.round(b.hi) + ' W';
       if (mod === 'row' || mod === 'ski') sub = b.lo == null ? '&gt; ' + mmss(pace500(b.hi)) + ' /500m' : b.hi == null ? '&lt; ' + mmss(pace500(b.lo)) + ' /500m' : mmss(pace500(b.hi)) + ' – ' + mmss(pace500(b.lo)) + ' /500m';
