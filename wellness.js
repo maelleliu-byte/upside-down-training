@@ -4957,7 +4957,7 @@ async function claimFreeAccess(programmeId){
           btn.className = 'cycle-to-perso-btn';
           btn.title = "Envoyer vers l'espace perso d'un athlète";
           btn.innerHTML = '→ Perso';
-          btn.style.cssText = 'display:block;margin:3px auto 0;padding:2px 7px;font-size:10px;font-weight:700;background:var(--card2);border:1px solid #e8ff47;color:#e8ff47;border-radius:5px;cursor:pointer;white-space:nowrap;letter-spacing:.5px';
+          btn.style.cssText = 'display:block;margin:3px auto 0;padding:2px 7px;font-size:10px;font-weight:700;background:var(--card2);border:1px solid var(--accent);color:var(--accent);border-radius:5px;cursor:pointer;white-space:nowrap;letter-spacing:.5px';
           btn.addEventListener('click', (e) => { e.stopPropagation(); transferCycleToPerso(wk, di); });
           th.appendChild(btn);
         });
@@ -5487,7 +5487,7 @@ async function claimFreeAccess(programmeId){
     box.innerHTML = formats.map(f =>
       `<button type="button" class="coach-pr-fmt" data-fmt="${escapeHtml(f)}" style="padding:6px 13px;border-radius:20px;cursor:pointer;font-family:inherit;font-size:12px;font-weight:700;
         border:1.5px solid ${f===sel?'var(--accent)':'var(--border2)'};
-        background:${f===sel?'rgba(232,255,71,.10)':'transparent'};
+        background:${f===sel?'color-mix(in srgb,var(--accent) 10%,transparent)':'transparent'};
         color:${f===sel?'var(--accent)':'var(--muted)'}">${escapeHtml(f)}</button>`
     ).join('');
     box.querySelectorAll('.coach-pr-fmt').forEach(b=>{

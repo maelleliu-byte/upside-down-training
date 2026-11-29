@@ -90,7 +90,7 @@ function _showPRToast(movementName, value) {
     position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(0.5);
     z-index:10000;background:var(--card2);border:2px solid var(--accent);
     border-radius:20px;padding:24px 32px;text-align:center;
-    box-shadow:0 0 40px rgba(232,255,71,0.3);
+    box-shadow:0 0 40px color-mix(in srgb,var(--accent) 30%,transparent);
     transition:transform 0.4s cubic-bezier(0.34,1.56,0.64,1),opacity 0.3s;
     opacity:0;color:var(--text);max-width:260px;
   `;
@@ -297,8 +297,8 @@ function renderBadgesOnProfil() {
         const unlocked = !!stored[b.id];
         return `<div title="${b.name}: ${b.desc}" style="
           display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;
-          background:${unlocked ? 'rgba(232,255,71,0.06)' : 'var(--card2)'};
-          border:1px solid ${unlocked ? 'rgba(232,255,71,0.25)' : 'var(--border)'};
+          background:${unlocked ? 'color-mix(in srgb,var(--accent) 6%,transparent)' : 'var(--card2)'};
+          border:1px solid ${unlocked ? 'color-mix(in srgb,var(--accent) 25%,transparent)' : 'var(--border)'};
           border-radius:12px;cursor:default;
           filter:${unlocked ? 'none' : 'grayscale(1)'};
           opacity:${unlocked ? '1' : '0.4'};

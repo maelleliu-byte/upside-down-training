@@ -62,7 +62,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--black);color:var(--text);
 
 /* COMMON */
 .badge{display:inline-flex;align-items:center;padding:4px 10px;border-radius:6px;font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase}
-.badge-wod{background:rgba(232,255,71,.12);color:var(--accent)}
+.badge-wod{background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent)}
 .badge-strength{background:rgba(255,68,68,.12);color:var(--red)}
 .badge-skill{background:rgba(71,200,255,.12);color:var(--blue)}
 .badge-warmup{background:rgba(255,140,71,.12);color:var(--orange)}
@@ -102,7 +102,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 .day-strip::-webkit-scrollbar{display:none}
 .day-pill{flex-shrink:0;display:flex;flex-direction:column;align-items:center;padding:8px 12px;border-radius:10px;border:1.5px solid var(--border);background:var(--card);cursor:pointer;transition:all .2s;min-width:46px}
 .day-pill.has-content::after{content:'';width:4px;height:4px;border-radius:50%;background:var(--accent);margin-top:3px;display:block}
-.day-pill.active{border-color:var(--accent);background:rgba(232,255,71,.08)}
+.day-pill.active{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
 .day-name{font-size:9px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
 .day-num{font-family:'Bebas Neue',sans-serif;font-size:20px;line-height:1.1;margin-top:1px}
 .day-pill.active .day-name,.day-pill.active .day-num{color:var(--accent)}
@@ -113,7 +113,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 .day-pill.day-pick-trigger:hover{border-color:var(--accent);color:var(--accent)}
 .day-pill.day-pick-trigger .pick-cal{font-size:14px;line-height:1}
 .day-pill.day-pick-trigger .pick-arrow{font-size:10px;line-height:1;margin-top:2px;opacity:.7}
-.day-pill.day-pick-trigger.open{border-color:var(--accent);color:var(--accent);background:rgba(232,255,71,.08)}
+.day-pill.day-pick-trigger.open{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
 
 .date-picker-pop{position:absolute;right:20px;top:calc(100% + 4px);z-index:50;background:var(--card);border:1.5px solid var(--border2);border-radius:14px;padding:12px;box-shadow:0 8px 24px rgba(0,0,0,.35);width:min(320px,calc(100vw - 40px));animation:fadeUp .18s ease}
 .date-picker-pop .dp-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px}
@@ -135,7 +135,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 .date-picker-pop .dp-weeks{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-height:240px;overflow-y:auto}
 .date-picker-pop .dp-week-btn{padding:10px 6px;border-radius:8px;border:1.5px solid var(--border);background:var(--card2);color:var(--text);font-family:'Bebas Neue',sans-serif;font-size:14px;letter-spacing:1px;cursor:pointer;transition:all .15s}
 .date-picker-pop .dp-week-btn:hover{border-color:var(--accent);color:var(--accent)}
-.date-picker-pop .dp-week-btn.dp-active{border-color:var(--accent);background:rgba(232,255,71,.12);color:var(--accent)}
+.date-picker-pop .dp-week-btn.dp-active{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent)}
 
 /* SESSION CARD */
 .session-card{background:var(--card);border-radius:14px;border:1px solid var(--border);margin:0 20px 12px;overflow:hidden;animation:fadeUp .3s ease}
@@ -208,7 +208,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 .rounds-plus{font-family:'Bebas Neue',sans-serif;font-size:24px;color:var(--muted);padding-bottom:8px}
 
 /* Notes attachées au score (leaderboard) */
-.score-note-attached{margin:4px 0 8px;padding:8px 12px;background:linear-gradient(135deg,rgba(232,255,71,.06),rgba(71,200,255,.04));border-left:2px solid var(--accent);border-radius:0 8px 8px 0;font-size:12px;line-height:1.5;color:var(--text2)}
+.score-note-attached{margin:4px 0 8px;padding:8px 12px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 6%,transparent),rgba(71,200,255,.04));border-left:2px solid var(--accent);border-radius:0 8px 8px 0;font-size:12px;line-height:1.5;color:var(--text2)}
 .score-note-attached .nlbl{font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin-bottom:2px;font-weight:700}
 .score-note-attached .nctt{white-space:pre-wrap;word-break:break-word}
 .score-row-dnf .score-val{color:var(--orange)!important}
@@ -267,16 +267,16 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 .pr-cats{display:flex;overflow-x:auto;gap:6px;padding:10px 20px 4px;scrollbar-width:none}
 .pr-cats::-webkit-scrollbar{display:none}
 .cat-btn{flex-shrink:0;padding:6px 14px;border-radius:20px;border:1.5px solid var(--border2);background:transparent;color:var(--muted);font-size:12px;font-weight:600;cursor:pointer;transition:all .2s;white-space:nowrap}
-.cat-btn.active{border-color:var(--accent);color:var(--accent);background:rgba(232,255,71,.08)}
+.cat-btn.active{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
 .pr-subcats{display:flex;overflow-x:auto;gap:6px;padding:6px 20px 2px;scrollbar-width:none}
 .pr-subcats::-webkit-scrollbar{display:none}
 .subcat-btn{flex-shrink:0;padding:4px 12px;border-radius:20px;border:1px solid var(--border2);background:transparent;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.5px;cursor:pointer;transition:all .2s;white-space:nowrap;font-family:inherit}
-.subcat-btn.active{border-color:var(--accent);color:var(--accent);background:rgba(232,255,71,.10)}
+.subcat-btn.active{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
 .subcat-btn .sc-count{opacity:.55;font-weight:600;margin-left:4px}
 /* --- Fiche PR : entête, courbe, pourcentages --- */
 .pr-modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .pr-modal-head .modal-title{flex:1;margin-bottom:0}
-.pr-add-btn{flex-shrink:0;width:34px;height:34px;border-radius:50%;border:1.5px solid var(--accent);background:rgba(232,255,71,.10);color:var(--accent);font-size:20px;line-height:1;font-weight:700;cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;transition:all .2s}
+.pr-add-btn{flex-shrink:0;width:34px;height:34px;border-radius:50%;border:1.5px solid var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent);font-size:20px;line-height:1;font-weight:700;cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;transition:all .2s}
 .pr-add-btn.open{transform:rotate(45deg)}
 .pr-best{display:flex;align-items:baseline;gap:10px;margin:14px 0 2px}
 .pr-best-val{font-family:'Bebas Neue',sans-serif;font-size:34px;line-height:1;letter-spacing:1px;color:var(--accent)}
@@ -329,7 +329,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 .pr-hist-item{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.04)}
 .pr-hist-val{font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:1px}
 .pr-hist-date{font-size:11px;color:var(--muted)}
-.pr-hist-new{font-size:9px;font-weight:700;padding:2px 7px;border-radius:4px;background:rgba(232,255,71,.15);color:var(--accent)}
+.pr-hist-new{font-size:9px;font-weight:700;padding:2px 7px;border-radius:4px;background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--accent)}
 .mini-chart{width:100%;height:80px;margin-top:12px}
 .mini-chart svg{width:100%;height:100%}
 
@@ -373,7 +373,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 .athlete-email{font-size:12px;color:var(--muted);margin-top:1px}
 .athlete-role{font-size:10px;font-weight:700;padding:2px 8px;border-radius:4px}
 .role-admin{background:rgba(255,140,71,.15);color:var(--orange)}
-.role-athlete{background:rgba(232,255,71,.1);color:var(--accent)}
+.role-athlete{background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent)}
 
 /* PROFIL */
 .profil-header{padding:24px 20px 16px;display:flex;align-items:center;gap:16px}
@@ -404,7 +404,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 .plan-feature::before{content:'✓';color:var(--accent);font-weight:700;flex-shrink:0}
 .btn-subscribe{width:100%;padding:14px;border:none;border-radius:10px;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;cursor:pointer;transition:all .2s}
 .btn-subscribe.locked{background:var(--accent);color:#000}
-.btn-subscribe.active{background:rgba(232,255,71,.1);color:var(--accent);border:1.5px solid var(--accent)}
+.btn-subscribe.active{background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent);border:1.5px solid var(--accent)}
 .btn-subscribe:active{opacity:.8}
 .access-badge{display:inline-flex;align-items:center;gap:5px;padding:5px 12px;border-radius:6px;font-size:11px;font-weight:700;background:rgba(71,255,140,.1);color:var(--green)}
 
@@ -432,7 +432,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 .cal-day-header{text-align:center;font-size:10px;font-weight:700;color:var(--muted);letter-spacing:.5px;text-transform:uppercase;padding:4px 0}
 .cal-day-col{display:flex;flex-direction:column;gap:4px;min-height:60px}
 .cal-day-date{font-family:'Bebas Neue',sans-serif;font-size:16px;text-align:center;padding:4px 0;border-radius:6px;margin-bottom:2px;color:var(--muted)}
-.cal-day-date.today{background:rgba(232,255,71,.15);color:var(--accent)}
+.cal-day-date.today{background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--accent)}
 .cal-session-block{border-radius:6px;padding:5px 6px;font-size:10px;font-weight:700;line-height:1.3;cursor:pointer;transition:opacity .2s;position:relative;overflow:hidden}
 .cal-session-block:active{opacity:.7}
 .cal-session-title{font-size:10px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -442,11 +442,11 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 .cal-action-btn{width:16px;height:16px;border-radius:3px;border:none;background:rgba(0,0,0,.4);color:#fff;font-size:9px;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .cal-empty-day{height:40px;border-radius:6px;border:1px dashed var(--border);display:flex;align-items:center;justify-content:center;font-size:16px;color:var(--border2)}
 .cal-add-more{height:28px;margin-top:2px;border-radius:6px;border:1px dashed var(--border);background:transparent;display:flex;align-items:center;justify-content:center;gap:5px;font-size:11px;font-weight:700;letter-spacing:.5px;color:var(--muted);cursor:pointer;transition:all .15s}
-.cal-add-more:hover{border-color:var(--accent);color:var(--accent);background:rgba(232,255,71,.06)}
+.cal-add-more:hover{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,transparent)}
 .cal-add-more .plus{font-size:14px;line-height:1}
 
 .format-btn{padding:6px 12px;border-radius:8px;border:1.5px solid var(--border2);background:transparent;color:var(--muted);font-family:'DM Sans',sans-serif;font-size:12px;font-weight:700;cursor:pointer;transition:all .2s}
-.format-btn.active{border-color:var(--accent);color:var(--accent);background:rgba(232,255,71,.1)}
+.format-btn.active{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
 
 /* ÉDITEUR RICHE */
 .rich-editor-wrap{border:1.5px solid var(--border2);border-radius:10px;overflow:hidden;transition:border-color .2s}
@@ -481,7 +481,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 /* DRAG & DROP CALENDRIER */
 .cal-session-block{cursor:grab}
 .cal-session-block.dragging{opacity:.4;cursor:grabbing}
-.cal-day-col.drag-over{background:rgba(232,255,71,.08);border-radius:8px;border:1.5px dashed var(--accent)}
+.cal-day-col.drag-over{background:color-mix(in srgb,var(--accent) 8%,transparent);border-radius:8px;border:1.5px dashed var(--accent)}
 
 /* CALENDRIER ADMIN — BLOCS RICHES */
 .cal-day-col.rich{min-height:120px;gap:8px}
@@ -517,7 +517,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 .read-modal-foot .btn-primary,.read-modal-foot .btn-secondary{flex:1;margin:0}
 
 .cal-rich.dragging{opacity:.4}
-.cal-day-col.drag-over{background:rgba(232,255,71,.06);border-radius:8px;outline:1.5px dashed rgba(232,255,71,.4);outline-offset:-2px}
+.cal-day-col.drag-over{background:color-mix(in srgb,var(--accent) 6%,transparent);border-radius:8px;outline:1.5px dashed color-mix(in srgb,var(--accent) 40%,transparent);outline-offset:-2px}
 /* ESPACE PERSO — ADMIN */
 .perso-back{display:inline-flex;align-items:center;gap:6px;background:transparent;border:none;color:var(--muted);font-size:13px;cursor:pointer;padding:8px 0;margin-bottom:8px}
 .perso-back:hover{color:var(--text)}
@@ -525,7 +525,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 .perso-search input{width:100%;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:11px 14px;color:var(--text);font-family:inherit;font-size:14px}
 .perso-athlete-card{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:8px;cursor:pointer;transition:border-color .15s}
 .perso-athlete-card:hover{border-color:var(--accent)}
-.perso-athlete-card .athlete-avatar{width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#e8ff47,#47c8ff);color:#000;display:flex;align-items:center;justify-content:center;font-family:'Bebas Neue',sans-serif;font-size:15px;letter-spacing:1px;flex-shrink:0}
+.perso-athlete-card .athlete-avatar{width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,var(--accent),#47c8ff);color:#000;display:flex;align-items:center;justify-content:center;font-family:'Bebas Neue',sans-serif;font-size:15px;letter-spacing:1px;flex-shrink:0}
 .perso-athlete-card .perso-meta{flex:1;min-width:0}
 .perso-athlete-card .perso-name{font-weight:700;font-size:14px;color:var(--text);margin-bottom:2px}
 .perso-athlete-card .perso-sub{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px}
@@ -533,7 +533,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 .perso-athlete-card .chev{color:var(--muted);font-size:18px}
 
 .perso-fiche-head{display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:14px}
-.perso-fiche-head .athlete-avatar{width:54px;height:54px;border-radius:50%;background:linear-gradient(135deg,#e8ff47,#47c8ff);color:#000;display:flex;align-items:center;justify-content:center;font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:1px;flex-shrink:0}
+.perso-fiche-head .athlete-avatar{width:54px;height:54px;border-radius:50%;background:linear-gradient(135deg,var(--accent),#47c8ff);color:#000;display:flex;align-items:center;justify-content:center;font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:1px;flex-shrink:0}
 .perso-fiche-head .perso-name{font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:1.5px;line-height:1}
 .perso-fiche-head .perso-sub{font-size:11px;color:var(--muted);margin-top:4px;letter-spacing:.5px}
 
@@ -738,7 +738,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 /* Fiche athlète */
 .afiche-back{background:none;border:none;color:var(--muted);font-size:12px;padding:6px 0;cursor:pointer;margin-bottom:6px}
 .afiche-head{display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:14px}
-.afiche-avatar{width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,#e8ff47,#47c8ff);color:#000;display:flex;align-items:center;justify-content:center;font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:1px;flex-shrink:0}
+.afiche-avatar{width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,var(--accent),#47c8ff);color:#000;display:flex;align-items:center;justify-content:center;font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:1px;flex-shrink:0}
 .afiche-name{font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:1.5px;line-height:1}
 .afiche-sub{font-size:11px;color:var(--muted);margin-top:4px}
 .afiche-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
@@ -748,7 +748,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 .afiche-h{font-family:'Bebas Neue',sans-serif;font-size:13px;letter-spacing:2px;color:var(--muted);margin:18px 0 8px}
 .afiche-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
 .afiche-cal-day{aspect-ratio:1;border-radius:6px;background:var(--card);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--muted);position:relative}
-.afiche-cal-day.done{background:rgba(232,255,71,.18);border-color:var(--accent);color:var(--accent);font-weight:700}
+.afiche-cal-day.done{background:color-mix(in srgb,var(--accent) 18%,transparent);border-color:var(--accent);color:var(--accent);font-weight:700}
 .afiche-cal-day.today{outline:1.5px solid var(--blue);outline-offset:-1px}
 .afiche-pr{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:10px}
 .afiche-pr-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;gap:10px}
@@ -759,7 +759,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 .afiche-spark{width:100%;height:32px;display:block}
 
 /* Wellness sliders (athlete) */
-.well-banner{background:linear-gradient(135deg,rgba(232,255,71,.10),rgba(71,200,255,.08));border:1px solid rgba(232,255,71,.25);border-radius:14px;padding:12px 14px;margin-bottom:14px;display:flex;gap:12px;align-items:center}
+.well-banner{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 10%,transparent),rgba(71,200,255,.08));border:1px solid color-mix(in srgb,var(--accent) 25%,transparent);border-radius:14px;padding:12px 14px;margin-bottom:14px;display:flex;gap:12px;align-items:center}
 .well-banner .ic{font-size:22px}
 .well-banner .ti{font-family:'Bebas Neue',sans-serif;font-size:14px;letter-spacing:1.5px}
 .well-banner .de{font-size:11px;color:var(--muted);margin-top:2px}
@@ -803,7 +803,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
  * WOD CALENDAR (profil → clic sur stat "WODs")
  * ============================================================ */
 .stat-box-clickable:hover{background:var(--card2)}
-.stat-cal-hint{position:absolute;top:6px;right:6px;width:18px;height:18px;border-radius:50%;background:rgba(232,255,71,.14);color:var(--accent);display:flex;align-items:center;justify-content:center;opacity:.75}
+.stat-cal-hint{position:absolute;top:6px;right:6px;width:18px;height:18px;border-radius:50%;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);display:flex;align-items:center;justify-content:center;opacity:.75}
 
 #wod-cal-modal .modal{max-width:460px;padding:18px 18px calc(20px + var(--safe-bottom))}
 .wod-cal-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:14px}
@@ -837,7 +837,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 .wcd.manual{background:var(--green)}
 .wcd.prog{background:var(--muted);opacity:.5}
 .wcd.skip{width:auto;height:auto;background:transparent;color:var(--red);font-size:10px;font-weight:700;line-height:1}
-.wod-cal-cell.done{background:rgba(232,255,71,.10);border-color:rgba(232,255,71,.30)}
+.wod-cal-cell.done{background:color-mix(in srgb,var(--accent) 10%,transparent);border-color:color-mix(in srgb,var(--accent) 30%,transparent)}
 .wod-cal-cell.done .wcn{color:var(--text)}
 .wod-cal-cell.manual{background:rgba(71,255,140,.08);border-color:rgba(71,255,140,.30);border-style:dashed}
 .wod-cal-cell.manual .wcn{color:var(--text)}
@@ -847,7 +847,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 .wod-cal-cell.prog .wcn{color:var(--text)}
 .wod-cal-cell.today{outline:1.5px solid var(--orange);outline-offset:-2px}
 .wod-cal-cell.today .wcn{color:var(--orange)}
-.wod-cal-cell.selected{box-shadow:0 0 0 2px var(--accent);background:rgba(232,255,71,.06)}
+.wod-cal-cell.selected{box-shadow:0 0 0 2px var(--accent);background:color-mix(in srgb,var(--accent) 6%,transparent)}
 
 .wod-cal-legend{display:flex;flex-wrap:wrap;gap:10px;font-size:10px;color:var(--muted);padding:0 2px 12px}
 .wod-cal-legend span{display:inline-flex;align-items:center;gap:5px}
@@ -871,13 +871,13 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 .wod-cal-session.upcoming{background:transparent;border-style:dashed}
 .wod-cal-empty{font-size:12px;color:var(--muted);text-align:center;padding:8px 0}
 
-.wod-cal-add-btn{width:100%;padding:11px;background:transparent;color:var(--accent);border:1.5px dashed rgba(232,255,71,.40);border-radius:10px;font-family:'DM Sans',sans-serif;font-weight:700;font-size:13px;cursor:pointer;margin-top:4px}
-.wod-cal-add-btn:hover{background:rgba(232,255,71,.06);border-color:var(--accent)}
+.wod-cal-add-btn{width:100%;padding:11px;background:transparent;color:var(--accent);border:1.5px dashed color-mix(in srgb,var(--accent) 40%,transparent);border-radius:10px;font-family:'DM Sans',sans-serif;font-weight:700;font-size:13px;cursor:pointer;margin-top:4px}
+.wod-cal-add-btn:hover{background:color-mix(in srgb,var(--accent) 6%,transparent);border-color:var(--accent)}
 
 .wod-cal-form-title{font-family:'Bebas Neue',sans-serif;font-size:16px;letter-spacing:1.5px;margin-bottom:10px}
 .wod-cal-type-chips{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px}
 .wod-cal-chip{padding:6px 10px;border-radius:14px;background:transparent;border:1.5px solid var(--border);color:var(--muted);font-size:10px;font-weight:700;letter-spacing:1.2px;cursor:pointer;font-family:'DM Sans',sans-serif}
-.wod-cal-chip.active{background:rgba(232,255,71,.14);border-color:var(--accent);color:var(--accent)}
+.wod-cal-chip.active{background:color-mix(in srgb,var(--accent) 14%,transparent);border-color:var(--accent);color:var(--accent)}
 .wod-cal-input{width:100%;background:var(--card2);border:1.5px solid var(--border);border-radius:8px;padding:10px 12px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;margin-bottom:8px;outline:none;box-sizing:border-box}
 .wod-cal-input:focus{border-color:var(--accent)}
 .wod-cal-textarea{resize:vertical;min-height:50px;font-size:12px}
@@ -903,7 +903,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 .wcsi-meta .pill{padding:1px 6px;border-radius:4px;background:var(--card2);border:1px solid var(--border)}
 .wcsi-meta .pill.manual{background:rgba(71,255,140,.10);border-color:rgba(71,255,140,.30);color:var(--green)}
 .wcsi-snippet{font-size:11px;color:var(--text);opacity:.75;margin-top:6px;line-height:1.5;word-break:break-word}
-.wcsi-snippet mark{background:rgba(232,255,71,.28);color:var(--accent);padding:0 3px;border-radius:3px}
+.wcsi-snippet mark{background:color-mix(in srgb,var(--accent) 28%,transparent);color:var(--accent);padding:0 3px;border-radius:3px}
 .wcsi-score{font-family:'Bebas Neue',sans-serif;font-size:16px;letter-spacing:1px;color:var(--orange);flex-shrink:0;padding-top:1px}
 .wod-cal-search-empty{text-align:center;padding:36px 16px;color:var(--muted);font-size:12px;line-height:1.6}
 .wod-cal-search-empty strong{color:var(--text)}
@@ -1008,7 +1008,7 @@ html[data-theme="light"] .perso-add-btn,
   font-family:'Bebas Neue',sans-serif;
   font-size:12px;letter-spacing:.5px;line-height:1
 }
-.perso-r-pill.score{background:rgba(232,255,71,.14);color:var(--accent);border-color:rgba(232,255,71,.3)}
+.perso-r-pill.score{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 30%,transparent)}
 .perso-r-pill.note {background:rgba(71,200,255,.12);color:#47c8ff;border-color:rgba(71,200,255,.28)}
 .perso-r-pill.well {background:rgba(71,255,140,.10);color:#47ff8c;border-color:rgba(71,255,140,.25)}
 .perso-r-pill.well.ora{background:rgba(255,140,71,.12);color:#ff8c47;border-color:rgba(255,140,71,.3)}
@@ -1019,8 +1019,8 @@ html[data-theme="light"] .perso-add-btn,
 .perso-r-drawer{
   display:none;
   margin-top:8px;padding:11px 12px 10px;
-  background:linear-gradient(180deg,rgba(232,255,71,.04),rgba(255,255,255,.02));
-  border:1px solid rgba(232,255,71,.22);
+  background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 4%,transparent),rgba(255,255,255,.02));
+  border:1px solid color-mix(in srgb,var(--accent) 22%,transparent);
   border-radius:10px;
   animation:persoRdIn .2s ease
 }
@@ -1112,7 +1112,7 @@ html[data-theme="light"] .perso-add-btn,
 .perso-pill-dot{
   display:inline-block;width:5px;height:5px;border-radius:50%;
   background:var(--accent);margin-right:4px;vertical-align:middle;flex-shrink:0;
-  box-shadow:0 0 0 1.5px rgba(232,255,71,.25)
+  box-shadow:0 0 0 1.5px color-mix(in srgb,var(--accent) 25%,transparent)
 }
 
 /* Light theme */
@@ -1157,12 +1157,12 @@ html[data-theme="light"] .perso-add-btn,
 .perso-sec-bar.collapsed{border-bottom-color:transparent;margin-bottom:0}
 
 .perso-athlete-card{position:relative;padding-right:42px}
-.perso-athlete-card.fav{background:linear-gradient(180deg,rgba(232,255,71,.05),var(--card));border-color:rgba(232,255,71,.22)}
-.perso-athlete-card.fav:hover{border-color:rgba(232,255,71,.45)}
+.perso-athlete-card.fav{background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 5%,transparent),var(--card));border-color:color-mix(in srgb,var(--accent) 22%,transparent)}
+.perso-athlete-card.fav:hover{border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
 .perso-fav-btn{position:absolute;top:8px;right:9px;width:26px;height:26px;border-radius:7px;background:transparent;border:none;cursor:pointer;color:var(--muted);font-size:15px;line-height:1;display:flex;align-items:center;justify-content:center;transition:color .12s, background .12s;padding:0}
 .perso-fav-btn:hover{background:var(--card3);color:var(--text2)}
 .perso-fav-btn.on{color:var(--accent)}
-.perso-fav-btn.on:hover{background:rgba(232,255,71,.12)}
+.perso-fav-btn.on:hover{background:color-mix(in srgb,var(--accent) 12%,transparent)}
 
 .perso-activity-pill{display:inline-flex;align-items:center;gap:3px;font-size:9.5px;font-weight:700;letter-spacing:.5px;padding:2px 7px;border-radius:9px;background:rgba(255,140,71,.13);color:var(--orange);text-transform:uppercase;flex-shrink:0;font-family:'JetBrains Mono',monospace}
 .perso-activity-pill::before{content:'●';font-size:6px;margin-right:1px}

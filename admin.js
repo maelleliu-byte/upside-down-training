@@ -264,7 +264,7 @@ async function loadAdminSessions(){
     </div>
     <div style="display:flex;gap:6px">
       <button class="btn-delete" style="background:rgba(71,200,255,.1);border-color:rgba(71,200,255,.3);color:var(--blue)" onclick="editSession('${s.id}')">✏️</button>
-      <button class="btn-delete" style="background:rgba(232,255,71,.1);border-color:rgba(232,255,71,.3);color:var(--accent)" onclick="duplicateSession('${s.id}')">📋</button>
+      <button class="btn-delete" style="background:color-mix(in srgb,var(--accent) 10%,transparent);border-color:color-mix(in srgb,var(--accent) 30%,transparent);color:var(--accent)" onclick="duplicateSession('${s.id}')">📋</button>
       <button class="btn-delete" onclick="deleteSession('${s.id}')">✕</button>
     </div>
   </div>`).join('');
