@@ -38,9 +38,14 @@
       return { kind: 'int', label: n + ' × AMRAP ' + fmt(w) + ' / REST ' + fmt(r), short: n + ' × ' + fmt(w), phases: ph };
     });
     // Séries avec repos : le chrono de repos part dès que l'athlète a fini sa série
-    add(new RegExp('(\\d+)\\s*(?:SETS?|S[EÉ]RIES?)\\s*[-–]?\\s*(?:REST|REPOS)\\s+' + T), function (m) {
+    add(new RegExp('(\\d+)\\s*(?:SETS?|S[EÉ]RIES?|ROUNDS?|RDS?)\\s*[-–]?\\s*(?:REST|REPOS)\\s+' + T), function (m) {
       var n = +m[1], r = sec(m[2]); if (!n || !r || n > 40) return null;
       return { kind: 'rest', label: n + ' SETS · REST ' + fmt(r), short: n + ' SETS', n: n, rest: r };
+    });
+    // « 5 ROUNDS FOR LOAD » (ou FOR QUALITY / FOR CHARGE) : séries avec repos, repos lu sur la même ligne ou plus bas dans la partie
+    add(new RegExp('(\\d+)\\s*(?:ROUNDS?|RDS?|TOURS?|SETS?|S[EÉ]RIES?)\\s+FOR\\s+(?:LOAD|QUALITY|CHARGE)(?:[^\\n]{0,40}?(?:REST|REPOS|R[EÉ]CUP)\\s+' + T + ')?'), function (m) {
+      var n = +m[1], r = m[2] ? sec(m[2]) : 0; if (!n || n > 40) return null;
+      return { kind: 'rest', forLoad: true, label: n + ' ROUNDS FOR LOAD' + (r ? ' · REST ' + fmt(r) : ''), short: n + ' ROUNDS', n: n, rest: r };
     });
     add(/E(\d)MOM\s+(\d{1,2})(?::(\d{2}))?/, function (m) {
       var k = +m[1], tot = +m[2] * 60 + (+m[3] || 0); var n = Math.floor(tot / (k * 60)); if (!n) return null;
@@ -95,6 +100,11 @@
     }
     for (var k = 0; k < out.length; k++) {
       var end = k + 1 < out.length ? out[k + 1].start : L.length;
+      // « 5 ROUNDS FOR LOAD » sans repos sur la ligne : repos écrit plus bas dans la partie (« REST 2:00 »)
+      if (out[k].kind === 'rest' && !out[k].rest) {
+        var mr = plain(L.slice(out[k].start, end).join('\n')).toUpperCase().match(/(?:REST|REPOS|R[EÉ]CUP)\s*:?\s*(\d{1,2}:\d{2}|\d{1,2})/);
+        if (mr && sec(mr[1]) > 0) { out[k].rest = sec(mr[1]); out[k].label += ' · REST ' + fmt(out[k].rest); }
+      }
       out[k].raw = L.slice(out[k].start, end).filter(function (x) { return !isSep(x.trim()); }).join('\n').replace(/^\n+|\n+$/g, '').replace(/\n{3,}/g, '\n\n').replace(/\n/g, '<br>');
     }
     return out;
@@ -321,7 +331,7 @@
         b.innerHTML = '<button data-a="reset" aria-label="Recommencer">↺</button><button class="pri" disabled style="opacity:.5">DÉPART…</button>';
         h.textContent = 'Appuie sur « Série finie » à la fin de chaque série : le repos démarre tout de suite.';
       } else if (rs.phase === 'work') {
-        b.innerHTML = '<button data-a="reset" aria-label="Recommencer">↺</button><button class="pri" data-a="setdone">' + (last ? '✓ DERNIÈRE SÉRIE FINIE' : '✓ SÉRIE FINIE · REPOS') + '</button>';
+        b.innerHTML = '<button data-a="reset" aria-label="Recommencer">↺</button><button class="pri" data-a="setdone">' + (last ? '✓ DERNIÈRE SÉRIE FINIE' : (st.sp.rest ? '✓ SÉRIE FINIE · REPOS' : '✓ SÉRIE FINIE · SUIVANTE')) + '</button>';
         h.textContent = 'Écran maintenu allumé pendant le timer';
       } else {
         b.innerHTML = '<button data-a="plus15">+15″</button><button class="pri" data-a="skiprest">⏭ GO SET ' + (rs.set + 1) + '</button>';
@@ -361,6 +371,7 @@
   function restSetDone() {
     var rs = st.rs; if (!rs || rs.phase !== 'work') return;
     if (rs.set >= st.sp.n) { st.done = true; st.running = false; unlock(); beep(880, .8); buttons(); draw(); return; }
+    if (!st.sp.rest) { rs.set++; rs.phase = 'work'; rs.t0 = now(); st.lastBeep = null; beep(990, .45); buzz(300); buttons(); draw(); return; }
     rs.phase = 'rest'; rs.t0 = now(); rs.rest = st.sp.rest; st.lastBeep = null; beep(520, .4);
     buttons(); draw();
   }
@@ -390,7 +401,7 @@
     if (sp.kind === 'rest') {
       var rs = st.rs, n2 = sp.n, tt = now() - rs.t0;
       if (st.done) { top = '✓ TERMINÉ'; col = GREEN; p = 1; big = String(n2) + '/' + n2; sub = sp.label; curWork = 999; }
-      else if (rs.phase === 'ready') { top = 'PRÊT'; col = GREY; p = 1; big = fmt(sp.rest); sub = 'SET 1 / ' + n2 + ' · REPOS ' + fmt(sp.rest); curWork = 0; }
+      else if (rs.phase === 'ready') { top = 'PRÊT'; col = GREY; p = 1; big = sp.rest ? fmt(sp.rest) : '0:00'; sub = 'SET 1 / ' + n2 + (sp.rest ? ' · REPOS ' + fmt(sp.rest) : ''); curWork = 0; }
       else if (rs.phase === 'pre') {
         var lp = st.cd - tt;
         if (lp <= 0) { rs.phase = 'work'; rs.t0 = now(); beep(990, .45); buzz(300); buttons(); return draw(); }

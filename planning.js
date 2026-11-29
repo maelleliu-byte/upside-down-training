@@ -34,7 +34,7 @@ async function renderProgramWeekBroadcast(prog, area) {
   mon.setDate(today.getDate() - (dow === 0 ? 6 : dow - 1));
   const sun = new Date(mon);
   sun.setDate(mon.getDate() + 6);
-  const toIso = d => d.toISOString().split('T')[0];
+  const toIso = d => udtIso(d);
 
   const { data: sessions } = await sb.from('sessions')
     .select('date,title,type,color')
@@ -295,7 +295,7 @@ ${s.type==='wod'?`        <div class="level-selector">
         ${(s.type==='wod'||/^(engine|run)$/i.test(s.type||''))&&!ivl&&!isStrength?`<div class="score-rpe-row"><label for="rpe-opt-${s.id}">RPE <small>(optionnel)</small></label><select id="rpe-opt-${s.id}"><option value="">—</option>${Array.from({length:19},(_,k)=>1+k/2).map(n=>`<option value="${n}">${String(n).replace('.',',')}</option>`).join('')}</select></div>`:''}
         <div class="score-done-at-row" style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--muted)">
           <label for="done-at-${s.id}" style="white-space:nowrap">Fait le</label>
-          <input type="date" id="done-at-${s.id}" value="${s.date||''}" max="${new Date().toISOString().slice(0,10)}" style="flex:1;background:var(--card2);border:1px solid var(--border);color:var(--text);padding:6px 8px;border-radius:6px;font-size:12px">
+          <input type="date" id="done-at-${s.id}" value="${s.date||''}" max="${udtIso(new Date())}" style="flex:1;background:var(--card2);border:1px solid var(--border);color:var(--text);padding:6px 8px;border-radius:6px;font-size:12px">
         </div>
         <button class="btn-score" style="width:100%;margin-top:6px;background:${cardColor};color:${isLightColor(cardColor)?'#000':'#fff'}" onclick="submitScore('${s.id}','${s.score_type||'reps'}',${!!isStrength},${s.sets||0},${!!isMulti},${isText?'true':'false'},${s.score_count||0})">✓ Valider</button>`}
         </div>
@@ -862,7 +862,7 @@ function strengthSetSlots(s){
     // « 4x3 BACK SQUAT REPOS 2:30 » : séries, reps et mouvement sur la même ligne
     const hx=l.match(/^(\d+)\s*[x×]\s*(\d+)\s+([A-Za-zÀ-ÿ][^%@]*)/i);
     if(hx&&+hx[1]>=1&&+hx[1]<=12){cur={n:+hx[1],reps:hx[2],label:hx[3].replace(/\b(REPOS|REST|EVERY|START|AT|RPE)\b.*$/i,'').trim().toUpperCase().slice(0,32)};parts.push(cur);continue;}
-    const h=l.replace(/^[^0-9A-Za-z]+/,'').match(/^(\d+)\s*(?:SETS?|S[EÉ]RIES?)\b/i);
+    const h=l.replace(/^[^0-9A-Za-z]+/,'').match(/^(\d+)\s*(?:SETS?|S[EÉ]RIES?|(?:ROUNDS?|RDS?|TOURS?)\s+FOR\s+(?:LOAD|QUALITY|CHARGE))\b/i);
     if(h){const n=+h[1];cur=(n>=1&&n<=12)?{n,reps:'',label:''}:null;if(cur)parts.push(cur);continue;}
     if(cur&&!cur.label){
       const m=l.match(/^(\d+(?:\/\d+)?)\s*(RM\b)?\s*([A-Za-zÀ-ÿ][^%@]*)/i);
@@ -1081,7 +1081,7 @@ async function submitScore(sessionId,scoreType,isStrength,sets,isMulti,isText,sc
   let doneAt=doneAtEl?.value||null;
   // Sécurité : pas de date future
   if(doneAt){
-    const todayIso=new Date().toISOString().slice(0,10);
+    const todayIso=udtIso(new Date());
     if(doneAt>todayIso)doneAt=todayIso;
   }
 
@@ -1839,7 +1839,7 @@ function openPRModal(movementId,preselectFormat){
   }
 
   renderPRInputArea();
-  document.getElementById('modal-pr-date').value=new Date().toISOString().split('T')[0];
+  document.getElementById('modal-pr-date').value=udtIso(new Date());
   const noteEl=document.getElementById('modal-pr-note');if(noteEl)noteEl.value='';
   document.querySelector('.btn-modal-save').textContent='Enregistrer';
   editingPRId=null;
@@ -2000,6 +2000,7 @@ function getPRModeFor(movement,format){
     if(fmt.match(/\d+\s*k\b/)||fmt.match(/\d+\s*km/)||fmt.includes('marathon')||fmt.includes('semi'))return 'time';
     return 'run';
   }
+  if(/\bfor\s+(load|quality|charge)\b/.test(fmt))return 'number';
   if(fmt.includes('time')||fmt==='for time'||unit==='sec'||unit==='temps'||unit.includes('min:sec')||unit.includes('time')){return 'time';}
   if(fmt.includes('amrap')||fmt.includes('round')||unit.includes('round')||unit.includes('amrap')){return 'rounds';}
   return 'number';
@@ -2353,7 +2354,7 @@ function openBenchModal(benchmarkId){
   document.getElementById('bmodal-desc').textContent=currentBenchmark.description||'';
   document.getElementById('bmodal-content').textContent=currentBenchmark.content||'';
   document.getElementById('bmodal-score-val').value='';
-  document.getElementById('bmodal-date').value=new Date().toISOString().split('T')[0];
+  document.getElementById('bmodal-date').value=udtIso(new Date());
   document.getElementById('bmodal-score-hint').textContent=SCORE_HINTS[currentBenchmark.score_type]||'';
   document.querySelector('#bench-modal .level-btn.active')?.classList.remove('active');
   document.querySelector('#bench-modal .level-btn.rx')?.classList.add('active');

@@ -9,9 +9,13 @@ const __IS_RECOVERY__=/[#&]type=recovery(\b|$)/.test(__INITIAL_HASH__)||/[?&]typ
 const STRIPE_PK='pk_live_51TTgoeGfW5FegIxCCDUZQvm2EakuXj3rC2UFYiRDXfvuaE42WwX3Hjys4734FK0p9Dqe5ngaCNKpR35ssPKRUVSH004VamRL0F';
 const stripe=Stripe(STRIPE_PK);
 
+// Date du jour au format AAAA-MM-JJ en heure LOCALE (toISOString donne la date UTC :
+// entre minuit et 1 h / 2 h du matin en France, elle renvoyait la veille → mauvais jour affiché)
+function udtIso(d){d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+
 // STATE
 let currentUser=null,currentProfile=null,programmes=[],movements=[],benchmarks=[],myPRs={},myAccess=new Set(),myAccessIds=new Set();
-let currentProg=null,currentWeekOffset=0,selectedDate=new Date().toISOString().split('T')[0];
+let currentProg=null,currentWeekOffset=0,selectedDate=udtIso(new Date());
 let currentModalMovement=null,currentBenchmark=null,currentBLevel='rx';
 let selectedColor='#e8ff47',selectedIcon='';
 /* Couleur du thème (hex) et couleur d'affichage d'une séance : la couleur « par défaut » (ancien jaune)
@@ -663,6 +667,32 @@ if ('serviceWorker' in navigator) {
   }
 }
 
+// Retour sur l'app (téléphone sorti de veille, app rouverte) : la prog est relue sur le serveur,
+// pour voir une semaine publiée entre-temps (ex. dimanche 18 h) sans fermer l'app.
+// On ne recharge pas si l'athlète est en train de saisir un score ou si le timer est ouvert.
+(function(){
+  let hiddenAt=0,lastDay=udtIso(new Date());
+  document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState!=='visible'){hiddenAt=Date.now();return;}
+    if(!hiddenAt||Date.now()-hiddenAt<60000)return;
+    hiddenAt=0;
+    try{
+      const pg=document.getElementById('page-prog');
+      if(!currentProg||!pg||!pg.classList.contains('active'))return;
+      const tm=document.getElementById('tm-ov');if(tm&&tm.style.display!=='none'&&tm.innerHTML)return;
+      const area=document.getElementById('sessions-area');
+      const typing=area&&[...area.querySelectorAll('input,textarea')].some(el=>el.type!=='hidden'&&el.type!=='date'&&el.value&&el.value.trim());
+      if(typing||document.querySelector('.modal-overlay.open,.modal.open'))return;
+      // Nouveau jour depuis la dernière ouverture : on se place sur aujourd'hui
+      const today=udtIso(new Date());
+      if(today!==lastDay&&selectedDate===lastDay&&currentWeekOffset===0&&!String(selectedDate).startsWith('__w')){selectedDate=today;}
+      lastDay=today;
+      if(typeof renderDayStrip==='function')renderDayStrip();
+      if(typeof renderSessions==='function')renderSessions();
+    }catch(e){}
+  });
+})();
+
 // NAVIGATION
 async function goPage(page){
   document.querySelectorAll('.page').forEach(p=>{p.classList.remove('active');p.style.display='none';p.style.overflowY='';});
@@ -856,11 +886,11 @@ async function renderDayStrip(){
   const dates=getWeekDates(currentWeekOffset);
   const wk=getWeekNum(dates[0]);
   document.getElementById('week-label').textContent=`Sem. ${wk} — ${MONTHS[dates[0].getMonth()]}`;
-  const isos=dates.map(d=>d.toISOString().split('T')[0]);
+  const isos=dates.map(d=>udtIso(d));
   const {data}=await sb.from('sessions').select('date').eq('programme_id',currentProg.id).in('date',isos);
   const withContent=hasAccess(currentProg)?new Set((data||[]).map(s=>s.date)):new Set();
   const pillsHtml=dates.map(d=>{
-    const iso=d.toISOString().split('T')[0];
+    const iso=udtIso(d);
     return `<div class="day-pill ${iso===selectedDate?'active':''} ${withContent.has(iso)?'has-content':''}" onclick="selectDate('${iso}')">
       <div class="day-name">${DAYS[d.getDay()]}</div><div class="day-num">${d.getDate()}</div>
     </div>`;

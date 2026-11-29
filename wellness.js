@@ -4471,7 +4471,7 @@ async function _dupWeekSameProg(progId,prog,oneshot){
     }
     rows=data.map(({id,created_at,...rest})=>{
       const dow=single?tgtDow:_dupDowOf(rest);
-      return{...rest,week_number:tgtWeek,day_of_week:dow,date:_dupOneshotStoredDate(tgtWeek,dow),created_by:currentUser.id};
+      return{...rest,visible_from:null,week_number:tgtWeek,day_of_week:dow,date:_dupOneshotStoredDate(tgtWeek,dow),created_by:currentUser.id};
     });
   } else {
     const tgtDateStr=document.getElementById('dup-week-target-date').value;
@@ -4481,8 +4481,9 @@ async function _dupWeekSameProg(progId,prog,oneshot){
       ? _dupDaysBetween(isos[days[0]],tgtDateStr)
       : _dupDaysBetween(isos[0],_dupMondayIso(tgtDateStr));
     if(diffDays===0){showToast(single?'⚠️ Choisis une autre date':'⚠️ Choisis une semaine différente');return;}
+    // visible_from remis à vide : la copie prend l'horaire de sa nouvelle semaine (ou la règle du programme)
     rows=data.map(({id,created_at,...rest})=>({
-      ...rest,date:_dupAddDaysIso(rest.date,diffDays),created_by:currentUser.id
+      ...rest,visible_from:null,date:_dupAddDaysIso(rest.date,diffDays),created_by:currentUser.id
     }));
   }
   const {error}=await sb.from('sessions').insert(rows);
@@ -5001,44 +5002,95 @@ async function claimFreeAccess(programmeId){
     dupBtn.insertAdjacentElement('afterend',btn);
   }
 
+  const _wvIso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  const WV_DAYS=['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
+  const _wvInput='padding:8px;border-radius:8px;border:1px solid var(--border2,#333);background:var(--card2,#111);color:var(--text,#fff)';
+
   function buildModal(){
     if(document.getElementById('week-vis-modal'))return;
     const modal=document.createElement('div');
     modal.id='week-vis-modal';
     modal.style.cssText='display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;align-items:center;justify-content:center';
     modal.innerHTML=`
-      <div style="background:var(--card,#1a1a1a);border:1px solid var(--border2,#333);border-radius:14px;padding:20px;width:min(320px,90vw)">
-        <div style="font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:1px;margin-bottom:12px" id="week-vis-title">Programmer la semaine</div>
+      <div style="background:var(--card,#1a1a1a);border:1px solid var(--border2,#333);border-radius:14px;padding:20px;width:min(340px,92vw);max-height:90vh;overflow:auto">
+        <div style="font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:1px;margin-bottom:4px" id="week-vis-title">Programmer la semaine</div>
+        <div style="font-size:12px;color:var(--muted,#999);margin-bottom:12px" id="week-vis-state"></div>
         <div style="display:flex;gap:8px;margin-bottom:14px">
-          <input type="date" id="week-vis-date" style="flex:1;padding:8px;border-radius:8px;border:1px solid var(--border2,#333);background:var(--card2,#111);color:var(--text,#fff)">
-          <input type="time" id="week-vis-time" value="09:00" style="flex:1;padding:8px;border-radius:8px;border:1px solid var(--border2,#333);background:var(--card2,#111);color:var(--text,#fff)">
+          <input type="date" id="week-vis-date" style="flex:1;${_wvInput}">
+          <input type="time" id="week-vis-time" value="18:00" style="flex:1;${_wvInput}">
         </div>
         <div style="display:flex;flex-direction:column;gap:8px">
-          <button id="week-vis-apply" style="padding:10px;border-radius:10px;border:none;background:var(--accent,#e8ff47);color:#000;font-weight:700;cursor:pointer">Programmer cette date</button>
+          <button id="week-vis-apply" style="padding:10px;border-radius:10px;border:none;background:var(--accent,#e8ff47);color:#000;font-weight:700;cursor:pointer">Programmer cette semaine</button>
           <button id="week-vis-now" style="padding:10px;border-radius:10px;border:1px solid var(--border2,#333);background:transparent;color:var(--text,#fff);cursor:pointer">👁 Rendre visible maintenant</button>
-          <button id="week-vis-reset" style="padding:10px;border-radius:10px;border:1px solid var(--border2,#333);background:transparent;color:var(--muted,#999);cursor:pointer">↩ Repasser en mode auto (semaine en cours)</button>
-          <button id="week-vis-cancel" style="padding:8px;border-radius:10px;border:none;background:transparent;color:var(--muted,#999);cursor:pointer">Annuler</button>
+          <button id="week-vis-reset" style="padding:10px;border-radius:10px;border:1px solid var(--border2,#333);background:transparent;color:var(--muted,#999);cursor:pointer">↩ Repasser en mode auto</button>
         </div>
+        <div id="week-vis-rule" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border2,#333)">
+          <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted,#999);margin-bottom:6px">Chaque semaine automatiquement</div>
+          <div style="font-size:12px;color:var(--muted,#999);margin-bottom:10px">La semaine suivante entière apparaît aux athlètes ce jour-là, à cette heure (heure de Paris). Les séances ajoutées plus tard suivent la même règle.</div>
+          <div style="display:flex;gap:8px;margin-bottom:10px">
+            <select id="week-vis-rule-dow" style="flex:1;${_wvInput}">${WV_DAYS.map((d,i)=>`<option value="${i+1}"${i===6?' selected':''}>${d}</option>`).join('')}</select>
+            <input type="time" id="week-vis-rule-time" value="18:00" style="flex:1;${_wvInput}">
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <button id="week-vis-rule-save" style="padding:10px;border-radius:10px;border:none;background:var(--accent,#e8ff47);color:#000;font-weight:700;cursor:pointer">Appliquer à toutes les semaines à venir</button>
+            <button id="week-vis-rule-off" style="padding:8px;border-radius:10px;border:1px solid var(--border2,#333);background:transparent;color:var(--muted,#999);cursor:pointer">Désactiver la règle</button>
+          </div>
+        </div>
+        <button id="week-vis-cancel" style="margin-top:10px;width:100%;padding:8px;border-radius:10px;border:none;background:transparent;color:var(--muted,#999);cursor:pointer">Fermer</button>
       </div>`;
     document.body.appendChild(modal);
+    modal.addEventListener('click',e=>{if(e.target===modal)modal.style.display='none';});
     document.getElementById('week-vis-cancel').onclick=()=>{modal.style.display='none';};
     document.getElementById('week-vis-apply').onclick=()=>applyWeekVisibility('scheduled');
     document.getElementById('week-vis-now').onclick=()=>applyWeekVisibility('now');
     document.getElementById('week-vis-reset').onclick=()=>applyWeekVisibility('reset');
+    document.getElementById('week-vis-rule-save').onclick=()=>saveReleaseRule(true);
+    document.getElementById('week-vis-rule-off').onclick=()=>saveReleaseRule(false);
   }
 
-  function openWeekVisibilityModal(){
+  // Requête des séances de la semaine affichée (dates en heure locale, pas UTC)
+  function weekQuery(q,progId,oneshot){
+    if(oneshot)return q.eq('programme_id',progId).eq('week_number',adminWeekOffset+1);
+    return q.eq('programme_id',progId).in('date',getWeekDates(adminWeekOffset).map(_wvIso));
+  }
+  const _fmtVf=v=>{const d=new Date(v);return `${WV_DAYS[(d.getDay()+6)%7].toLowerCase()} ${d.getDate()}/${d.getMonth()+1} à ${String(d.getHours()).padStart(2,'0')}h${String(d.getMinutes()).padStart(2,'0')}`;};
+
+  async function openWeekVisibilityModal(){
     buildModal();
     const progId=document.getElementById('admin-filter-prog')?.value;
     const prog=typeof getProgById==='function'?getProgById(progId):null;
     const oneshot=typeof isOneshotProg==='function'&&isOneshotProg(prog);
+    const dates=typeof getWeekDates==='function'?getWeekDates(adminWeekOffset):null;
     const label=oneshot
       ?`Semaine ${adminWeekOffset+1} / ${prog?.total_weeks||8}`
-      :(typeof getWeekDates==='function'?(()=>{const d=getWeekDates(adminWeekOffset);return `Semaine du ${d[0].getDate()}/${d[0].getMonth()+1} au ${d[6].getDate()}/${d[6].getMonth()+1}`;})():'la semaine affichée');
+      :(dates?`Semaine du ${dates[0].getDate()}/${dates[0].getMonth()+1} au ${dates[6].getDate()}/${dates[6].getMonth()+1}`:'la semaine affichée');
     document.getElementById('week-vis-title').textContent=`Programmer : ${label}`;
-    document.getElementById('week-vis-date').value='';
-    document.getElementById('week-vis-time').value='09:00';
+    // Pré-rempli : la veille du lundi (dimanche) à l'heure de la règle, sinon 18 h
+    const rDow=+(prog?.release_dow||7),rTime=(prog?.release_time||'18:00').slice(0,5);
+    let def='';
+    if(dates){const d=new Date(dates[0]);d.setDate(d.getDate()-7+rDow-1);def=_wvIso(d);}
+    document.getElementById('week-vis-date').value=oneshot?'':def;
+    document.getElementById('week-vis-time').value=rTime;
+    document.getElementById('week-vis-rule').style.display=oneshot?'none':'';
+    document.getElementById('week-vis-rule-dow').value=String(rDow);
+    document.getElementById('week-vis-rule-time').value=rTime;
+    document.getElementById('week-vis-rule-off').style.display=prog?.release_dow?'':'none';
+    const stEl=document.getElementById('week-vis-state');
+    stEl.textContent=prog?.release_dow?`Règle active : chaque ${WV_DAYS[rDow-1].toLowerCase()} à ${rTime}.`:'';
     document.getElementById('week-vis-modal').style.display='flex';
+    // État actuel de la semaine affichée
+    if(progId&&(oneshot||dates)){
+      try{
+        const {data}=await weekQuery(sb.from('sessions').select('visible_from'),progId,oneshot);
+        const vfs=[...new Set((data||[]).map(s=>s.visible_from||''))];
+        let t;
+        if(!data||!data.length)t='Aucune séance cette semaine.';
+        else if(vfs.length===1&&!vfs[0])t='Mode auto : visible à partir du lundi de la semaine.';
+        else if(vfs.length===1)t=(new Date(vfs[0])<=new Date()?'Visible depuis ':'Apparaîtra ')+_fmtVf(vfs[0])+'.';
+        else t='⚠️ Horaires différents selon les séances : reprogramme la semaine pour tout aligner.';
+        stEl.textContent=t+(stEl.textContent?' '+stEl.textContent:'');
+      }catch(e){}
+    }
   }
 
   async function applyWeekVisibility(mode){
@@ -5057,20 +5109,32 @@ async function claimFreeAccess(programmeId){
       visibleFrom=new Date(`${d}T${t}:00`).toISOString();
     }
 
-    let q=sb.from('sessions').update({visible_from:visibleFrom});
-    if(oneshot){
-      q=q.eq('programme_id',progId).eq('week_number',adminWeekOffset+1);
-    } else {
-      const isos=getWeekDates(adminWeekOffset).map(d=>d.toISOString().split('T')[0]);
-      q=q.eq('programme_id',progId).in('date',isos);
-    }
-    const {error,data}=await q.select('id');
+    const {error,data}=await weekQuery(sb.from('sessions').update({visible_from:visibleFrom}),progId,oneshot).select('id');
     if(error){showToast('❌ '+error.message);return;}
     document.getElementById('week-vis-modal').style.display='none';
     const n=data?.length||0;
     if(mode==='reset')showToast(`↩ ${n} séance${n>1?'s':''} repassée${n>1?'s':''} en mode auto`);
     else if(mode==='now')showToast(`👁 ${n} séance${n>1?'s':''} rendue${n>1?'s':''} visible${n>1?'s':''}`);
-    else showToast(`📅 ${n} séance${n>1?'s':''} programmée${n>1?'s':''}`);
+    else showToast(`📅 ${n} séance${n>1?'s':''} programmée${n>1?'s':''} · ${_fmtVf(visibleFrom)}`);
+    if(typeof loadAdminCalendar==='function')loadAdminCalendar();
+  }
+
+  // Règle hebdomadaire du programme (ex. dimanche 18 h) appliquée à toutes les semaines pas encore commencées
+  async function saveReleaseRule(on){
+    const progId=document.getElementById('admin-filter-prog')?.value;
+    if(!progId){showToast('⚠️ Choisis un programme');return;}
+    const dow=on?+document.getElementById('week-vis-rule-dow').value:null;
+    const time=on?(document.getElementById('week-vis-rule-time').value||'18:00'):null;
+    if(on&&!confirm(`Chaque semaine, la semaine suivante apparaîtra le ${WV_DAYS[dow-1].toLowerCase()} à ${time}.\nLes horaires déjà programmés sur les semaines à venir seront remplacés. Continuer ?`))return;
+    if(!on&&!confirm('Désactiver la règle ? Les semaines à venir repassent en mode auto (visibles à partir du lundi).'))return;
+    const {error}=await sb.from('programmes').update({release_dow:dow,release_time:time}).eq('id',progId);
+    if(error){showToast('❌ '+error.message);return;}
+    const {data:n,error:e2}=await sb.rpc('apply_programme_release',{prog:progId});
+    if(e2){showToast('❌ '+e2.message);return;}
+    const prog=typeof getProgById==='function'?getProgById(progId):null;
+    if(prog){prog.release_dow=dow;prog.release_time=time;}
+    document.getElementById('week-vis-modal').style.display='none';
+    showToast(on?`📅 Règle enregistrée · ${n||0} séance${n>1?'s':''} à venir mise${n>1?'s':''} à jour`:`↩ Règle désactivée · ${n||0} séance${n>1?'s':''} en mode auto`);
     if(typeof loadAdminCalendar==='function')loadAdminCalendar();
   }
 
@@ -5233,7 +5297,7 @@ async function claimFreeAccess(programmeId){
       if(!d){showToast('⚠️ Choisis une date');return;}
       visibleFrom=new Date(`${d}T${t}:00`).toISOString();
     }
-    const isos=getWeekDates(persoOffset).map(d=>d.toISOString().split('T')[0]);
+    const isos=getWeekDates(persoOffset).map(d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'));
     const {error,data}=await sb.from('personal_sessions')
       .update({visible_from:visibleFrom})
       .eq('athlete_id',currentPersoAthlete.id)
