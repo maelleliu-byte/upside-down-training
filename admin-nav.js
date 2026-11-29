@@ -594,7 +594,30 @@
     }).observe(page, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
     var _id = uid(), _adm = isAdm();
     applyLook(getLook());
+    // La session gardée sur l'appareil peut contenir un ancien réglage : on relit le compte sur le serveur
+    // (au démarrage, quand le compte admin est connu, et à chaque retour sur l'app).
+    var _fetching = false, _lastFetch = 0;
+    function refreshFromServer(force) {
+      if (_fetching || !isAdm() || typeof sb === 'undefined') return;
+      if (!force && Date.now() - _lastFetch < 30000) return;
+      _fetching = true; _lastFetch = Date.now();
+      sb.auth.getUser().then(function (r) {
+        var u = r && r.data && r.data.user;
+        if (u && typeof currentUser !== 'undefined' && currentUser && u.id === currentUser.id) {
+          currentUser = u;
+          var look = u.user_metadata && u.user_metadata.admin_look;
+          if (look) { try { localStorage.setItem('udt_admin_look_' + u.id, JSON.stringify(look)); } catch (e) {} }
+          if (!document.getElementById('anv-look') || !_draft || !_draft._file) {
+            _draft = null; var blk = document.getElementById('anv-look'); if (blk) blk.remove();
+            applyLook(getLook()); build();
+          }
+        }
+      }).catch(function () {}).then(function () { _fetching = false; });
+    }
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') refreshFromServer(false); });
+    var _synced = false;
     setInterval(function () { if (isAdm() !== _adm) { _adm = isAdm(); applyLook(_draft || getLook()); }
+      if (isAdm() && !_synced) { _synced = true; refreshFromServer(true); }
       if (uid() !== _id) { _id = uid(); _draft = null; var b = document.getElementById('anv-look'); if (b) b.remove(); applyLook(getLook()); build(); } }, 1500);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
