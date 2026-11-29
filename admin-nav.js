@@ -53,9 +53,8 @@
   var DEFAULT_LOOK = { preset: 'story', img: null, veil: 45, blur: 8, bw: true };
 
   var CSS = [
-    '#page-admin.anv{isolation:isolate}',
     '#page-admin.anv>.admin-tabs{display:none!important}',
-    '.anv-bg{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;display:none}',
+    '.anv-bg{position:fixed;inset:0;z-index:9;pointer-events:none;overflow:hidden;display:none}',
     '.anv-bg.on{display:block}',
     '.anv-bg-img{position:absolute;inset:-40px;background-size:cover;background-position:center}',
     '.anv-bg-veil{position:absolute;inset:0}',
@@ -94,7 +93,13 @@
     '.anv-band-nav .anv-it.active{background:var(--accent);color:#111}',
     '@media(max-width:599px){.anv-param span{display:none}.anv-param{padding:0 12px}}',
     '@media(min-width:900px){.anv-tabs{flex-wrap:wrap;overflow:visible;padding:0 20px}.anv-tab{font-size:22px;padding:0 14px}.anv-subs{flex-wrap:wrap;overflow:visible;padding:14px 20px}}',
-    '#page-admin.anv.anv-hasbg>.topbar{background:rgba(14,15,17,.6);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}',
+    /* fond du coach admin : appliqué à toute l'app (pages transparentes au-dessus du calque fixe) */
+    'body.anv-allbg{background:#111}',
+    'body.anv-allbg .page{background:transparent!important}',
+    'body.anv-allbg .topbar{background:rgba(14,15,17,.62)!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}',
+    '#anv-look .anv-pos{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--muted);margin:2px 0 10px}',
+    '#anv-look .anv-pos button{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:12px;font-weight:600;cursor:pointer}',
+    '#anv-look .anv-pos button.sel{border-color:var(--accent);color:var(--accent)}',
     /* bloc fond d'écran dans Paramètres */
     '#anv-look{margin-bottom:24px;padding-bottom:20px;border-bottom:1px solid var(--border)}',
     '#anv-look .anv-t{font-family:"Bebas Neue",sans-serif;font-size:18px;letter-spacing:2px;margin-bottom:4px}',
@@ -297,13 +302,6 @@
     var pb = document.getElementById('anv-param');
     if (pb) pb.style.display = usable(findBtn(SETTINGS_KEY)) ? '' : 'none';
 
-    if (!$('.anv-bg', page)) {
-      var bg = document.createElement('div');
-      bg.className = 'anv-bg'; bg.setAttribute('aria-hidden', 'true');
-      bg.innerHTML = '<div class="anv-bg-img"></div><div class="anv-bg-veil"></div>';
-      page.insertBefore(bg, page.firstChild);
-      applyLook(getLook());
-    }
     sync();
     injectLookBlock();
   }
@@ -370,13 +368,24 @@
     return Object.assign({}, DEFAULT_LOOK, meta || cached || {});
   }
   var _draft = null;
+  // Le fond ne s'applique qu'aux comptes admin (coachs) ; les athlètes gardent l'app d'origine.
+  function isAdm() { try { return typeof currentProfile !== 'undefined' && !!currentProfile && currentProfile.role === 'admin'; } catch (e) { return false; } }
+  function globalBg() {
+    var bg = document.getElementById('anv-bg-global');
+    if (!bg && document.body) {
+      bg = document.createElement('div');
+      bg.id = 'anv-bg-global'; bg.className = 'anv-bg'; bg.setAttribute('aria-hidden', 'true');
+      bg.innerHTML = '<div class="anv-bg-img"></div><div class="anv-bg-veil"></div>';
+      document.body.insertBefore(bg, document.body.firstChild);
+    }
+    return bg;
+  }
   function applyLook(l) {
-    var page = document.getElementById('page-admin');
-    var bg = page && $('.anv-bg', page); if (!bg) return;
+    var bg = globalBg(); if (!bg) return;
     var pr = PRESETS.find(function (p) { return p.id === l.preset; }) || (l.preset === 'none' ? null : PRESETS[1]);
-    var src = l.img ? 'url("' + l.img + '")' : (pr && pr.css !== 'none' ? pr.css : null);
+    var src = isAdm() ? (l.img ? 'url("' + l.img + '")' : (pr && pr.css !== 'none' ? pr.css : null)) : null;
     bg.classList.toggle('on', !!src);
-    page.classList.toggle('anv-hasbg', !!src);
+    document.body.classList.toggle('anv-allbg', !!src);
     if (!src) return;
     var im = $('.anv-bg-img', bg), veil = $('.anv-bg-veil', bg);
     if (l.img) {
@@ -385,6 +394,7 @@
       im.style.backgroundImage = src;
       im.style.backgroundSize = 'cover';
       im.style.backgroundRepeat = 'no-repeat';
+      im.style.backgroundPosition = 'center ' + (l.pos || 'center');
       im.style.filter = (l.bw ? 'grayscale(1) ' : '') + 'blur(' + (+l.blur || 0) + 'px)';
       veil.style.background = 'rgba(16,17,19,' + ((+l.veil || 0) / 100).toFixed(2) + ')';
     } else {
@@ -393,6 +403,7 @@
       im.style.backgroundImage = NOISE + ',' + src;
       im.style.backgroundSize = '180px 180px, 100% 100%';
       im.style.backgroundRepeat = 'repeat, no-repeat';
+      im.style.backgroundPosition = '0 0, center';
       im.style.filter = 'none';
       veil.style.background = 'transparent';
     }
@@ -417,7 +428,7 @@
     var l = _draft, rd = readability(l);
     box.innerHTML =
       '<div class="anv-t">MON FOND D\'ÉCRAN</div>' +
-      '<div class="anv-sub">Visible uniquement par toi, dans la partie admin. Chaque coach a le sien, même dans le même studio ; les athlètes ne le voient pas.</div>' +
+      '<div class="anv-sub">Visible uniquement par toi, dans toute l\'app (ordi et téléphone). Chaque coach a le sien, même dans le même studio ; les athlètes ne le voient pas. Sur téléphone, une photo verticale rend le mieux.</div>' +
       '<div class="anv-pres">' +
         PRESETS.map(function (p) {
           return '<button type="button" class="anv-pre' + (!l.img && l.preset === p.id ? ' sel' : '') + '" data-p="' + p.id + '" style="' + (p.css !== 'none' ? 'background-image:' + NOISE.replace(/"/g, '&quot;') + ',' + p.css + ';background-size:180px 180px,100% 100%' : '') + '">' + p.label + '</button>';
@@ -426,6 +437,10 @@
       '</div>' +
       '<label class="anv-rg">Voile gris sombre (photo) : <b id="anv-v">' + l.veil + ' %</b><input type="range" min="0" max="85" value="' + l.veil + '" id="anv-veil"></label>' +
       '<label class="anv-rg">Flou (photo) : <b id="anv-b">' + l.blur + ' px</b><input type="range" min="0" max="30" value="' + l.blur + '" id="anv-blur"></label>' +
+      (l.img ? '<div class="anv-pos" role="group" aria-label="Cadrage de la photo">Cadrage :' +
+        [['top', 'Haut'], ['center', 'Centre'], ['bottom', 'Bas']].map(function (o) {
+          return '<button type="button" data-pos="' + o[0] + '" class="' + ((l.pos || 'center') === o[0] ? 'sel' : '') + '">' + o[1] + '</button>';
+        }).join('') + '</div>' : '') +
       '<div class="anv-row">' +
         '<button type="button" class="anv-btn" id="anv-bw" aria-pressed="' + (l.bw ? 'true' : 'false') + '">Noir &amp; blanc : ' + (l.bw ? 'oui' : 'non') + '</button>' +
         '<button type="button" class="anv-btn" id="anv-post">Style « post photo »</button>' +
@@ -447,6 +462,7 @@
     }
     $('#anv-veil', box).addEventListener('input', live);
     $('#anv-blur', box).addEventListener('input', live);
+    $$('.anv-pos button', box).forEach(function (b) { b.addEventListener('click', function () { _draft.pos = b.dataset.pos; applyLook(_draft); renderLook(); }); });
     $('#anv-bw', box).addEventListener('click', function () { _draft.bw = !_draft.bw; applyLook(_draft); renderLook(); });
     $('#anv-post', box).addEventListener('click', function () { _draft.bw = true; _draft.veil = 45; _draft.blur = 10; applyLook(_draft); renderLook(); });
     $('#anv-save', box).addEventListener('click', save);
@@ -474,7 +490,7 @@
   async function save() {
     var id = uid(); if (!id || typeof sb === 'undefined') return;
     renderLook('Enregistrement…');
-    var out = { preset: _draft.preset, veil: _draft.veil, blur: _draft.blur, bw: _draft.bw, img: _draft.img };
+    var out = { preset: _draft.preset, veil: _draft.veil, blur: _draft.blur, bw: _draft.bw, img: _draft.img, pos: _draft.pos || 'center' };
     try {
       if (_draft._file) {
         var path = id + '/admin-bg.jpg';
@@ -508,8 +524,10 @@
       if (muts.every(function (m) { return m.target.closest && m.target.closest('#anv-side,#anv-look,.anv-bg'); })) return;
       schedule();
     }).observe(page, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
-    var _id = uid();
-    setInterval(function () { if (uid() !== _id) { _id = uid(); _draft = null; var b = document.getElementById('anv-look'); if (b) b.remove(); applyLook(getLook()); build(); } }, 1500);
+    var _id = uid(), _adm = isAdm();
+    applyLook(getLook());
+    setInterval(function () { if (isAdm() !== _adm) { _adm = isAdm(); applyLook(_draft || getLook()); }
+      if (uid() !== _id) { _id = uid(); _draft = null; var b = document.getElementById('anv-look'); if (b) b.remove(); applyLook(getLook()); build(); } }, 1500);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
