@@ -626,6 +626,10 @@ function _udtShowInAppNotif({ title, body, url }) {
 function _udtOpenDeepLink(url) {
   let u;
   try { u = new URL(url, location.origin); } catch (e) { return false; }
+  if (u.searchParams.get('admin') === 'avancement' && typeof window.openAvancement === 'function') {
+    window.openAvancement();
+    return true;
+  }
   const scoreId = u.searchParams.get('score');
   if (scoreId && typeof openScoreFromNotif === 'function') {
     openScoreFromNotif(scoreId, u.searchParams.get('n'));

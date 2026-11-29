@@ -1,6 +1,10 @@
 [build]
   functions = "netlify/functions"
 
+# Rappel « Avancement » du dimanche 12 h (Paris) : 10 h et 11 h UTC, la fonction ne garde que 12 h à Paris
+[functions."rappel-avancement"]
+  schedule = "0 10,11 * * 0"
+
 [build.environment]
   SECRETS_SCAN_OMIT_PATHS = "index.html,core.js,admin.js,planning.js,wellness.js,abos.js,styles.css,debug.html,register.html"
   SECRETS_SCAN_OMIT_KEYS = "SUPABASE_URL,SUPABASE_SERVICE_KEY"
