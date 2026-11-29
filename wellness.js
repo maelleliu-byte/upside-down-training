@@ -1308,7 +1308,12 @@ function quickAddSession(iso,weekNum,dow){
 // ===================================================
 // On surcharge renderProgTabs pour ajouter un pseudo-prog,
 // et selectProg / renderDayStrip / renderSessions pour le supporter.
-const PERSO_PROG={id:'__perso__',name:'Espace perso',color:'#e8ff47',icon:'👤',slug:'__perso__'};
+const PERSO_PROG={id:'__perso__',name:'Espace perso',icon:'👤',slug:'__perso__'};
+// Couleur de l'Espace perso = couleur du thème choisie par l'utilisateur (hex, pour les teintes « +22 »)
+Object.defineProperty(PERSO_PROG,'color',{enumerable:true,get(){
+  try{const v=getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();if(/^#[0-9a-f]{6}$/i.test(v))return v;
+    const m=v.match(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i);if(m)return '#'+m[1]+m[1]+m[2]+m[2]+m[3]+m[3];}catch(e){}
+  return '#e8ff47';}});
 
 const __origRenderProgTabs=renderProgTabs;
 renderProgTabs=function(){
