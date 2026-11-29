@@ -83,7 +83,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--black);color:var(--text);
 .form-select option{background:var(--dark)}
 .form-row{display:flex;gap:10px}
 .form-row .form-group{flex:1}
-.btn-primary{width:100%;padding:15px;background:var(--orange);color:#000;border:none;border-radius:12px;font-family:'DM Sans',sans-serif;font-size:15px;font-weight:700;cursor:pointer;transition:opacity .2s}
+.btn-primary{width:100%;padding:15px;background:var(--accent);color:#000;border:none;border-radius:12px;font-family:'DM Sans',sans-serif;font-size:15px;font-weight:700;cursor:pointer;transition:opacity .2s}
 .btn-primary:active{opacity:.8}
 .btn-secondary{width:100%;padding:12px;background:transparent;color:var(--muted);border:1px solid var(--border2);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:14px;cursor:pointer;margin-top:8px}
 input[type=range]{-webkit-appearance:none;width:100%;height:5px;background:var(--border2);border-radius:3px;outline:none;cursor:pointer}
@@ -1138,7 +1138,7 @@ html[data-theme="light"] .perso-add-btn,
 .perso-chip{flex-shrink:0;padding:6px 11px;border-radius:14px;background:var(--card2);border:1px solid var(--border);font-size:11.5px;font-weight:600;color:var(--muted);display:inline-flex;align-items:center;gap:6px;white-space:nowrap;cursor:pointer;user-select:none;transition:background .12s, color .12s, border-color .12s}
 .perso-chip:hover{color:var(--text2)}
 .perso-chip .n{font-family:'JetBrains Mono',monospace;font-size:9.5px;background:var(--card3);padding:1px 5px;border-radius:5px;color:var(--text2);letter-spacing:.3px}
-.perso-chip.on{background:var(--orange);border-color:var(--orange);color:#000}
+.perso-chip.on{background:var(--accent);border-color:var(--accent);color:#000}
 .perso-chip.on .n{background:rgba(0,0,0,.18);color:#000}
 .perso-chip.fav.on{background:var(--accent);border-color:var(--accent);color:#000}
 
