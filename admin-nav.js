@@ -14,13 +14,15 @@
 
   var GROUPS = [
     { id: 'prog', label: 'Programmation', items: [
-      { key: 'progs', label: 'Vitrine programmation' },
-      { key: 'new-session', label: 'Créer une séance' },
       { key: 'sessions', label: 'Planning des programmations' },
-      { key: 'cycle', label: "Mes cycles d'entraînement" }] },
+      { key: 'cycle', label: "Mes cycles d'entraînement" },
+      { key: 'new-session', label: 'Créer une séance' },
+      { key: 'progs', label: 'Vitrine programmation' }] },
     { id: 'indiv', label: 'Suivi individuel', items: [
       { key: 'perso', label: 'Espaces perso' },
-      { key: '#chg-admin-tab-btn', label: "Charge d'entraînement" }] },
+      { key: '#chg-admin-tab-btn', label: "Charge d'entraînement" },
+      { key: '#anv-suivicfg-btn', label: 'Configuration du suivi' },
+      { key: '#anv-athlete-btn', label: 'Créer un athlète' }] },
     { id: 'tous', label: 'Tous les athlètes', items: [
       { key: 'dashboard', label: 'Dashboard' }] },
     { id: 'outils', label: 'Outils de programmation', items: [
@@ -123,6 +125,57 @@
     setTimeout(sync, 30);
   }
 
+
+  /* ---------- blocs sortis de Paramètres → Suivi individuel ---------- */
+  var MOVED = [
+    { btn: 'anv-suivicfg-btn', panel: 'admin-anv-suivicfg', block: 'admin-wellness-settings-block' },
+    { btn: 'anv-athlete-btn', panel: 'admin-anv-athlete', block: 'admin-create-athlete-block' }
+  ];
+  function ensureMovedTabs(page, bar) {
+    MOVED.forEach(function (m) {
+      if (!document.getElementById(m.btn)) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'admin-tab-btn'; b.id = m.btn; b.textContent = m.btn;
+        b.addEventListener('click', function () { openMoved(m, b); });
+        bar.appendChild(b);
+      }
+      if (!document.getElementById(m.panel)) {
+        var p = document.createElement('div');
+        p.className = 'admin-panel'; p.id = m.panel;
+        p.innerHTML = '<div class="anv-moved-empty"><div class="spinner"></div></div>';
+        page.appendChild(p);
+      }
+    });
+    relocate();
+  }
+  function relocate() {
+    MOVED.forEach(function (m) {
+      var blk = document.getElementById(m.block), pan = document.getElementById(m.panel);
+      if (!blk || !pan || blk.parentElement === pan) return;
+      var empty = $('.anv-moved-empty', pan); if (empty) empty.remove();
+      blk.style.marginTop = '0'; blk.style.paddingTop = '0'; blk.style.borderTop = '0';
+      pan.appendChild(blk);
+      // le numéro WhatsApp du coach reste dans Paramètres
+      if (m.block === 'admin-wellness-settings-block') {
+        var colors = document.getElementById('admin-colors');
+        var wa = Array.prototype.find.call(blk.children, function (c) { return /WHATSAPP/i.test(c.textContent || '') && !c.querySelector('#ws-rows'); });
+        if (wa && colors) { wa.id = wa.id || 'anv-wa-block'; colors.appendChild(wa); }
+      }
+    });
+  }
+  async function openMoved(m, btn) {
+    if (!document.getElementById(m.block) && typeof window.adminTabColors === 'function') {
+      try { await window.adminTabColors(findBtn(SETTINGS_KEY)); } catch (e) { console.error('[admin-nav]', e); }
+      await new Promise(function (r) { setTimeout(r, 50); });
+    }
+    relocate();
+    $$('.admin-tab-btn').forEach(function (b) { b.classList.remove('active'); });
+    $$('.admin-panel').forEach(function (p) { p.classList.remove('active'); });
+    btn.classList.add('active');
+    var pan = document.getElementById(m.panel); if (pan) pan.classList.add('active');
+    sync();
+  }
+
   /* ---------- construction ---------- */
   var openState = {};
   try { openState = JSON.parse(localStorage.getItem('udt_anv_open') || '{}'); } catch (e) {}
@@ -132,6 +185,7 @@
     var bar = page && page.querySelector('.admin-tabs');
     if (!page || !bar) return;
     if (!page.classList.contains('anv')) page.classList.add('anv');
+    ensureMovedTabs(page, bar);
 
     var side = document.getElementById('anv-side');
     if (!side) {
@@ -209,7 +263,15 @@
   /* ---------- état actif ---------- */
   function sync() {
     var side = document.getElementById('anv-side'); if (!side) return;
-    var active = $('#page-admin .admin-tabs .admin-tab-btn.active');
+    // l'onglet actif se déduit du panneau affiché (certains appels passent un mauvais bouton)
+    var panel = $('#page-admin .admin-panel.active');
+    var active = null;
+    if (panel) {
+      var PANEL_BTN = { 'admin-charge': '#chg-admin-tab-btn', 'admin-outils': '#admin-outils-tab-btn', 'admin-badges': '#admin-badges-tab-btn', 'admin-colors': SETTINGS_KEY, 'admin-anv-suivicfg': '#anv-suivicfg-btn', 'admin-anv-athlete': '#anv-athlete-btn' };
+      var k = PANEL_BTN[panel.id] || (panel.id.indexOf('admin-') === 0 ? panel.id.slice(6) : null);
+      active = k ? findBtn(k) : null;
+    }
+    if (!active) active = $('#page-admin .admin-tabs .admin-tab-btn.active');
     var cat = ($('#admin-outils .ot-tab.active') || {}).dataset;
     cat = cat ? cat.cat : null;
     $$('.anv-it', side).forEach(function (b) {
