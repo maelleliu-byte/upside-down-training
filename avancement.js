@@ -14,10 +14,10 @@
   var BTN_ID = 'anv-avancement-btn', PANEL_ID = 'admin-anv-avancement';
   var YEARS = { 2026: { from: 49 }, 2027: { from: 1 } };   // 2026 : à partir de la semaine 49 (pas d'historique)
   var ST = {
-    todo:  { label: 'À faire',  color: '#ff4d4d' },
-    doing: { label: 'En cours', color: '#ffc83d' },
-    done:  { label: 'Faite',    color: '#3fd17a' },
-    skip:  { label: 'Pas cette semaine', color: '#5c6066' }
+    todo:  { label: 'À faire',  color: '#E5483B', ink: '#F6F4E8' },
+    doing: { label: 'En cours', color: '#E8C21C', ink: '#161616' },
+    done:  { label: 'Faite',    color: '#22B35E', ink: '#F6F4E8' },
+    skip:  { label: 'Pas cette semaine', color: 'rgba(246,244,232,.16)', ink: 'rgba(246,244,232,.7)' }
   };
   var NEXT = { todo: 'doing', doing: 'done', done: 'skip', skip: 'todo' };
   var MOIS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
@@ -66,52 +66,64 @@
   }
 
   /* ---------- rendu ---------- */
+  // Charte UPSIDE v2 « gris » (CHARTE-VISUELLE.md) : cartes sombres, crème, titres Anton, accent du thème
+  var X = '#' + PANEL_ID;
   var CSS = [
-    '#' + PANEL_ID + ' .av-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}',
-    '#' + PANEL_ID + ' .av-title{font-family:"Bebas Neue",sans-serif;font-size:30px;letter-spacing:2px;line-height:1}',
-    '#' + PANEL_ID + ' .av-years{display:flex;gap:6px}',
-    '#' + PANEL_ID + ' .av-y{min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--border2);background:var(--card);color:var(--text);font-weight:700;cursor:pointer}',
-    '#' + PANEL_ID + ' .av-y.on{background:var(--accent);border-color:var(--accent);color:#111}',
-    '#' + PANEL_ID + ' .av-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--text2);margin-bottom:14px}',
-    '#' + PANEL_ID + ' .av-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}',
-    '#' + PANEL_ID + ' .av-focus{background:color-mix(in srgb,var(--card) 86%,transparent);border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);border-radius:14px;padding:14px;margin-bottom:16px}',
-    '#' + PANEL_ID + ' .av-focus-t{font-size:12px;letter-spacing:1.5px;color:var(--text2);font-weight:700;margin-bottom:4px}',
-    '#' + PANEL_ID + ' .av-focus-n{font-family:"Bebas Neue",sans-serif;font-size:26px;letter-spacing:1px}',
-    '#' + PANEL_ID + ' .av-bar{height:8px;border-radius:4px;background:var(--border);overflow:hidden;margin-top:8px;display:flex}',
-    '#' + PANEL_ID + ' .av-bar span{height:100%}',
+    '@font-face{font-family:"Anton";src:url(/fonts/anton-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}',
+    '@font-face{font-family:"Space Grotesk";src:url(/fonts/space-grotesk-latin-500-normal.woff2) format("woff2");font-weight:500;font-display:swap}',
+    '@font-face{font-family:"Space Grotesk";src:url(/fonts/space-grotesk-latin-700-normal.woff2) format("woff2");font-weight:700;font-display:swap}',
+    X + '{--av-cr:#F6F4E8;--av-cr2:rgba(246,244,232,.68);--av-card:rgba(0,0,0,.34);--av-line:rgba(246,244,232,.10);color:var(--av-cr);font-family:"Space Grotesk","Inter",sans-serif}',
+    X + ' .av-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}',
+    X + ' .av-over{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:var(--accent);margin-bottom:6px}',
+    X + ' .av-title{font-family:"Anton",sans-serif;font-weight:400;font-size:40px;line-height:1;text-transform:uppercase;transform:skewX(-9deg);transform-origin:left bottom;color:var(--av-cr)}',
+    X + ' .av-tbar{width:120px;height:6px;border-radius:3px;background:var(--accent);margin-top:10px}',
+    X + ' .av-years{display:flex;gap:6px}',
+    X + ' .av-y{min-height:42px;padding:0 18px;border-radius:999px;border:1px solid var(--av-line);background:var(--av-card);color:var(--av-cr);font-family:"Anton",sans-serif;font-size:18px;letter-spacing:.04em;cursor:pointer}',
+    X + ' .av-y.on{background:var(--accent);border-color:var(--accent);color:#fff}',
+    X + ' .av-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--av-cr2);margin-bottom:14px}',
+    X + ' .av-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}',
+    X + ' .av-focus{background:var(--av-card);border:1px solid var(--av-line);border-radius:16px;padding:16px 18px;margin-bottom:16px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}',
+    X + ' .av-focus-t{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:var(--accent);margin-bottom:6px}',
+    X + ' .av-focus-n{font-family:"Anton",sans-serif;font-size:44px;line-height:1;text-transform:uppercase;transform:skewX(-9deg);transform-origin:left bottom;display:inline-block}',
+    X + ' .av-focus-l{font-size:13px;color:var(--av-cr2);margin-top:4px}',
+    X + ' .av-bar{height:8px;border-radius:4px;background:rgba(246,244,232,.08);overflow:hidden;margin-top:12px;display:flex}',
+    X + ' .av-bar span{height:100%}',
     /* tableau (ordi) */
-    '#' + PANEL_ID + ' .av-table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:14px;background:color-mix(in srgb,var(--card) 86%,transparent)}',
-    '#' + PANEL_ID + ' table{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}',
-    '#' + PANEL_ID + ' th,#' + PANEL_ID + ' td{padding:6px;text-align:center;border-bottom:1px solid var(--border);white-space:nowrap}',
-    '#' + PANEL_ID + ' th{font-size:11px;letter-spacing:.5px;color:var(--text2);font-weight:700;position:sticky;top:0;background:var(--card)}',
-    '#' + PANEL_ID + ' th.av-sep,#' + PANEL_ID + ' td.av-sep{border-left:2px solid var(--border2)}',
-    '#' + PANEL_ID + ' td.av-wk{text-align:left;padding-left:12px;color:var(--text);font-weight:600}',
-    '#' + PANEL_ID + ' td.av-wk small{display:block;color:var(--text2);font-weight:400;font-size:11px}',
-    '#' + PANEL_ID + ' tr.av-target td{background:color-mix(in srgb,var(--accent) 9%,transparent)}',
-    '#' + PANEL_ID + ' .av-cell{width:34px;height:34px;border-radius:9px;border:none;cursor:pointer;transition:transform .1s}',
-    '#' + PANEL_ID + ' .av-cell:active{transform:scale(.9)}',
-    '#' + PANEL_ID + ' td.av-cnt{font-weight:700;color:var(--text2)}',
+    X + ' .av-table-wrap{overflow-x:auto;border:1px solid var(--av-line);border-radius:16px;background:var(--av-card);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}',
+    X + ' table{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}',
+    X + ' th,' + X + ' td{padding:7px 6px;text-align:center;border-bottom:1px solid var(--av-line);white-space:nowrap}',
+    X + ' tr:last-child td{border-bottom:none}',
+    X + ' th{font-family:"Space Grotesk",sans-serif;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--av-cr2);font-weight:700;position:sticky;top:0;background:rgba(16,16,16,.96)}',
+    X + ' th.av-sep,' + X + ' td.av-sep{border-left:1px solid rgba(246,244,232,.18)}',
+    X + ' td.av-wk{text-align:left;padding-left:14px}',
+    X + ' td.av-wk b{font-family:"Anton",sans-serif;font-weight:400;font-size:19px;letter-spacing:.02em;display:inline-block;transform:skewX(-9deg)}',
+    X + ' td.av-wk em{font-style:normal;font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--accent);margin-left:8px}',
+    X + ' td.av-wk small{display:block;color:var(--av-cr2);font-size:11px}',
+    X + ' tr.av-target td{background:color-mix(in srgb,var(--accent) 10%,transparent)}',
+    X + ' .av-cell{width:34px;height:34px;border-radius:10px;border:none;cursor:pointer;transition:transform .1s}',
+    X + ' .av-cell:active{transform:scale(.9)}',
+    X + ' td.av-cnt{font-family:"Anton",sans-serif;font-size:17px;color:var(--av-cr)}',
     /* cartes (téléphone) */
-    '#' + PANEL_ID + ' .av-cards{display:none;flex-direction:column;gap:12px}',
-    '#' + PANEL_ID + ' .av-card{background:color-mix(in srgb,var(--card) 86%,transparent);border:1px solid var(--border);border-radius:14px;padding:12px}',
-    '#' + PANEL_ID + ' .av-card.av-target{border-color:color-mix(in srgb,var(--accent) 60%,transparent)}',
-    '#' + PANEL_ID + ' .av-card-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}',
-    '#' + PANEL_ID + ' .av-card-h b{font-family:"Bebas Neue",sans-serif;font-size:20px;letter-spacing:1px;font-weight:400}',
-    '#' + PANEL_ID + ' .av-card-h span{font-size:12px;color:var(--text2)}',
-    '#' + PANEL_ID + ' .av-grp{font-size:10px;letter-spacing:1.5px;color:var(--text2);font-weight:700;margin:8px 0 6px}',
-    '#' + PANEL_ID + ' .av-chips{display:flex;flex-wrap:wrap;gap:6px}',
-    '#' + PANEL_ID + ' .av-chip{min-height:38px;padding:0 12px;border-radius:999px;border:none;color:#111;font-weight:700;font-size:13px;cursor:pointer}',
-    '#' + PANEL_ID + ' .av-chip.skip{color:#ddd}',
-    '@media(max-width:899px){#' + PANEL_ID + ' .av-table-wrap{display:none}#' + PANEL_ID + ' .av-cards{display:flex}}',
+    X + ' .av-cards{display:none;flex-direction:column;gap:12px}',
+    X + ' .av-card{background:var(--av-card);border:1px solid var(--av-line);border-radius:16px;padding:14px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}',
+    X + ' .av-card.av-target{border-color:color-mix(in srgb,var(--accent) 70%,transparent)}',
+    X + ' .av-card-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}',
+    X + ' .av-card-h b{font-family:"Anton",sans-serif;font-size:24px;font-weight:400;display:inline-block;transform:skewX(-9deg)}',
+    X + ' .av-card-h em{font-style:normal;font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--accent);margin-left:6px}',
+    X + ' .av-card-h span{font-size:12px;color:var(--av-cr2)}',
+    X + ' .av-grp{font-family:"Space Grotesk",sans-serif;font-size:10px;letter-spacing:.24em;color:var(--av-cr2);font-weight:700;margin:10px 0 6px}',
+    X + ' .av-chips{display:flex;flex-wrap:wrap;gap:6px}',
+    X + ' .av-chip{min-height:38px;padding:0 13px;border-radius:999px;border:none;font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:13px;cursor:pointer}',
+    '@media(max-width:899px){' + X + ' .av-table-wrap{display:none}' + X + ' .av-cards{display:flex}' + X + ' .av-title{font-size:34px}}',
     /* gestion de la liste */
-    '#' + PANEL_ID + ' .av-manage{margin-top:18px}',
-    '#' + PANEL_ID + ' .av-lnk{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--border2);background:var(--card);color:var(--text);font-weight:600;cursor:pointer}',
-    '#' + PANEL_ID + ' .av-it{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--border);border-radius:10px;margin-bottom:6px;background:var(--card)}',
-    '#' + PANEL_ID + ' .av-it span{flex:1;font-weight:600}',
-    '#' + PANEL_ID + ' .av-it em{font-style:normal;font-size:11px;color:var(--text2)}',
-    '#' + PANEL_ID + ' .av-ib{width:36px;height:36px;border-radius:8px;border:1px solid var(--border2);background:var(--card2);color:var(--text);cursor:pointer}',
-    '#' + PANEL_ID + ' .av-add{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}',
-    '#' + PANEL_ID + ' .av-add select,#' + PANEL_ID + ' .av-add input{min-height:40px;border-radius:10px;border:1px solid var(--border2);background:var(--card2);color:var(--text);padding:0 10px;font:inherit}'
+    X + ' .av-manage{margin-top:18px}',
+    X + ' .av-lnk{min-height:42px;padding:0 16px;border-radius:12px;border:1px solid var(--av-line);background:var(--av-card);color:var(--av-cr);font-family:"Space Grotesk",sans-serif;font-weight:700;cursor:pointer}',
+    X + ' .av-it{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--av-line);border-radius:12px;margin-bottom:6px;background:var(--av-card)}',
+    X + ' .av-it span{flex:1;font-weight:700}',
+    X + ' .av-it em{font-style:normal;font-size:11px;color:var(--av-cr2);font-weight:500}',
+    X + ' .av-ib{width:38px;height:38px;border-radius:10px;border:1px solid var(--av-line);background:rgba(246,244,232,.06);color:var(--av-cr);cursor:pointer}',
+    X + ' .av-add{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}',
+    X + ' .av-add select,' + X + ' .av-add input{min-height:42px;border-radius:12px;border:none;background:#F6F4E8;color:#161616;padding:0 12px;font:500 14px "Space Grotesk",sans-serif}'
   ].join('\n');
 
   function panel() { return document.getElementById(PANEL_ID); }
@@ -130,9 +142,9 @@
     var tw = targetWeek(), cw = currentWeek();
     var gen = items.filter(function (i) { return i.kind === 'general'; }), ind = items.filter(function (i) { return i.kind === 'indiv'; });
     var weeks = weeksList();
-    var h = '<div class="av-head"><div class="av-title">Avancement</div><div class="av-years">' +
+    var h = '<div class="av-head"><div><div class="av-over">Programmation</div><div class="av-title">Avancement</div><div class="av-tbar"></div></div><div class="av-years">' +
       Object.keys(YEARS).map(function (y) { return '<button type="button" class="av-y' + (+y === year ? ' on' : '') + '" data-y="' + y + '">' + y + '</button>'; }).join('') + '</div></div>';
-    h += '<div class="av-legend">' + ['todo', 'doing', 'done', 'skip'].map(function (k) { return '<span><i style="background:' + ST[k].color + '"></i>' + ST[k].label + '</span>'; }).join('') + '<span>· touche une case pour changer</span></div>';
+    h += '<div class="av-legend">' + ['todo', 'doing', 'done', 'skip'].map(function (k) { return '<span><i style="background:' + ST[k].color + '"></i>' + ST[k].label + '</span>'; }).join('') + '<span>Touche une case pour changer</span></div>';
 
     // Encadré : semaine à programmer
     if (tw.year === year && items.length) {
@@ -140,7 +152,8 @@
       items.forEach(function (i) { c[get(i.id, tw.week)]++; });
       var tot = items.length - c.skip, m = mondayOf(year, tw.week), s = new Date(m); s.setUTCDate(m.getUTCDate() + 6);
       h += '<div class="av-focus"><div class="av-focus-t">SEMAINE À PROGRAMMER · S' + tw.week + ' · ' + fmt(m) + ' → ' + fmt(s) + '</div>' +
-        '<div class="av-focus-n">' + c.done + ' / ' + tot + ' faites' + (c.doing ? ' · ' + c.doing + ' en cours' : '') + '</div>' +
+        '<div class="av-focus-n">' + c.done + ' / ' + tot + '</div>' +
+        '<div class="av-focus-l">progs faites' + (c.doing ? ' · ' + c.doing + ' en cours' : '') + (c.todo ? ' · ' + c.todo + ' à faire' : '') + '</div>' +
         '<div class="av-bar">' + ['done', 'doing', 'todo'].map(function (k) { return tot ? '<span style="width:' + (c[k] / tot * 100) + '%;background:' + ST[k].color + '"></span>' : ''; }).join('') + '</div></div>';
     }
 
@@ -156,7 +169,7 @@
         var m = mondayOf(year, w), s = new Date(m); s.setUTCDate(m.getUTCDate() + 6);
         var isT = tw.year === year && tw.week === w, isC = cw.year === year && cw.week === w;
         var done = 0, tot = 0;
-        h += '<tr class="' + (isT ? 'av-target' : '') + '" data-w="' + w + '"><td class="av-wk">S' + w + (isT ? ' · à programmer' : isC ? ' · en cours' : '') + '<small>' + fmt(m) + ' → ' + fmt(s) + '</small></td>';
+        h += '<tr class="' + (isT ? 'av-target' : '') + '" data-w="' + w + '"><td class="av-wk"><b>S' + w + '</b>' + (isT ? '<em>à programmer</em>' : isC ? '<em>en cours</em>' : '') + '<small>' + fmt(m) + ' → ' + fmt(s) + '</small></td>';
         gen.concat(ind).forEach(function (i, k) {
           var v = get(i.id, w); if (v !== 'skip') { tot++; if (v === 'done') done++; }
           h += '<td' + (k === gen.length ? ' class="av-sep"' : '') + '><button type="button" class="av-cell" data-i="' + i.id + '" data-w="' + w + '" style="background:' + ST[v].color + '" aria-label="' + esc(i.label) + ' S' + w + ' : ' + ST[v].label + '" title="' + ST[v].label + '"></button></td>';
@@ -174,10 +187,10 @@
         var chips = function (list) {
           return '<div class="av-chips">' + list.map(function (i) {
             var v = get(i.id, w);
-            return '<button type="button" class="av-chip av-cell-m' + (v === 'skip' ? ' skip' : '') + '" data-i="' + i.id + '" data-w="' + w + '" style="background:' + ST[v].color + '" aria-label="' + esc(i.label) + ' : ' + ST[v].label + '">' + esc(i.label) + '</button>';
+            return '<button type="button" class="av-chip" data-i="' + i.id + '" data-w="' + w + '" style="background:' + ST[v].color + ';color:' + ST[v].ink + '" aria-label="' + esc(i.label) + ' : ' + ST[v].label + '">' + esc(i.label) + '</button>';
           }).join('') + '</div>';
         };
-        h += '<div class="av-card' + (isT ? ' av-target' : '') + '" data-w="' + w + '"><div class="av-card-h"><b>S' + w + (isT ? ' · à programmer' : isC ? ' · en cours' : '') + '</b><span>' + fmt(m) + ' → ' + fmt(s) + ' · ' + done + '/' + tot + '</span></div>' +
+        h += '<div class="av-card' + (isT ? ' av-target' : '') + '" data-w="' + w + '"><div class="av-card-h"><div><b>S' + w + '</b>' + (isT ? '<em>à programmer</em>' : isC ? '<em>en cours</em>' : '') + '</div><span>' + fmt(m) + ' → ' + fmt(s) + ' · ' + done + '/' + tot + '</span></div>' +
           (gen.length ? '<div class="av-grp">PROGS GÉNÉRALES</div>' + chips(gen) : '') +
           (ind.length ? '<div class="av-grp">SUIVIS INDIVIDUELS</div>' + chips(ind) : '') + '</div>';
       });
