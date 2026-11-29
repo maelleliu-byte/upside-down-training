@@ -14,6 +14,16 @@ let currentUser=null,currentProfile=null,programmes=[],movements=[],benchmarks=[
 let currentProg=null,currentWeekOffset=0,selectedDate=new Date().toISOString().split('T')[0];
 let currentModalMovement=null,currentBenchmark=null,currentBLevel='rx';
 let selectedColor='#e8ff47',selectedIcon='';
+/* Couleur du thème (hex) et couleur d'affichage d'une séance : la couleur « par défaut » (ancien jaune)
+   ou une séance sans couleur prend la couleur du thème choisie par l'utilisateur. */
+function accentHex(){
+  try{const v=getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+    if(/^#[0-9a-f]{6}$/i.test(v))return v;
+    const m=v.match(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i);if(m)return '#'+m[1]+m[1]+m[2]+m[2]+m[3]+m[3];}catch(e){}
+  return '#e8ff47';
+}
+function sessColor(c){return (!c||String(c).toLowerCase()==='#e8ff47')?accentHex():c;}
+
 let currentCat='all',currentSub='all',searchQuery='',currentBcat='all';
 
 const DAYS=['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];

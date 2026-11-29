@@ -253,7 +253,7 @@ async function buildSessionCard(s){
   }
 
   // Couleur de la séance
-  const cardColor=s.color||'#e8ff47';
+  const cardColor=sessColor(s.color);
 
   // Nb de scores déjà enregistrés pour cette séance (head:true → on récupère juste le count)
   let scoreCount=0;

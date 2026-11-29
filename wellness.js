@@ -27,7 +27,7 @@ async function openReadSession(id, source){
     if(!s)return;
     readModalSession=s;
     readModalIsPerso=false;
-    const color=s.color||'#e8ff47';
+    const color=sessColor(s.color);
     const typeLabel=(typeof TYPE_LABELS!=='undefined'?TYPE_LABELS[s.type]:null)||s.type||'—';
     const prog=typeof getProgById==='function'?getProgById(s.programme_id):null;
     document.getElementById('read-modal-prog').textContent=prog?((prog.icon?prog.icon+' ':'')+prog.name):'—';
@@ -458,7 +458,7 @@ async function renderPersoCalendar(){
           <div class="cal-rich-title">— ${escapeHtml(s.title||'Séparateur')} —</div>
         </div>`;
       }
-      const color=s.color||'#e8ff47';
+      const color=sessColor(s.color);
       const typeLabel=TYPE_LABELS[s.type]||s.type;
       const fullHtml=(typeof formatPlanningContent==='function')?((window.udtAllure&&window.udtAllure.renderAs)?window.udtAllure.renderAs(s.athlete_id,s.title,()=>formatPlanningContent(s.content||'')):formatPlanningContent(s.content||'')):escapeHtml(stripHtml(renderContentWithCharges(s.content||'')));
       const intensity=s.intensity?`<span>I${s.intensity}/10</span><span class="dot"></span>`:'';
@@ -523,7 +523,7 @@ async function renderPersoCalendar(){
             <div class="cal-rich-title">— ${escapeHtml(s.title||'Séparateur')} —</div>
           </div>`;
         }
-        const color=s.color||'#e8ff47';
+        const color=sessColor(s.color);
         const typeLabel=TYPE_LABELS[s.type]||s.type;
         const fullHtml=(typeof formatPlanningContent==='function')?((window.udtAllure&&window.udtAllure.renderAs)?window.udtAllure.renderAs(s.athlete_id,s.title,()=>formatPlanningContent(s.content||'')):formatPlanningContent(s.content||'')):escapeHtml(stripHtml(renderContentWithCharges(s.content||'')));
         const intensity=s.intensity?`<span>I${s.intensity}/10</span><span class="dot"></span>`:'';
@@ -589,7 +589,7 @@ async function renderPersoCalendar(){
       const isToday=iso===today;
       const sess=byDate[iso]||[];
       const pills=sess.map(s=>{
-        const c=s.color||'#e8ff47';
+        const c=sessColor(s.color);
         const _hasR=!!(_persoRetoursCache.scoresBySid[s.id]||_persoRetoursCache.notesBySid[s.id]);
         const _rdot=_hasR?'<span class="perso-pill-dot"></span>':'';
         return`<div class="pill" style="background:${c}22;color:${c}" onclick="event.stopPropagation();openReadSession('${s.id}','personal')">${_rdot}${escapeHtml(s.title||'—').slice(0,18)}</div>`;
@@ -1310,10 +1310,7 @@ function quickAddSession(iso,weekNum,dow){
 // et selectProg / renderDayStrip / renderSessions pour le supporter.
 const PERSO_PROG={id:'__perso__',name:'Espace perso',icon:'👤',slug:'__perso__'};
 // Couleur de l'Espace perso = couleur du thème choisie par l'utilisateur (hex, pour les teintes « +22 »)
-Object.defineProperty(PERSO_PROG,'color',{enumerable:true,get(){
-  try{const v=getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();if(/^#[0-9a-f]{6}$/i.test(v))return v;
-    const m=v.match(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i);if(m)return '#'+m[1]+m[1]+m[2]+m[2]+m[3]+m[3];}catch(e){}
-  return '#e8ff47';}});
+Object.defineProperty(PERSO_PROG,'color',{enumerable:true,get(){return accentHex();}});
 
 const __origRenderProgTabs=renderProgTabs;
 renderProgTabs=function(){
@@ -2824,7 +2821,7 @@ async function runWodCalSearch(query){
         if(h.kind==='done'){
           const s=h.session,p=s.programmes||{};
           const score=h.score.score_text||h.score.score_value||'';
-          const color=s.color||p.color||'#e8ff47';
+          const color=sessColor(s.color||p.color);
           html+=`<div class="wod-cal-search-item" onclick="openReadSession('${s.id}','session')">
             <div class="wcsi-date">${wcFormatShortDate(h.date)}</div>
             <div class="wcsi-body">
