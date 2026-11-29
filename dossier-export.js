@@ -141,13 +141,21 @@
       '<div style="font-weight:700;font-size:21px;letter-spacing:.2em;color:' + ACC + '">COMMENT LIRE TON RATIO</div>' +
       '<div style="font-weight:700;font-size:26px;line-height:1.42;margin-top:10px">' + esc(G.read) + "</div></div>";
   }
+  var OBJ = { court: ["OBJECTIF COURT OU À RELANCES", "CrossFit, Hyrox, 1500 m → 5 km, trail à relances"], long: ["OBJECTIF LONG", "10 km, semi, marathon, longues distances"] };
   function pOrientation(M) {
-    var items = M.orient.prio.slice(0, 4).map(function (p, i) { return '<div class="qpr"><b>' + (i + 1) + "</b><span>" + esc(strip(p)) + "</span></div>"; }).join("");
-    return head("TES PRIORITÉS · " + M.gauge.labs[M.gauge.ei].toUpperCase(), "ORIENTATION", 110, 118) +
-      '<div class="uc" style="top:340px;font-weight:700;font-size:34px">' + esc(strip(M.orient.title)) + "</div>" +
-      '<div class="uc" style="top:412px;font-weight:700;font-size:28px;letter-spacing:.14em;color:' + ACC + '">ORIENTATION DES ENTRAÎNEMENTS</div>' +
-      '<div class="ucard" style="position:absolute;left:60px;top:472px;width:960px;padding:12px 32px">' + items + "</div>" +
-      '<div class="uc" style="top:1150px">' + continuum(null, 32) + "</div>";
+    var items = M.orient.prio.slice(0, 3).map(function (p, i) { return '<div class="qpr qpr3"><b>' + (i + 1) + "</b><span>" + esc(strip(p)) + "</span></div>"; }).join("");
+    var keys = M.objectif && OBJ[M.objectif] ? [M.objectif] : ["court", "long"];
+    var w = keys.length === 1 ? 960 : 471;
+    var objs = (M.orient.obj ? keys.map(function (k) {
+      return '<div class="ucard qob" style="width:' + w + 'px"><div class="qobt">' + OBJ[k][0] + '</div><div class="qobs">' + OBJ[k][1] + "</div>" +
+        M.orient.obj[k].map(function (x) { return '<div class="qad"><i style="background:' + ACC + '"></i>' + esc(x) + "</div>"; }).join("") + "</div>";
+    }).join("") : "");
+    return head("TES PRIORITÉS · " + M.gauge.labs[M.gauge.ei].toUpperCase(), "ORIENTATION", 100, 112) +
+      '<div class="uc" style="top:320px;font-weight:700;font-size:32px">' + esc(strip(M.orient.title)) + "</div>" +
+      '<div class="uc" style="top:376px;font-weight:700;font-size:22px;letter-spacing:.18em;color:' + ACC + '">ORIENTATION GÉNÉRALE</div>' +
+      '<div class="ucard" style="position:absolute;left:60px;top:420px;width:960px;padding:6px 32px">' + items + "</div>" +
+      '<div class="uc" style="top:796px;font-weight:700;font-size:22px;letter-spacing:.18em;color:' + ACC + '">' + (keys.length === 1 ? "SELON TON OBJECTIF" : "PUIS SELON TON OBJECTIF") + "</div>" +
+      '<div style="position:absolute;left:60px;right:60px;top:840px;display:flex;gap:18px;align-items:stretch">' + objs + "</div>";
   }
   function pSeancesOverview(M) {
     var by = {}, parts = [];
@@ -291,7 +299,7 @@
   /* ---------- modèle PC / VC ---------- */
   function modelPC(d) {
     var run = !!d.run, a3 = +d.a3, a12 = +d.a12, cp = (a12 * 12 - a3 * 3) / 9, wp = run ? (a3 - cp) * 50 : (a3 - cp) * 180, ratio = a12 / a3 * 100;
-    var f = d.gender === "female", th = f ? [73, 76, 79, 82] : [71, 74, 77, 80];
+    var f = d.gender === "female", th = run ? (f ? [82, 85, 88, 91] : [80, 83, 86, 89]) : (f ? [73, 76, 79, 82] : [71, 74, 77, 80]);
     var ei = ratio < th[0] ? 0 : ratio < th[1] ? 1 : ratio < th[2] ? 2 : ratio < th[3] ? 3 : 4;
     var P = f ? "Puissante" : "Puissant", E = f ? "Endurante" : "Endurant", labs = [P + " ++", P + " +", "Intermédiaire", E + " +", E + " ++"];
     var R = run ? "VC" : "PC";
@@ -315,6 +323,15 @@
       : { title: "Profil intermédiaire : alterner les blocs",
         why: "Ta " + R + " et ta réserve sont en bon rapport : on alterne les blocs pour faire monter toute ta courbe.",
         prio: ["Bloc de 4–6 semaines orienté seuil, puis bloc orienté VO2max", "Z2 majoritaire (environ 75 % de ton volume)", "Re-tester à la fin de chaque bloc"] };
+    ori.obj = ei <= 1 ? {
+        court: ["Garder ta VC comme priorité : 1 séance seuil par semaine", "Entretenir ta réserve avec 1 séance courte (VO2max court ou sprint long)"],
+        long: ["Priorité absolue à ta " + R + " : volume en Z2 et 2 séances tempo / seuil par semaine", "Pas plus d'une séance au-dessus de ta " + R + " par semaine"] }
+      : ei >= 3 ? {
+        court: ["Développer ta réserve : 1 à 2 séances au-dessus de ta " + R + " (VO2max court, sprint long)", "Force-vitesse en salle pour les relances"],
+        long: ["Continuer à faire monter ta " + R + " : seuil et tempo long chaque semaine", "1 séance VO2max court pour entretenir ta réserve"] }
+      : {
+        court: ["Bloc orienté VO2max et sprint long en priorité", "Puis un bloc seuil pour consolider ta " + R],
+        long: ["Bloc orienté seuil et tempo long en priorité", "Puis un bloc VO2max pour relever le plafond"] };
     if (big) ori.prio.push("Grosse réserve (" + res + ") : soigne ton pacing, les départs trop rapides te coûtent cher, et travaille ta " + R + ".");
     if (small) ori.prio.push("Petite réserve (" + res + ") : peu de marge au-dessus de ta " + R + ", à développer par des efforts de 30″ à 2′.");
     var M = {
@@ -326,7 +343,7 @@
         [["3′ · " + main(a3), "test 3′ · " + Math.round(a3 / 3.6 * 180) + " m", CREAM], ["12′ · " + main(a12), "test 12′ · " + Math.round(a12 / 3.6 * 720) + " m", CREAM]]]
         : [[[main(cp), "puissance critique ≈ S2" + (d.p500 ? " · " + p500(cp) + " /500m" : ""), S2C], [fr(ratio, 0) + " %", "ratio 12′ / 3′ · " + labs[ei].toLowerCase(), ACC]],
           [["3′ · " + main(a3), "test 3′", CREAM], ["12′ · " + main(a12), "test 12′", CREAM]]],
-      gauge: { lo: 64, hi: 90, cuts: th, labs: labs, ei: ei, ratio: ratio, what: "Ratio 12′ / 3′ : " + fr(ratio, 0) + " %",
+      gauge: { lo: run ? 74 : 64, hi: run ? 95 : 90, cuts: th, labs: labs, ei: ei, ratio: ratio, what: "Ratio 12′ / 3′ : " + fr(ratio, 0) + " %",
         read: "Plus ton 12′ est proche de ton 3′, plus tu es endurant. Un ratio bas veut dire une grosse réserve au-dessus de ta " + R + " : profil puissant." },
       zone: function (z) {
         if (z >= 6) return [run ? "< " + pace(a3) + " /km" : "effort max", run ? "plus vite que ton 3′" : "au-delà du 3′", ""];
@@ -424,6 +441,15 @@
       : { title: "Base aérobie à développer",
         why: "Ton S1 est à " + rr + " % de ton S2 : tu tiens haut grâce à ta puissance, mais tu sors tôt du domaine modéré. Ton moteur aérobie limite ta récupération et tes efforts longs." + noPlat,
         prio: ["75–80 % de ton volume en Z2 (" + z2 + "), RPE 2–3", "Sorties longues continues de 45 à 90′, strictement sous ton S1", "Limiter le tempo et garder une seule séance intense courte par semaine"] };
+    ori.obj = ei <= 1 ? {
+        court: ["Construire ta base en Z2, sans lâcher l'intensité", "1 séance VO2max court ou sprint long par semaine"],
+        long: ["Volume en Z2 au maximum, sorties longues sous ton S1", "1 séance seuil par semaine, pas plus d'intensité"] }
+      : ei >= 3 ? {
+        court: ["Travailler au-dessus de ton S2 : VO2max court et sprint long", "Garder la Z2 pour ne pas perdre ta base"],
+        long: ["Relever ton S2 : seuil et tempo long chaque semaine", "1 séance VO2max court pour entretenir"] }
+      : {
+        court: ["Bloc orienté VO2max et sprint long en priorité", "Puis un bloc seuil pour consolider"],
+        long: ["Bloc orienté seuil et tempo long en priorité", "Puis un bloc VO2max pour relever le plafond"] };
     var M = {
       kind: lac ? "PROFILAGE<br>LACTATE" : "PROFILAGE<br>RPE", name: d.athlete, date: d.date, unitWord: "puissances",
       sub: (d.mv || "Ergo") + (d.date ? " · test du " + dateFR(d.date) : ""),
@@ -523,6 +549,7 @@
 
   function pages(d) {
     var M = d.type === "seuils" ? modelSeuils(d) : modelPC(d);
+    M.objectif = d.objectif || "";
     var list = [["profil", "Couverture", pCover(M)], ["profil", "Tes 7 zones", pZones(M)], ["profil", "Ta courbe", pCourbe(M)],
       ["profil", "Ton profil", pProfil(M)], ["profil", "Orientation", pOrientation(M)], ["profil", "Séances par zone", pSeancesOverview(M)]];
     M.seances.forEach(function (s) { list.push(["seance", "Z" + s.zone + " · " + s.titre, pSeance(s)]); });
@@ -560,6 +587,9 @@
     ".udp .qpr{display:flex;align-items:center;gap:24px;min-height:118px;border-bottom:1px solid rgba(246,244,232,.1)}.udp .qpr:last-child{border-bottom:none}" +
     ".udp .qpr b{font-family:" + F_ANTON + ";font-weight:400;font-size:56px;color:" + ACC + ";transform:skewX(-10deg);width:46px;text-align:center;flex:none}" +
     ".udp .qpr span{font-weight:700;font-size:30px;line-height:1.32;text-align:left}" +
+    ".udp .qpr3{min-height:104px}.udp .qpr3 b{font-size:48px}.udp .qpr3 span{font-size:26px}" +
+    ".udp .qob{padding:22px 24px 10px;text-align:left}.udp .qobt{font-weight:700;font-size:19px;letter-spacing:.14em;color:" + CREAM + "}" +
+    ".udp .qobs{font-size:18px;color:" + SAGE + ";margin:4px 0 14px}.udp .qob .qad{font-size:22px;align-items:flex-start}.udp .qob .qad i{margin-top:9px}" +
     ".udp .qpr2{min-height:170px;gap:26px}.udp .qpr2 b{font-size:64px;width:52px}.udp .qpr2 span{font-size:32px;line-height:1.3}" +
     ".udp .qpr2 small{display:block;font-weight:500;font-size:23px;color:" + SAGE + ";margin-top:6px;line-height:1.35}" +
     ".udp .qst{flex:1;padding:18px 10px 16px;text-align:center}.udp .qsv{font-family:" + F_ANTON + ";font-size:56px;line-height:1.05;transform:skewX(-11deg)}" +
@@ -572,6 +602,8 @@
     ".udpx button{font:700 14px " + F_SG + ";border-radius:10px;padding:10px 14px;border:1px solid rgba(246,244,232,.18);background:transparent;color:" + CREAM + ";cursor:pointer}" +
     ".udpx button.pri{background:" + ACC + ";border-color:" + ACC + ";color:#fff}.udpx button:disabled{opacity:.45;cursor:default}" +
     ".udpx-x{position:absolute;right:12px;top:10px}" +
+    ".udpx-obj{display:flex;align-items:center;gap:8px;font:700 13px " + F_SG + ";color:" + SAGE + "}" +
+    ".udpx-obj select{font:700 14px " + F_SG + ";background:#1c1c1c;color:" + CREAM + ";border:1px solid rgba(246,244,232,.18);border-radius:10px;padding:9px 10px}" +
     ".udpx-msg{padding:10px 16px;font-size:13px;color:" + SAGE + "}" +
     ".udpx-h{padding:14px 16px 0;font:700 12px " + F_SG + ";letter-spacing:.2em;color:" + ACC + ";text-transform:uppercase}" +
     ".udpx-list{display:flex;flex-wrap:wrap;gap:22px;justify-content:center;padding:12px 12px 30px}" +
@@ -625,6 +657,7 @@
     P.list.forEach(function (p, i) { (p[0] === "seance" ? sea : prof).push(item(p, i)); });
     ov.innerHTML = '<div class="udpx-bar"><b>Profil complet' + (d.athlete ? " · " + esc(d.athlete) : "") + '</b>' +
       '<button class="pri" data-x="pdf" disabled>Profil complet (PDF)</button><button data-x="seances" disabled>Les 7 séances clés</button>' +
+      '<label class="udpx-obj">Objectif <select data-x="obj"><option value="">Non défini (les deux)</option><option value="court">Court ou à relances</option><option value="long">Long</option></select></label>' +
       '<button class="udpx-x" data-x="close" aria-label="Fermer">✕</button></div>' +
       '<div class="udpx-msg">Préparation des fiches…</div>' +
       '<div class="udpx-h">Profil, zones et orientation</div><div class="udpx-list">' + prof.join("") + "</div>" +
@@ -638,6 +671,7 @@
       return Promise.all(FONTS.map(function (f) { return document.fonts ? document.fonts.load(f[1] + " 20px '" + f[0] + "'") : null; }));
     }).then(function () { fit(ov); return Promise.all([loadScript(LIB_IMG), getFontCSS()]); }).then(function (r) {
       var fcss = r[1], i = 0, n = P.list.length;
+      shoot = function (node) { return window.htmlToImage.toJpeg(node, { width: 1080, height: 1350, pixelRatio: 1, quality: 0.92, backgroundColor: "#161616", fontEmbedCSS: fcss, cacheBust: false }); };
       function next() {
         if (i >= n) return Promise.resolve();
         var node = ov.querySelector('.udp[data-i="' + i + '"]');
@@ -652,6 +686,20 @@
       loadScript(LIB_PDF).catch(function () {});
     }).catch(function (e) { msg.textContent = "Impossible de préparer les fiches : " + (e && e.message || e); });
 
+    var shoot = null;
+    ov.addEventListener("change", function (ev) {
+      if (!ev.target.matches('select[data-x="obj"]')) return;
+      d.objectif = ev.target.value;
+      var P2 = pages(d), i = -1;
+      P2.list.forEach(function (p, k) { if (p[1] === "Orientation") i = k; });
+      if (i < 0) return;
+      P.list[i] = P2.list[i];
+      var node = ov.querySelector('.udp[data-i="' + i + '"]');
+      node.innerHTML = '<img class="ulogo" src="img/logo-creme.png" alt="">' + P2.list[i][2];
+      fit(node);
+      var btn = ov.querySelector('button[data-x="img"][data-i="' + i + '"]'); if (btn) btn.disabled = true;
+      ready.then(function () { return shoot ? shoot(node) : null; }).then(function (u) { if (u) { shots[i] = u; if (btn) btn.disabled = false; } });
+    });
     ov.addEventListener("click", function (ev) {
       var b = ev.target.closest("button[data-x]"); if (!b || b.disabled) return;
       var x = b.dataset.x;
@@ -672,5 +720,5 @@
     return ov;
   }
 
-  window.udtDossier = { open: open, pages: function (d) { injectCSS(); return pages(d).list; }, version: "2026-11-26c" };
+  window.udtDossier = { open: open, pages: function (d) { injectCSS(); return pages(d).list; }, version: "2026-11-29a" };
 })();
