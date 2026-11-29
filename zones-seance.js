@@ -140,20 +140,20 @@
   }
 
   /* ---------- texte de la plage ---------- */
-  function rangeHTML(zone, mod) {
-    /* Pastille courte : juste l'allure (course) ou la puissance (ergo). Le détail est dans « Mes zones ». */
+  function rangeHTML(zone, mod, opt) {
+    /* Pastille courte : l'allure (course) ou la puissance en watts seulement (ergos), la conversion reste à l'athlète.
+       opt.to = zone de fin (« Z2 TO Z4 »), opt.above = au-dessus de la zone (« > Z4 »). */
+    opt = opt || {};
     var b = bounds(zone, mod);
     if (!b) return chip(mod === 'run' ? 'pas encore de VC en course' : 'pas encore de profil ni de PC en ' + (LABEL[mod] || mod), true);
+    var lo = b.lo, hi = b.hi;
+    if (opt.to) { var b2 = bounds(opt.to, mod); if (b2) hi = b2.hi; }
+    if (opt.above) { lo = b.hi != null ? b.hi : b.lo; hi = null; }
     var v;
     if (b.unit === 'km/h') {
-      v = b.hi == null ? '&lt; ' + mmss(3600 / b.lo) + ' /km' : mmss(3600 / b.lo) + ' – ' + mmss(3600 / b.hi) + ' /km';
-    } else if (mod === 'row' || mod === 'ski') {
-      /* watts en premier, allure /500m à côté */
-      v = b.lo == null ? '&lt; ' + Math.round(b.hi) + ' W · &gt; ' + mmss(pace500(b.hi)) + ' /500m'
-        : b.hi == null ? '&gt; ' + Math.round(b.lo) + ' W · &lt; ' + mmss(pace500(b.lo)) + ' /500m'
-        : Math.round(b.lo) + ' – ' + Math.round(b.hi) + ' W · ' + mmss(pace500(b.lo)) + ' – ' + mmss(pace500(b.hi)) + ' /500m';
+      v = hi == null ? '&lt; ' + mmss(3600 / lo) + ' /km' : lo == null ? '&gt; ' + mmss(3600 / hi) + ' /km' : mmss(3600 / lo) + ' – ' + mmss(3600 / hi) + ' /km';
     } else {
-      v = b.lo == null ? '&lt; ' + Math.round(b.hi) + ' W' : b.hi == null ? '&gt; ' + Math.round(b.lo) + ' W' : Math.round(b.lo) + ' – ' + Math.round(b.hi) + ' W';
+      v = lo == null ? '&lt; ' + Math.round(hi) + ' W' : hi == null ? '&gt; ' + Math.round(lo) + ' W' : Math.round(lo) + ' – ' + Math.round(hi) + ' W';
     }
     return chip(v);
   }
@@ -172,7 +172,11 @@
       var txt = seg.replace(/<[^>]+>/g, ' ');
       var z = zoneOf(txt);
       if (!z) return seg;
-      return seg + rangeHTML(z, modOf(txt) || defMod);
+      var t2 = strip(txt), opt = {};
+      var mt = t2.match(/z ?([1-5])\s*(?:to|a|->|→|vers)\s*z ?([1-5])(?![0-9a-z])/);
+      if (mt && mt[1] === z.slice(1) && +mt[2] > +mt[1]) opt.to = 'Z' + mt[2];
+      else if (new RegExp('(?:>|&gt;|au-dessus|superieur)[^a-z0-9]*z ?' + z.slice(1) + '(?![0-9a-z])').test(t2)) opt.above = true;
+      return seg + rangeHTML(z, modOf(txt) || defMod, opt);
     }).join('');
   }
 
