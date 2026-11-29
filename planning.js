@@ -197,8 +197,8 @@ async function buildSessionCard(s){
     const _grp=ivl.groups&&ivl.groups.length>1?ivl.groups.map(g=>g.n).join(','):'';
     scoreInputHtml=`<div class="multi-score-inputs" data-intervals="${ivl.n}" data-unit="${ivl.unit}" data-stype="${ivl.stype}" data-groups="${_grp}">${Array.from({length:ivl.n},(_,i)=>`${_gStart[i]?`<div class="iv-group-h">${_gStart[i]}</div>`:''}
       <div class="multi-score-row">
-        <div class="multi-score-lbl" style="min-width:48px">${ivl.word}${ivl.n>1?' '+(_gIdx[i]||i+1):''}</div>
-        <input class="multi-score-input" id="score-${i}-${s.id}" data-stype="${ivl.stype}" type="text" style="flex:1 1 0;min-width:0" ${pace?'inputmode="text" placeholder="4:30 /km" pattern="\\d{1,2}:\\d{2}"':'inputmode="decimal" placeholder="'+ivl.unit+'"'}>
+        <div class="multi-score-lbl" style="min-width:48px">${ivl.labels&&ivl.labels[i]?escapeHtml(ivl.labels[i]):ivl.word+(ivl.n>1?' '+(_gIdx[i]||i+1):'')}</div>
+        <input class="multi-score-input" id="score-${i}-${s.id}" data-stype="${ivl.stype}" type="text" style="flex:1 1 0;min-width:0" ${pace?'inputmode="text" placeholder="4:30 /km" pattern="\\d{1,2}:\\d{2}"':ivl.unit==='time'?'inputmode="text" placeholder="1:20" pattern="\\d{1,2}:\\d{2}"':'inputmode="decimal" placeholder="'+ivl.unit+'"'}>
         <select class="multi-score-input" id="rpe-${i}-${s.id}" data-stype="rpe" aria-label="RPE" style="flex:0 0 80px;width:80px;min-width:0;padding:9px 4px"><option value="">RPE</option>${Array.from({length:19},(_,k)=>1+k/2).map(n=>`<option value="${n}">RPE ${String(n).replace('.',',')}</option>`).join('')}</select>
       </div>`).join('')}</div>`;
   } else if(isText){
@@ -382,7 +382,7 @@ function prefillMyScore(sessionId,sc){
   if(ivBox){
     if(sd)sd.forEach(r=>{
       const i=(+r.set||0)-1;if(i<0)return;
-      set(document.getElementById(`score-${i}-${sessionId}`),r.value==null?'':r.unit==='/km'?Math.floor(r.value/60)+':'+String(Math.round(r.value%60)).padStart(2,'0'):num(r.value));
+      set(document.getElementById(`score-${i}-${sessionId}`),r.value==null?'':(r.unit==='/km'||r.unit==='time')?Math.floor(r.value/60)+':'+String(Math.round(r.value%60)).padStart(2,'0'):num(r.value));
       const rs=document.getElementById(`rpe-${i}-${sessionId}`);
       if(rs&&r.rpe!=null){const v=String(r.rpe);if([...rs.options].some(o=>o.value===v))rs.value=v;}
     });
@@ -806,6 +806,11 @@ function udtMainPart(txt){
 }
 function intervalScoring(s){
   if(!s||!/^(engine|run)$/i.test(s.type||'')||s.ef||s.vbt)return null;
+  // Temps par série + RPE (ex. MAX SETS OF / CAP) : nombre de lignes = score_count, libellés = score_labels
+  if(s.score_type==='time'&&+s.score_count>=2&&!s.multi_score){
+    let labs=[];try{labs=(s.score_labels?JSON.parse(s.score_labels):[]).map(l=>typeof scoreLblParse==='function'?scoreLblParse(l).label:String(l));}catch(e){}
+    return {n:Math.min(30,+s.score_count),unit:'time',stype:'time',word:'SÉRIE',labels:labs};
+  }
   const st=s.score_type||'';
   const txt=String(s.content||'').replace(/<br\s*\/?>/gi,'\n').replace(/<\/(div|p|li)>/gi,'\n').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ');
   const usesW=st==='watt'||/\d\s*W\b/.test(txt)||/PUISSANCE CRITIQUE/i.test(txt);
@@ -949,7 +954,7 @@ async function submitScore(sessionId,scoreType,isStrength,sets,isMulti,isText,sc
     const n=+ivBox.dataset.intervals||0,unit=ivBox.dataset.unit||'',sd=[],txt=[];
     const _gs=String(ivBox.dataset.groups||'').split(',').map(Number).filter(x=>x>0),_ser=[],_int=[];
     {let k=0;_gs.forEach((c,gi)=>{for(let j=0;j<c;j++){_ser[k]=gi+1;_int[k]=j+1;k++;}});}
-    const pace=unit==='/km';
+    const pace=unit==='/km',tU=unit==='time';
     const mmss=x=>{x=Math.round(x);return Math.floor(x/60)+':'+String(x%60).padStart(2,'0');};
     if(ivBox.dataset.stype)scoreType=ivBox.dataset.stype;
     for(let i=0;i<n;i++){
@@ -958,13 +963,14 @@ async function submitScore(sessionId,scoreType,isStrength,sets,isMulti,isText,sc
       let v=null;
       if(raw){
         if(pace){const m=raw.match(/^(\d{1,2})[:'.,h](\d{1,2})$/);v=m?(+m[1]*60+ +m[2]):null;if(raw&&v==null){showToast('⚠️ Allure au format 4:30');return;}}
+        else if(tU){const m=raw.match(/^(\d{1,2}):(\d{2})$/);v=m?(+m[1]*60+ +m[2]):null;if(v==null){showToast('⚠️ Temps au format 1:20 (minutes:secondes)');return;}}
         else v=parseFloat(raw.replace(',','.'));
       }
       if((v==null||isNaN(v))&&!rpe)continue;
       const _e={set:i+1,value:(v==null||isNaN(v))?null:v,rpe,unit};
       if(_ser[i]){_e.serie=_ser[i];_e.int=_int[i];}
       sd.push(_e);
-      txt.push(`${(v==null||isNaN(v))?'–':pace?mmss(v)+' /km':v+' '+unit}${rpe?' · RPE '+String(rpe).replace('.',','):''}`);
+      txt.push(`${(v==null||isNaN(v))?'–':pace?mmss(v)+' /km':tU?mmss(v):v+' '+unit}${rpe?' · RPE '+String(rpe).replace('.',','):''}`);
     }
     if(!sd.length){showToast(n>1?'⚠️ Entre au moins un intervalle':'⚠️ Entre ta valeur ou ton RPE');return;}
     const vals=sd.map(x=>x.value).filter(x=>x!=null);
