@@ -14,10 +14,10 @@
   var BTN_ID = 'anv-avancement-btn', PANEL_ID = 'admin-anv-avancement';
   var YEARS = { 2026: { from: 49 }, 2027: { from: 1 } };   // 2026 : à partir de la semaine 49 (pas d'historique)
   var ST = {
-    todo:  { label: 'À faire',  color: '#E5483B', ink: '#F6F4E8' },
-    doing: { label: 'En cours', color: '#E8C21C', ink: '#161616' },
-    done:  { label: 'Faite',    color: '#22B35E', ink: '#F6F4E8' },
-    skip:  { label: 'Pas cette semaine', color: 'rgba(246,244,232,.16)', ink: 'rgba(246,244,232,.7)' }
+    todo:  { label: 'À faire',  color: 'var(--red)',   ink: '#111' },
+    doing: { label: 'En cours', color: '#ffc83d',      ink: '#111' },
+    done:  { label: 'Faite',    color: 'var(--green)', ink: '#111' },
+    skip:  { label: 'Pas cette sem.', color: 'var(--card2)', ink: 'var(--muted)' }
   };
   var NEXT = { todo: 'doing', doing: 'done', done: 'skip', skip: 'todo' };
   var MOIS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
@@ -66,64 +66,34 @@
   }
 
   /* ---------- rendu ---------- */
-  // Charte UPSIDE v2 « gris » (CHARTE-VISUELLE.md) : cartes sombres, crème, titres Anton, accent du thème
+  // Style de l'app : mêmes composants que l'Espace perso (titre Bebas, perso-chips, perso-sec-bar, perso-athlete-card)
   var X = '#' + PANEL_ID;
   var CSS = [
-    '@font-face{font-family:"Anton";src:url(/fonts/anton-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}',
-    '@font-face{font-family:"Space Grotesk";src:url(/fonts/space-grotesk-latin-500-normal.woff2) format("woff2");font-weight:500;font-display:swap}',
-    '@font-face{font-family:"Space Grotesk";src:url(/fonts/space-grotesk-latin-700-normal.woff2) format("woff2");font-weight:700;font-display:swap}',
-    X + '{--av-cr:#F6F4E8;--av-cr2:rgba(246,244,232,.68);--av-card:rgba(0,0,0,.34);--av-line:rgba(246,244,232,.10);color:var(--av-cr);font-family:"Space Grotesk","Inter",sans-serif}',
-    X + ' .av-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}',
-    X + ' .av-over{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:var(--accent);margin-bottom:6px}',
-    X + ' .av-title{font-family:"Anton",sans-serif;font-weight:400;font-size:40px;line-height:1;text-transform:uppercase;transform:skewX(-9deg);transform-origin:left bottom;color:var(--av-cr)}',
-    X + ' .av-tbar{width:120px;height:6px;border-radius:3px;background:var(--accent);margin-top:10px}',
-    X + ' .av-years{display:flex;gap:6px}',
-    X + ' .av-y{min-height:42px;padding:0 18px;border-radius:999px;border:1px solid var(--av-line);background:var(--av-card);color:var(--av-cr);font-family:"Anton",sans-serif;font-size:18px;letter-spacing:.04em;cursor:pointer}',
-    X + ' .av-y.on{background:var(--accent);border-color:var(--accent);color:#fff}',
-    X + ' .av-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--av-cr2);margin-bottom:14px}',
-    X + ' .av-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}',
-    X + ' .av-focus{background:var(--av-card);border:1px solid var(--av-line);border-radius:16px;padding:16px 18px;margin-bottom:16px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}',
-    X + ' .av-focus-t{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:var(--accent);margin-bottom:6px}',
-    X + ' .av-focus-n{font-family:"Anton",sans-serif;font-size:44px;line-height:1;text-transform:uppercase;transform:skewX(-9deg);transform-origin:left bottom;display:inline-block}',
-    X + ' .av-focus-l{font-size:13px;color:var(--av-cr2);margin-top:4px}',
-    X + ' .av-bar{height:8px;border-radius:4px;background:rgba(246,244,232,.08);overflow:hidden;margin-top:12px;display:flex}',
+    X + ' .av-sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:2px 0 14px}',
+    X + ' .av-sum-c{min-width:0;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:10px}',
+    '@media(max-width:600px){' + X + ' .av-sum-c b{font-size:22px}' + X + ' .av-sum-c span{font-size:9.5px;letter-spacing:.5px}}',
+    X + ' .av-sum-c b{display:block;font-family:"Bebas Neue",sans-serif;font-size:26px;letter-spacing:1px;line-height:1}',
+    X + ' .av-sum-c span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px}',
+    X + ' .av-bar{height:6px;border-radius:3px;background:var(--card2);overflow:hidden;display:flex;margin:-4px 0 16px}',
     X + ' .av-bar span{height:100%}',
-    /* tableau (ordi) */
-    X + ' .av-table-wrap{overflow-x:auto;border:1px solid var(--av-line);border-radius:16px;background:var(--av-card);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}',
-    X + ' table{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}',
-    X + ' th,' + X + ' td{padding:7px 6px;text-align:center;border-bottom:1px solid var(--av-line);white-space:nowrap}',
-    X + ' tr:last-child td{border-bottom:none}',
-    X + ' th{font-family:"Space Grotesk",sans-serif;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--av-cr2);font-weight:700;position:sticky;top:0;background:rgba(16,16,16,.96)}',
-    X + ' th.av-sep,' + X + ' td.av-sep{border-left:1px solid rgba(246,244,232,.18)}',
-    X + ' td.av-wk{text-align:left;padding-left:14px}',
-    X + ' td.av-wk b{font-family:"Anton",sans-serif;font-weight:400;font-size:19px;letter-spacing:.02em;display:inline-block;transform:skewX(-9deg)}',
-    X + ' td.av-wk em{font-style:normal;font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--accent);margin-left:8px}',
-    X + ' td.av-wk small{display:block;color:var(--av-cr2);font-size:11px}',
-    X + ' tr.av-target td{background:color-mix(in srgb,var(--accent) 10%,transparent)}',
-    X + ' .av-cell{width:34px;height:34px;border-radius:10px;border:none;cursor:pointer;transition:transform .1s}',
-    X + ' .av-cell:active{transform:scale(.9)}',
-    X + ' td.av-cnt{font-family:"Anton",sans-serif;font-size:17px;color:var(--av-cr)}',
-    /* cartes (téléphone) */
-    X + ' .av-cards{display:none;flex-direction:column;gap:12px}',
-    X + ' .av-card{background:var(--av-card);border:1px solid var(--av-line);border-radius:16px;padding:14px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}',
-    X + ' .av-card.av-target{border-color:color-mix(in srgb,var(--accent) 70%,transparent)}',
-    X + ' .av-card-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}',
-    X + ' .av-card-h b{font-family:"Anton",sans-serif;font-size:24px;font-weight:400;display:inline-block;transform:skewX(-9deg)}',
-    X + ' .av-card-h em{font-style:normal;font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--accent);margin-left:6px}',
-    X + ' .av-card-h span{font-size:12px;color:var(--av-cr2)}',
-    X + ' .av-grp{font-family:"Space Grotesk",sans-serif;font-size:10px;letter-spacing:.24em;color:var(--av-cr2);font-weight:700;margin:10px 0 6px}',
-    X + ' .av-chips{display:flex;flex-wrap:wrap;gap:6px}',
-    X + ' .av-chip{min-height:38px;padding:0 13px;border-radius:999px;border:none;font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:13px;cursor:pointer}',
-    '@media(max-width:899px){' + X + ' .av-table-wrap{display:none}' + X + ' .av-cards{display:flex}' + X + ' .av-title{font-size:34px}}',
-    /* gestion de la liste */
-    X + ' .av-manage{margin-top:18px}',
-    X + ' .av-lnk{min-height:42px;padding:0 16px;border-radius:12px;border:1px solid var(--av-line);background:var(--av-card);color:var(--av-cr);font-family:"Space Grotesk",sans-serif;font-weight:700;cursor:pointer}',
-    X + ' .av-it{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--av-line);border-radius:12px;margin-bottom:6px;background:var(--av-card)}',
-    X + ' .av-it span{flex:1;font-weight:700}',
-    X + ' .av-it em{font-style:normal;font-size:11px;color:var(--av-cr2);font-weight:500}',
-    X + ' .av-ib{width:38px;height:38px;border-radius:10px;border:1px solid var(--av-line);background:rgba(246,244,232,.06);color:var(--av-cr);cursor:pointer}',
+    X + ' .av-sub{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);font-weight:700;margin:6px 2px 8px}',
+    X + ' .av-list{display:grid;grid-template-columns:1fr;gap:0 10px}',
+    '@media(min-width:900px){' + X + ' .av-list{grid-template-columns:repeat(2,minmax(0,1fr))}}',
+    '@media(min-width:1300px){' + X + ' .av-list{grid-template-columns:repeat(3,minmax(0,1fr))}}',
+    X + ' .perso-athlete-card{cursor:default;padding-right:14px}',
+    X + ' .perso-athlete-card:hover{transform:none}',
+    X + ' .av-st{flex-shrink:0;min-width:92px;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid transparent;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit}',
+    X + ' .av-st.skip{border-color:var(--border2)}',
+    X + ' .perso-sec-bar .av-wk-ct{font-size:11px;color:var(--muted);font-weight:600}',
+    X + ' .perso-sec-bar.av-now .perso-sec-lb{color:var(--accent)}',
+    X + ' .av-dates{font-size:11px;color:var(--muted);margin-left:6px;font-family:inherit;letter-spacing:0}',
+    X + ' .av-it{display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--border);border-radius:12px;margin-bottom:6px;background:var(--card)}',
+    X + ' .av-it span{flex:1;font-weight:700;font-size:14px}',
+    X + ' .av-it em{font-style:normal;font-size:11px;color:var(--muted);font-weight:500}',
+    X + ' .av-ib{width:36px;height:36px;border-radius:10px;border:1px solid var(--border2);background:var(--card2);color:var(--text);cursor:pointer}',
     X + ' .av-add{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}',
-    X + ' .av-add select,' + X + ' .av-add input{min-height:42px;border-radius:12px;border:none;background:#F6F4E8;color:#161616;padding:0 12px;font:500 14px "Space Grotesk",sans-serif}'
+    X + ' .av-add select,' + X + ' .av-add input{min-height:42px;border-radius:10px;border:1px solid var(--border2);background:var(--card2);color:var(--text);padding:0 12px;font:inherit;font-size:14px}',
+    X + ' .av-lnk{min-height:42px;padding:0 16px;border-radius:10px;border:1px solid var(--border2);background:var(--card);color:var(--text);font-weight:600;font-size:13px;cursor:pointer;font-family:inherit}'
   ].join('\n');
 
   function panel() { return document.getElementById(PANEL_ID); }
@@ -135,6 +105,9 @@
     return out;
   }
 
+  var openWeeks = {};
+  function initials(t) { return String(t || '?').replace(/\(.*?\)/g, '').trim().split(/\s+/).map(function (w) { return w[0]; }).join('').slice(0, 2).toUpperCase(); }
+
   function render() {
     var p = panel(); if (!p) return;
     if (!document.getElementById('av-css')) { var st = document.createElement('style'); st.id = 'av-css'; st.textContent = CSS; document.head.appendChild(st); }
@@ -142,65 +115,59 @@
     var tw = targetWeek(), cw = currentWeek();
     var gen = items.filter(function (i) { return i.kind === 'general'; }), ind = items.filter(function (i) { return i.kind === 'indiv'; });
     var weeks = weeksList();
-    var h = '<div class="av-head"><div><div class="av-over">Programmation</div><div class="av-title">Avancement</div><div class="av-tbar"></div></div><div class="av-years">' +
-      Object.keys(YEARS).map(function (y) { return '<button type="button" class="av-y' + (+y === year ? ' on' : '') + '" data-y="' + y + '">' + y + '</button>'; }).join('') + '</div></div>';
-    h += '<div class="av-legend">' + ['todo', 'doing', 'done', 'skip'].map(function (k) { return '<span><i style="background:' + ST[k].color + '"></i>' + ST[k].label + '</span>'; }).join('') + '<span>Touche une case pour changer</span></div>';
 
-    // Encadré : semaine à programmer
+    var h = '<div style="margin-bottom:14px"><div style="font-family:\'Bebas Neue\',sans-serif;font-size:20px;letter-spacing:2px;margin-bottom:4px">Avancement</div>' +
+      '<div style="font-size:12px;color:var(--muted)">Suivi de la programmation, semaine par semaine</div></div>';
+
+    // Années : mêmes pastilles que les filtres de l'Espace perso
+    h += '<div class="perso-chips">' + Object.keys(YEARS).map(function (y) {
+      return '<span class="perso-chip' + (+y === year ? ' on' : '') + '" data-y="' + y + '" role="button" tabindex="0">' + y + '</span>';
+    }).join('') + '</div>';
+
+    // Résumé de la semaine à programmer
     if (tw.year === year && items.length) {
       var c = { todo: 0, doing: 0, done: 0, skip: 0 };
       items.forEach(function (i) { c[get(i.id, tw.week)]++; });
-      var tot = items.length - c.skip, m = mondayOf(year, tw.week), s = new Date(m); s.setUTCDate(m.getUTCDate() + 6);
-      h += '<div class="av-focus"><div class="av-focus-t">SEMAINE À PROGRAMMER · S' + tw.week + ' · ' + fmt(m) + ' → ' + fmt(s) + '</div>' +
-        '<div class="av-focus-n">' + c.done + ' / ' + tot + '</div>' +
-        '<div class="av-focus-l">progs faites' + (c.doing ? ' · ' + c.doing + ' en cours' : '') + (c.todo ? ' · ' + c.todo + ' à faire' : '') + '</div>' +
-        '<div class="av-bar">' + ['done', 'doing', 'todo'].map(function (k) { return tot ? '<span style="width:' + (c[k] / tot * 100) + '%;background:' + ST[k].color + '"></span>' : ''; }).join('') + '</div></div>';
+      var tot = items.length - c.skip;
+      h += '<div class="av-sum">' +
+        '<div class="av-sum-c"><b style="color:var(--accent)">S' + tw.week + '</b><span>à prog.</span></div>' +
+        '<div class="av-sum-c"><b style="color:var(--green)">' + c.done + '/' + tot + '</b><span>faites</span></div>' +
+        '<div class="av-sum-c"><b style="color:#ffc83d">' + c.doing + '</b><span>en cours</span></div>' +
+        '<div class="av-sum-c"><b style="color:var(--red)">' + c.todo + '</b><span>à faire</span></div></div>' +
+        '<div class="av-bar">' + ['done', 'doing', 'todo'].map(function (k) { return tot ? '<span style="width:' + (c[k] / tot * 100) + '%;background:' + ST[k].color + '"></span>' : ''; }).join('') + '</div>';
     }
 
     if (!items.length) {
-      h += '<p style="color:var(--text2)">Aucune prog suivie. Ajoute-en avec « Gérer la liste ».</p>';
-    } else {
-      // Tableau (ordi)
-      h += '<div class="av-table-wrap"><table><thead><tr><th style="text-align:left;padding-left:12px">Semaine</th>' +
-        gen.map(function (i) { return '<th>' + esc(i.label) + '</th>'; }).join('') +
-        ind.map(function (i, k) { return '<th' + (k === 0 ? ' class="av-sep"' : '') + '>' + esc(i.label) + '</th>'; }).join('') +
-        '<th class="av-sep">Faites</th></tr></thead><tbody>';
-      weeks.forEach(function (w) {
-        var m = mondayOf(year, w), s = new Date(m); s.setUTCDate(m.getUTCDate() + 6);
-        var isT = tw.year === year && tw.week === w, isC = cw.year === year && cw.week === w;
-        var done = 0, tot = 0;
-        h += '<tr class="' + (isT ? 'av-target' : '') + '" data-w="' + w + '"><td class="av-wk"><b>S' + w + '</b>' + (isT ? '<em>à programmer</em>' : isC ? '<em>en cours</em>' : '') + '<small>' + fmt(m) + ' → ' + fmt(s) + '</small></td>';
-        gen.concat(ind).forEach(function (i, k) {
-          var v = get(i.id, w); if (v !== 'skip') { tot++; if (v === 'done') done++; }
-          h += '<td' + (k === gen.length ? ' class="av-sep"' : '') + '><button type="button" class="av-cell" data-i="' + i.id + '" data-w="' + w + '" style="background:' + ST[v].color + '" aria-label="' + esc(i.label) + ' S' + w + ' : ' + ST[v].label + '" title="' + ST[v].label + '"></button></td>';
-        });
-        h += '<td class="av-sep av-cnt">' + done + '/' + tot + '</td></tr>';
-      });
-      h += '</tbody></table></div>';
-
-      // Cartes (téléphone)
-      h += '<div class="av-cards">';
-      weeks.forEach(function (w) {
-        var m = mondayOf(year, w), s = new Date(m); s.setUTCDate(m.getUTCDate() + 6);
-        var isT = tw.year === year && tw.week === w, isC = cw.year === year && cw.week === w, done = 0, tot = 0;
-        items.forEach(function (i) { var v = get(i.id, w); if (v !== 'skip') { tot++; if (v === 'done') done++; } });
-        var chips = function (list) {
-          return '<div class="av-chips">' + list.map(function (i) {
-            var v = get(i.id, w);
-            return '<button type="button" class="av-chip" data-i="' + i.id + '" data-w="' + w + '" style="background:' + ST[v].color + ';color:' + ST[v].ink + '" aria-label="' + esc(i.label) + ' : ' + ST[v].label + '">' + esc(i.label) + '</button>';
-          }).join('') + '</div>';
-        };
-        h += '<div class="av-card' + (isT ? ' av-target' : '') + '" data-w="' + w + '"><div class="av-card-h"><div><b>S' + w + '</b>' + (isT ? '<em>à programmer</em>' : isC ? '<em>en cours</em>' : '') + '</div><span>' + fmt(m) + ' → ' + fmt(s) + ' · ' + done + '/' + tot + '</span></div>' +
-          (gen.length ? '<div class="av-grp">PROGS GÉNÉRALES</div>' + chips(gen) : '') +
-          (ind.length ? '<div class="av-grp">SUIVIS INDIVIDUELS</div>' + chips(ind) : '') + '</div>';
-      });
-      h += '</div>';
+      h += '<div class="empty"><p>Aucune prog suivie. Ajoute-en avec « Gérer la liste ».</p></div>';
     }
 
+    // Une section repliable par semaine (comme Favoris / Actifs récents)
+    weeks.forEach(function (w) {
+      var m = mondayOf(year, w), e = new Date(m); e.setUTCDate(m.getUTCDate() + 6);
+      var isT = tw.year === year && tw.week === w, isC = cw.year === year && cw.week === w;
+      var key = year + '-' + w;
+      var open = openWeeks[key] !== undefined ? openWeeks[key] : isT;
+      var done = 0, tot = 0;
+      items.forEach(function (i) { var v = get(i.id, w); if (v !== 'skip') { tot++; if (v === 'done') done++; } });
+      var card = function (i) {
+        var v = get(i.id, w);
+        return '<div class="perso-athlete-card"><div class="athlete-avatar">' + esc(initials(i.label)) + '</div>' +
+          '<div class="perso-meta"><div class="perso-name">' + esc(i.label) + '</div><div class="perso-sub">' + (i.kind === 'general' ? 'Prog générale' : 'Suivi individuel') + '</div></div>' +
+          '<button type="button" class="av-st' + (v === 'skip' ? ' skip' : '') + '" data-i="' + i.id + '" data-w="' + w + '" style="background:' + ST[v].color + ';color:' + ST[v].ink + '" aria-label="' + esc(i.label) + ' : ' + ST[v].label + ', toucher pour changer">' + ST[v].label + '</button></div>';
+      };
+      h += '<div class="perso-section"><div class="perso-sec-bar ' + (open ? '' : 'collapsed ') + (isT ? 'av-now' : '') + '" data-wk="' + key + '" role="button" tabindex="0" aria-expanded="' + (open ? 'true' : 'false') + '">' +
+        '<span class="perso-sec-lb">Semaine ' + w + (isT ? ' · à programmer' : isC ? ' · en cours' : '') + '<span class="av-dates">' + fmt(m) + ' → ' + fmt(e) + '</span></span>' +
+        '<span class="av-wk-ct">' + done + '/' + tot + '</span><span class="perso-sec-arr">▾</span></div>' +
+        '<div class="perso-sec-body">' + (open ?
+          (gen.length ? '<div class="av-sub">Progs générales</div><div class="av-list">' + gen.map(card).join('') + '</div>' : '') +
+          (ind.length ? '<div class="av-sub">Suivis individuels</div><div class="av-list">' + ind.map(card).join('') + '</div>' : '') : '') +
+        '</div></div>';
+    });
+
     // Gestion de la liste
-    h += '<div class="av-manage"><button type="button" class="av-lnk" id="av-manage-btn">' + (manage ? 'Fermer' : 'Gérer la liste') + '</button>';
+    h += '<div style="margin-top:18px"><button type="button" class="av-lnk" id="av-manage-btn">' + (manage ? 'Fermer' : 'Gérer la liste') + '</button>';
     if (manage) {
-      h += '<div style="margin-top:12px">' + items.map(function (i, k) {
+      h += '<div style="margin-top:12px">' + items.map(function (i) {
         return '<div class="av-it"><span>' + esc(i.label) + ' <em>' + (i.kind === 'general' ? 'générale' : 'individuelle') + '</em></span>' +
           '<button type="button" class="av-ib" data-up="' + i.id + '" aria-label="Monter">↑</button>' +
           '<button type="button" class="av-ib" data-down="' + i.id + '" aria-label="Descendre">↓</button>' +
@@ -208,18 +175,22 @@
       }).join('') + '</div>' +
         '<div class="av-add"><select id="av-add-prog" aria-label="Ajouter une prog générale"><option value="">+ Prog générale…</option></select>' +
         '<input id="av-add-ath" list="av-ath-list" placeholder="+ Athlète suivi (nom)…" aria-label="Ajouter un athlète"><datalist id="av-ath-list"></datalist>' +
-        '<button type="button" class="av-lnk" id="av-add-ath-btn">Ajouter</button></div>';
+        '<button type="button" class="btn-primary" id="av-add-ath-btn" style="width:auto;padding:0 18px;min-height:42px">Ajouter</button></div>';
     }
     h += '</div>';
     p.innerHTML = h;
     bind(p);
     if (manage) fillPickers();
-    var tgt = p.querySelector('.av-card.av-target');
-    if (tgt && window.innerWidth < 900 && !p.dataset.scrolled) { p.dataset.scrolled = '1'; tgt.scrollIntoView({ block: 'center' }); }
   }
 
   function bind(p) {
-    p.querySelectorAll('.av-y').forEach(function (b) { b.onclick = function () { open(+b.dataset.y); }; });
+    p.querySelectorAll('[data-y]').forEach(function (b) { b.onclick = function () { open(+b.dataset.y); }; });
+    p.querySelectorAll('[data-wk]').forEach(function (b) {
+      b.onclick = function () {
+        var k = b.dataset.wk, isOpen = !b.classList.contains('collapsed');
+        openWeeks[k] = !isOpen; render();
+      };
+    });
     p.querySelectorAll('[data-i][data-w]').forEach(function (b) {
       b.onclick = async function () {
         var cur = get(b.dataset.i, +b.dataset.w), nx = NEXT[cur];
