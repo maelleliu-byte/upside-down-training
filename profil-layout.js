@@ -28,6 +28,7 @@
   .pf-fold-body{display:none;padding:0 14px 14px}
   .pf-fold.open .pf-fold-body{display:block}
   .pf-fold .profil-stats{margin:0}
+  #profil-badges-section [style*="grayscale(1)"]{display:none!important}
   #pf-fold-badges #profil-badges-section{margin:0!important;padding:0!important;border:0!important;background:transparent!important}
   #pf-fold-perf .stat-box[data-go]{cursor:pointer;position:relative}
   #pf-fold-perf .stat-box[data-go]:hover{background:var(--card2)}
@@ -88,8 +89,13 @@
     const sum=document.querySelector('#pf-fold-badges .pf-sum');
     const sec=document.getElementById('profil-badges-section');
     if(!sum||!sec)return;
-    const m=(sec.textContent||'').match(/(\d+)\s*\/\s*(\d+)/);
-    const h=m?`<span class="pf-chip"><b>${m[1]}</b> / ${m[2]}</span>`:'';
+    // nombre de badges obtenus : data-count (rendu Supabase) sinon « X / Y » (ancien rendu)
+    let n=sec.dataset.count;
+    if(n===undefined){const m=(sec.textContent||'').match(/(\d+)\s*\/\s*(\d+)/);n=m?m[1]:null;}
+    const fold=document.getElementById('pf-fold-badges');
+    const empty=n===null||+n===0||!sec.textContent.trim();
+    if(fold)fold.style.display=empty?'none':'';
+    const h=empty?'':`<span class="pf-chip"><b>${n}</b> badge${+n>1?'s':''}</span>`;
     if(sum.innerHTML!==h)sum.innerHTML=h;
   }
 
@@ -145,6 +151,7 @@
   let pending=false;
   function schedule(){if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;ensure();});}
 
+  window._pfBadgesRefresh=schedule;
   function init(){
     if(!document.getElementById('pf-layout-css')){
       const st=document.createElement('style');st.id='pf-layout-css';st.textContent=CSS;document.head.appendChild(st);
