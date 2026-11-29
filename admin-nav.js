@@ -96,10 +96,19 @@
     /* fond du coach admin : appliqué à toute l'app (pages transparentes au-dessus du calque fixe) */
     'body.anv-allbg{background:#111}',
     'body.anv-allbg .page{background:transparent!important}',
+    'body.anv-allbg .anv-band-nav{background:rgba(14,15,17,.62);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}',
     'body.anv-allbg .topbar{background:rgba(14,15,17,.62)!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}',
-    '#anv-look .anv-pos{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--muted);margin:2px 0 10px}',
-    '#anv-look .anv-pos button{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:12px;font-weight:600;cursor:pointer}',
-    '#anv-look .anv-pos button.sel{border-color:var(--accent);color:var(--accent)}',
+    '#anv-look .anv-crop{margin:4px 0 14px;display:flex;flex-direction:column;gap:10px}',
+    '#anv-look .anv-crop-h{font-size:13px;color:var(--muted)}',
+    '#anv-look .anv-frames{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap}',
+    '#anv-look .anv-fr{display:flex;flex-direction:column;gap:6px;align-items:center;font-size:11px;color:var(--muted);font-weight:600;letter-spacing:.5px}',
+    '#anv-look .anv-frame{position:relative;overflow:hidden;border-radius:12px;border:2px solid var(--border);cursor:grab;touch-action:none;background:#111;user-select:none}',
+    '#anv-look .anv-frame:active{cursor:grabbing;border-color:var(--accent)}',
+    '#anv-look .anv-frame .anv-fi{position:absolute;inset:0;background-size:cover;background-repeat:no-repeat;pointer-events:none}',
+    '#anv-look .anv-frame .anv-fv{position:absolute;inset:0;pointer-events:none}',
+    '#anv-look .anv-frame .anv-fu{position:absolute;left:8px;right:8px;top:8px;height:8px;border-radius:4px;background:rgba(255,255,255,.35);pointer-events:none}',
+    '#anv-look .anv-f-tel{width:110px;height:226px}',
+    '#anv-look .anv-f-pc{width:300px;height:188px}',
     /* bloc fond d'écran dans Paramètres */
     '#anv-look{margin-bottom:24px;padding-bottom:20px;border-bottom:1px solid var(--border)}',
     '#anv-look .anv-t{font-family:"Bebas Neue",sans-serif;font-size:18px;letter-spacing:2px;margin-bottom:4px}',
@@ -394,7 +403,10 @@
       im.style.backgroundImage = src;
       im.style.backgroundSize = 'cover';
       im.style.backgroundRepeat = 'no-repeat';
-      im.style.backgroundPosition = 'center ' + (l.pos || 'center');
+      var c = crop(l);
+      im.style.backgroundPosition = c.x + '% ' + c.y + '%';
+      im.style.transformOrigin = c.x + '% ' + c.y + '%';
+      im.style.transform = 'scale(' + (c.z / 100) + ')';
       im.style.filter = (l.bw ? 'grayscale(1) ' : '') + 'blur(' + (+l.blur || 0) + 'px)';
       veil.style.background = 'rgba(16,17,19,' + ((+l.veil || 0) / 100).toFixed(2) + ')';
     } else {
@@ -404,9 +416,16 @@
       im.style.backgroundSize = '180px 180px, 100% 100%';
       im.style.backgroundRepeat = 'repeat, no-repeat';
       im.style.backgroundPosition = '0 0, center';
+      im.style.transform = 'none';
       im.style.filter = 'none';
       veil.style.background = 'transparent';
     }
+  }
+  // cadrage : point focal X/Y en % et zoom en % (compatible avec l'ancien réglage Haut/Centre/Bas)
+  function crop(l) {
+    var y0 = l.pos === 'top' ? 0 : l.pos === 'bottom' ? 100 : 50;
+    var cl = function (v, a, b, d) { v = +v; return isFinite(v) ? Math.min(b, Math.max(a, v)) : d; };
+    return { x: cl(l.px, 0, 100, 50), y: cl(l.py, 0, 100, y0), z: cl(l.zoom, 100, 250, 100) };
   }
   function readability(l) {
     if (!l.img || l.veil >= 40) return ['#3FB950', 'Lisibilité bonne'];
@@ -437,10 +456,15 @@
       '</div>' +
       '<label class="anv-rg">Voile gris sombre (photo) : <b id="anv-v">' + l.veil + ' %</b><input type="range" min="0" max="85" value="' + l.veil + '" id="anv-veil"></label>' +
       '<label class="anv-rg">Flou (photo) : <b id="anv-b">' + l.blur + ' px</b><input type="range" min="0" max="30" value="' + l.blur + '" id="anv-blur"></label>' +
-      (l.img ? '<div class="anv-pos" role="group" aria-label="Cadrage de la photo">Cadrage :' +
-        [['top', 'Haut'], ['center', 'Centre'], ['bottom', 'Bas']].map(function (o) {
-          return '<button type="button" data-pos="' + o[0] + '" class="' + ((l.pos || 'center') === o[0] ? 'sel' : '') + '">' + o[1] + '</button>';
-        }).join('') + '</div>' : '') +
+      (l.img ? '<div class="anv-crop" role="group" aria-label="Cadrage de la photo">' +
+        '<div class="anv-crop-h"><b style="color:var(--text)">Cadrage</b> : fais glisser la photo dans un des aperçus, règle le zoom.</div>' +
+        '<div class="anv-frames">' +
+          '<div class="anv-fr"><div class="anv-frame anv-f-tel" data-fr="1"><div class="anv-fi"></div><div class="anv-fv"></div><div class="anv-fu"></div></div>TÉLÉPHONE</div>' +
+          '<div class="anv-fr"><div class="anv-frame anv-f-pc" data-fr="1"><div class="anv-fi"></div><div class="anv-fv"></div><div class="anv-fu"></div></div>ORDINATEUR</div>' +
+        '</div>' +
+        '<label class="anv-rg" style="margin:0">Zoom : <b id="anv-zv">' + crop(l).z + ' %</b><input type="range" min="100" max="250" step="5" value="' + crop(l).z + '" id="anv-zoom"></label>' +
+        '<div><button type="button" class="anv-btn" id="anv-recenter">Recentrer</button></div>' +
+      '</div>' : '') +
       '<div class="anv-row">' +
         '<button type="button" class="anv-btn" id="anv-bw" aria-pressed="' + (l.bw ? 'true' : 'false') + '">Noir &amp; blanc : ' + (l.bw ? 'oui' : 'non') + '</button>' +
         '<button type="button" class="anv-btn" id="anv-post">Style « post photo »</button>' +
@@ -459,13 +483,57 @@
       var r = readability(_draft);
       $('#anv-read', box).innerHTML = '<i style="background:' + r[0] + '"></i>' + r[1];
       applyLook(_draft);
+      if (_draft.img) paintFrames(box);
     }
     $('#anv-veil', box).addEventListener('input', live);
     $('#anv-blur', box).addEventListener('input', live);
-    $$('.anv-pos button', box).forEach(function (b) { b.addEventListener('click', function () { _draft.pos = b.dataset.pos; applyLook(_draft); renderLook(); }); });
+    if (l.img) bindCrop(box);
     $('#anv-bw', box).addEventListener('click', function () { _draft.bw = !_draft.bw; applyLook(_draft); renderLook(); });
     $('#anv-post', box).addEventListener('click', function () { _draft.bw = true; _draft.veil = 45; _draft.blur = 10; applyLook(_draft); renderLook(); });
     $('#anv-save', box).addEventListener('click', save);
+  }
+
+  function paintFrames(box) {
+    var l = _draft, c = crop(l);
+    $$('.anv-frame', box).forEach(function (f) {
+      var fi = $('.anv-fi', f);
+      fi.style.backgroundImage = 'url("' + l.img + '")';
+      fi.style.backgroundPosition = c.x + '% ' + c.y + '%';
+      fi.style.transformOrigin = c.x + '% ' + c.y + '%';
+      fi.style.transform = 'scale(' + (c.z / 100) + ')';
+      fi.style.filter = (l.bw ? 'grayscale(1) ' : '') + 'blur(' + Math.round((+l.blur || 0) / 4) + 'px)';
+      $('.anv-fv', f).style.background = 'rgba(16,17,19,' + ((+l.veil || 0) / 100).toFixed(2) + ')';
+    });
+    var zv = $('#anv-zv', box); if (zv) zv.textContent = c.z + ' %';
+  }
+  function bindCrop(box) {
+    paintFrames(box);
+    var raf = 0;
+    function push() { if (raf) return; raf = requestAnimationFrame(function () { raf = 0; paintFrames(box); applyLook(_draft); }); }
+    $$('.anv-frame', box).forEach(function (f) {
+      var drag = null;
+      f.addEventListener('pointerdown', function (e) {
+        var c = crop(_draft);
+        drag = { x: e.clientX, y: e.clientY, px: c.x, py: c.y, w: f.clientWidth, h: f.clientHeight, z: c.z / 100 };
+        try { f.setPointerCapture(e.pointerId); } catch (err) {}
+        e.preventDefault();
+      });
+      f.addEventListener('pointermove', function (e) {
+        if (!drag) return;
+        // glisser la photo vers la droite = montrer davantage sa partie gauche
+        var k = 1.6 / drag.z;
+        _draft.px = Math.min(100, Math.max(0, drag.px - (e.clientX - drag.x) / drag.w * 100 * k));
+        _draft.py = Math.min(100, Math.max(0, drag.py - (e.clientY - drag.y) / drag.h * 100 * k));
+        _draft.px = Math.round(_draft.px); _draft.py = Math.round(_draft.py);
+        delete _draft.pos;
+        push();
+      });
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (t) { f.addEventListener(t, function () { drag = null; }); });
+    });
+    var z = $('#anv-zoom', box);
+    if (z) z.addEventListener('input', function () { _draft.zoom = +z.value; push(); });
+    var rc = $('#anv-recenter', box);
+    if (rc) rc.addEventListener('click', function () { _draft.px = 50; _draft.py = 50; _draft.zoom = 100; delete _draft.pos; var zz = $('#anv-zoom', box); if (zz) zz.value = 100; push(); });
   }
 
   function onFile(ev) {
@@ -478,7 +546,7 @@
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
       URL.revokeObjectURL(url);
       c.toBlob(function (blob) {
-        _draft._file = blob;
+        _draft._file = blob; _draft.px = 50; _draft.py = 50; _draft.zoom = 100; delete _draft.pos;
         _draft.img = c.toDataURL('image/jpeg', 0.6);
         applyLook(_draft); renderLook('Photo prête : pense à enregistrer');
       }, 'image/jpeg', 0.82);
@@ -490,7 +558,7 @@
   async function save() {
     var id = uid(); if (!id || typeof sb === 'undefined') return;
     renderLook('Enregistrement…');
-    var out = { preset: _draft.preset, veil: _draft.veil, blur: _draft.blur, bw: _draft.bw, img: _draft.img, pos: _draft.pos || 'center' };
+    var out = { preset: _draft.preset, veil: _draft.veil, blur: _draft.blur, bw: _draft.bw, img: _draft.img, px: crop(_draft).x, py: crop(_draft).y, zoom: crop(_draft).z };
     try {
       if (_draft._file) {
         var path = id + '/admin-bg.jpg';
