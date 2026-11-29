@@ -53,9 +53,8 @@
   var DEFAULT_LOOK = { preset: 'story', img: null, veil: 45, blur: 8, bw: true };
 
   var CSS = [
-    '#page-admin.anv{isolation:isolate}',
     '#page-admin.anv>.admin-tabs{display:none!important}',
-    '.anv-bg{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;display:none}',
+    '.anv-bg{position:fixed;inset:0;z-index:9;pointer-events:none;overflow:hidden;display:none}',
     '.anv-bg.on{display:block}',
     '.anv-bg-img{position:absolute;inset:-40px;background-size:cover;background-position:center}',
     '.anv-bg-veil{position:absolute;inset:0}',
@@ -94,7 +93,22 @@
     '.anv-band-nav .anv-it.active{background:var(--accent);color:#111}',
     '@media(max-width:599px){.anv-param span{display:none}.anv-param{padding:0 12px}}',
     '@media(min-width:900px){.anv-tabs{flex-wrap:wrap;overflow:visible;padding:0 20px}.anv-tab{font-size:22px;padding:0 14px}.anv-subs{flex-wrap:wrap;overflow:visible;padding:14px 20px}}',
-    '#page-admin.anv.anv-hasbg>.topbar{background:rgba(14,15,17,.6);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}',
+    /* fond du coach admin : appliqué à toute l'app (pages transparentes au-dessus du calque fixe) */
+    'body.anv-allbg{background:#111}',
+    'body.anv-allbg .page{background:transparent!important}',
+    'body.anv-allbg .anv-band-nav{background:rgba(14,15,17,.62);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}',
+    'body.anv-allbg .topbar{background:rgba(14,15,17,.62)!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}',
+    '#anv-look .anv-crop{margin:4px 0 14px;display:flex;flex-direction:column;gap:10px}',
+    '#anv-look .anv-crop-h{font-size:13px;color:var(--muted)}',
+    '#anv-look .anv-frames{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap}',
+    '#anv-look .anv-fr{display:flex;flex-direction:column;gap:6px;align-items:center;font-size:11px;color:var(--muted);font-weight:600;letter-spacing:.5px}',
+    '#anv-look .anv-frame{position:relative;overflow:hidden;border-radius:12px;border:2px solid var(--border);cursor:grab;touch-action:none;background:#111;user-select:none}',
+    '#anv-look .anv-frame:active{cursor:grabbing;border-color:var(--accent)}',
+    '#anv-look .anv-frame .anv-fi{position:absolute;inset:0;background-size:cover;background-repeat:no-repeat;pointer-events:none}',
+    '#anv-look .anv-frame .anv-fv{position:absolute;inset:0;pointer-events:none}',
+    '#anv-look .anv-frame .anv-fu{position:absolute;left:8px;right:8px;top:8px;height:8px;border-radius:4px;background:rgba(255,255,255,.35);pointer-events:none}',
+    '#anv-look .anv-f-tel{width:110px;height:226px}',
+    '#anv-look .anv-f-pc{width:300px;height:188px}',
     /* bloc fond d'écran dans Paramètres */
     '#anv-look{margin-bottom:24px;padding-bottom:20px;border-bottom:1px solid var(--border)}',
     '#anv-look .anv-t{font-family:"Bebas Neue",sans-serif;font-size:18px;letter-spacing:2px;margin-bottom:4px}',
@@ -297,13 +311,6 @@
     var pb = document.getElementById('anv-param');
     if (pb) pb.style.display = usable(findBtn(SETTINGS_KEY)) ? '' : 'none';
 
-    if (!$('.anv-bg', page)) {
-      var bg = document.createElement('div');
-      bg.className = 'anv-bg'; bg.setAttribute('aria-hidden', 'true');
-      bg.innerHTML = '<div class="anv-bg-img"></div><div class="anv-bg-veil"></div>';
-      page.insertBefore(bg, page.firstChild);
-      applyLook(getLook());
-    }
     sync();
     injectLookBlock();
   }
@@ -370,13 +377,24 @@
     return Object.assign({}, DEFAULT_LOOK, meta || cached || {});
   }
   var _draft = null;
+  // Le fond ne s'applique qu'aux comptes admin (coachs) ; les athlètes gardent l'app d'origine.
+  function isAdm() { try { return typeof currentProfile !== 'undefined' && !!currentProfile && currentProfile.role === 'admin'; } catch (e) { return false; } }
+  function globalBg() {
+    var bg = document.getElementById('anv-bg-global');
+    if (!bg && document.body) {
+      bg = document.createElement('div');
+      bg.id = 'anv-bg-global'; bg.className = 'anv-bg'; bg.setAttribute('aria-hidden', 'true');
+      bg.innerHTML = '<div class="anv-bg-img"></div><div class="anv-bg-veil"></div>';
+      document.body.insertBefore(bg, document.body.firstChild);
+    }
+    return bg;
+  }
   function applyLook(l) {
-    var page = document.getElementById('page-admin');
-    var bg = page && $('.anv-bg', page); if (!bg) return;
+    var bg = globalBg(); if (!bg) return;
     var pr = PRESETS.find(function (p) { return p.id === l.preset; }) || (l.preset === 'none' ? null : PRESETS[1]);
-    var src = l.img ? 'url("' + l.img + '")' : (pr && pr.css !== 'none' ? pr.css : null);
+    var src = isAdm() ? (l.img ? 'url("' + l.img + '")' : (pr && pr.css !== 'none' ? pr.css : null)) : null;
     bg.classList.toggle('on', !!src);
-    page.classList.toggle('anv-hasbg', !!src);
+    document.body.classList.toggle('anv-allbg', !!src);
     if (!src) return;
     var im = $('.anv-bg-img', bg), veil = $('.anv-bg-veil', bg);
     if (l.img) {
@@ -385,6 +403,10 @@
       im.style.backgroundImage = src;
       im.style.backgroundSize = 'cover';
       im.style.backgroundRepeat = 'no-repeat';
+      var c = crop(l);
+      im.style.backgroundPosition = c.x + '% ' + c.y + '%';
+      im.style.transformOrigin = c.x + '% ' + c.y + '%';
+      im.style.transform = 'scale(' + (c.z / 100) + ')';
       im.style.filter = (l.bw ? 'grayscale(1) ' : '') + 'blur(' + (+l.blur || 0) + 'px)';
       veil.style.background = 'rgba(16,17,19,' + ((+l.veil || 0) / 100).toFixed(2) + ')';
     } else {
@@ -393,9 +415,17 @@
       im.style.backgroundImage = NOISE + ',' + src;
       im.style.backgroundSize = '180px 180px, 100% 100%';
       im.style.backgroundRepeat = 'repeat, no-repeat';
+      im.style.backgroundPosition = '0 0, center';
+      im.style.transform = 'none';
       im.style.filter = 'none';
       veil.style.background = 'transparent';
     }
+  }
+  // cadrage : point focal X/Y en % et zoom en % (compatible avec l'ancien réglage Haut/Centre/Bas)
+  function crop(l) {
+    var y0 = l.pos === 'top' ? 0 : l.pos === 'bottom' ? 100 : 50;
+    var cl = function (v, a, b, d) { v = +v; return isFinite(v) ? Math.min(b, Math.max(a, v)) : d; };
+    return { x: cl(l.px, 0, 100, 50), y: cl(l.py, 0, 100, y0), z: cl(l.zoom, 100, 250, 100) };
   }
   function readability(l) {
     if (!l.img || l.veil >= 40) return ['#3FB950', 'Lisibilité bonne'];
@@ -417,7 +447,7 @@
     var l = _draft, rd = readability(l);
     box.innerHTML =
       '<div class="anv-t">MON FOND D\'ÉCRAN</div>' +
-      '<div class="anv-sub">Visible uniquement par toi, dans la partie admin. Chaque coach a le sien, même dans le même studio ; les athlètes ne le voient pas.</div>' +
+      '<div class="anv-sub">Visible uniquement par toi, dans toute l\'app (ordi et téléphone). Chaque coach a le sien, même dans le même studio ; les athlètes ne le voient pas. Sur téléphone, une photo verticale rend le mieux.</div>' +
       '<div class="anv-pres">' +
         PRESETS.map(function (p) {
           return '<button type="button" class="anv-pre' + (!l.img && l.preset === p.id ? ' sel' : '') + '" data-p="' + p.id + '" style="' + (p.css !== 'none' ? 'background-image:' + NOISE.replace(/"/g, '&quot;') + ',' + p.css + ';background-size:180px 180px,100% 100%' : '') + '">' + p.label + '</button>';
@@ -426,6 +456,15 @@
       '</div>' +
       '<label class="anv-rg">Voile gris sombre (photo) : <b id="anv-v">' + l.veil + ' %</b><input type="range" min="0" max="85" value="' + l.veil + '" id="anv-veil"></label>' +
       '<label class="anv-rg">Flou (photo) : <b id="anv-b">' + l.blur + ' px</b><input type="range" min="0" max="30" value="' + l.blur + '" id="anv-blur"></label>' +
+      (l.img ? '<div class="anv-crop" role="group" aria-label="Cadrage de la photo">' +
+        '<div class="anv-crop-h"><b style="color:var(--text)">Cadrage</b> : fais glisser la photo dans un des aperçus, règle le zoom.</div>' +
+        '<div class="anv-frames">' +
+          '<div class="anv-fr"><div class="anv-frame anv-f-tel" data-fr="1"><div class="anv-fi"></div><div class="anv-fv"></div><div class="anv-fu"></div></div>TÉLÉPHONE</div>' +
+          '<div class="anv-fr"><div class="anv-frame anv-f-pc" data-fr="1"><div class="anv-fi"></div><div class="anv-fv"></div><div class="anv-fu"></div></div>ORDINATEUR</div>' +
+        '</div>' +
+        '<label class="anv-rg" style="margin:0">Zoom : <b id="anv-zv">' + crop(l).z + ' %</b><input type="range" min="100" max="250" step="5" value="' + crop(l).z + '" id="anv-zoom"></label>' +
+        '<div><button type="button" class="anv-btn" id="anv-recenter">Recentrer</button></div>' +
+      '</div>' : '') +
       '<div class="anv-row">' +
         '<button type="button" class="anv-btn" id="anv-bw" aria-pressed="' + (l.bw ? 'true' : 'false') + '">Noir &amp; blanc : ' + (l.bw ? 'oui' : 'non') + '</button>' +
         '<button type="button" class="anv-btn" id="anv-post">Style « post photo »</button>' +
@@ -444,12 +483,57 @@
       var r = readability(_draft);
       $('#anv-read', box).innerHTML = '<i style="background:' + r[0] + '"></i>' + r[1];
       applyLook(_draft);
+      if (_draft.img) paintFrames(box);
     }
     $('#anv-veil', box).addEventListener('input', live);
     $('#anv-blur', box).addEventListener('input', live);
+    if (l.img) bindCrop(box);
     $('#anv-bw', box).addEventListener('click', function () { _draft.bw = !_draft.bw; applyLook(_draft); renderLook(); });
     $('#anv-post', box).addEventListener('click', function () { _draft.bw = true; _draft.veil = 45; _draft.blur = 10; applyLook(_draft); renderLook(); });
     $('#anv-save', box).addEventListener('click', save);
+  }
+
+  function paintFrames(box) {
+    var l = _draft, c = crop(l);
+    $$('.anv-frame', box).forEach(function (f) {
+      var fi = $('.anv-fi', f);
+      fi.style.backgroundImage = 'url("' + l.img + '")';
+      fi.style.backgroundPosition = c.x + '% ' + c.y + '%';
+      fi.style.transformOrigin = c.x + '% ' + c.y + '%';
+      fi.style.transform = 'scale(' + (c.z / 100) + ')';
+      fi.style.filter = (l.bw ? 'grayscale(1) ' : '') + 'blur(' + Math.round((+l.blur || 0) / 4) + 'px)';
+      $('.anv-fv', f).style.background = 'rgba(16,17,19,' + ((+l.veil || 0) / 100).toFixed(2) + ')';
+    });
+    var zv = $('#anv-zv', box); if (zv) zv.textContent = c.z + ' %';
+  }
+  function bindCrop(box) {
+    paintFrames(box);
+    var raf = 0;
+    function push() { if (raf) return; raf = requestAnimationFrame(function () { raf = 0; paintFrames(box); applyLook(_draft); }); }
+    $$('.anv-frame', box).forEach(function (f) {
+      var drag = null;
+      f.addEventListener('pointerdown', function (e) {
+        var c = crop(_draft);
+        drag = { x: e.clientX, y: e.clientY, px: c.x, py: c.y, w: f.clientWidth, h: f.clientHeight, z: c.z / 100 };
+        try { f.setPointerCapture(e.pointerId); } catch (err) {}
+        e.preventDefault();
+      });
+      f.addEventListener('pointermove', function (e) {
+        if (!drag) return;
+        // glisser la photo vers la droite = montrer davantage sa partie gauche
+        var k = 1.6 / drag.z;
+        _draft.px = Math.min(100, Math.max(0, drag.px - (e.clientX - drag.x) / drag.w * 100 * k));
+        _draft.py = Math.min(100, Math.max(0, drag.py - (e.clientY - drag.y) / drag.h * 100 * k));
+        _draft.px = Math.round(_draft.px); _draft.py = Math.round(_draft.py);
+        delete _draft.pos;
+        push();
+      });
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (t) { f.addEventListener(t, function () { drag = null; }); });
+    });
+    var z = $('#anv-zoom', box);
+    if (z) z.addEventListener('input', function () { _draft.zoom = +z.value; push(); });
+    var rc = $('#anv-recenter', box);
+    if (rc) rc.addEventListener('click', function () { _draft.px = 50; _draft.py = 50; _draft.zoom = 100; delete _draft.pos; var zz = $('#anv-zoom', box); if (zz) zz.value = 100; push(); });
   }
 
   function onFile(ev) {
@@ -462,7 +546,7 @@
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
       URL.revokeObjectURL(url);
       c.toBlob(function (blob) {
-        _draft._file = blob;
+        _draft._file = blob; _draft.px = 50; _draft.py = 50; _draft.zoom = 100; delete _draft.pos;
         _draft.img = c.toDataURL('image/jpeg', 0.6);
         applyLook(_draft); renderLook('Photo prête : pense à enregistrer');
       }, 'image/jpeg', 0.82);
@@ -474,7 +558,7 @@
   async function save() {
     var id = uid(); if (!id || typeof sb === 'undefined') return;
     renderLook('Enregistrement…');
-    var out = { preset: _draft.preset, veil: _draft.veil, blur: _draft.blur, bw: _draft.bw, img: _draft.img };
+    var out = { preset: _draft.preset, veil: _draft.veil, blur: _draft.blur, bw: _draft.bw, img: _draft.img, px: crop(_draft).x, py: crop(_draft).y, zoom: crop(_draft).z };
     try {
       if (_draft._file) {
         var path = id + '/admin-bg.jpg';
@@ -508,8 +592,10 @@
       if (muts.every(function (m) { return m.target.closest && m.target.closest('#anv-side,#anv-look,.anv-bg'); })) return;
       schedule();
     }).observe(page, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
-    var _id = uid();
-    setInterval(function () { if (uid() !== _id) { _id = uid(); _draft = null; var b = document.getElementById('anv-look'); if (b) b.remove(); applyLook(getLook()); build(); } }, 1500);
+    var _id = uid(), _adm = isAdm();
+    applyLook(getLook());
+    setInterval(function () { if (isAdm() !== _adm) { _adm = isAdm(); applyLook(_draft || getLook()); }
+      if (uid() !== _id) { _id = uid(); _draft = null; var b = document.getElementById('anv-look'); if (b) b.remove(); applyLook(getLook()); build(); } }, 1500);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
