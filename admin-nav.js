@@ -111,7 +111,15 @@
     '#anv-look .anv-f-pc{width:300px;height:188px}',
     /* bloc fond d'écran dans Paramètres */
     '#anv-look{margin-bottom:24px;padding-bottom:20px;border-bottom:1px solid var(--border)}',
-    '#anv-look .anv-t{font-family:"Bebas Neue",sans-serif;font-size:18px;letter-spacing:2px;margin-bottom:4px}',
+    '#anv-look .anv-t{display:flex;align-items:center;justify-content:space-between;width:100%;padding:0;border:none;background:none;color:var(--text);text-align:left;font-family:"Bebas Neue",sans-serif;font-size:18px;letter-spacing:2px;margin-bottom:4px;cursor:default}',
+    '#anv-look .anv-chev{display:none;font-size:14px;transition:transform .2s}',
+    '#anv-look.anv-in-profil{margin:0 20px 16px;padding:14px;background:var(--card);border:1px solid var(--border);border-radius:12px}',
+    '#anv-look.anv-in-profil .anv-t{cursor:pointer;min-height:32px;margin:0}',
+    '#anv-look.anv-in-profil .anv-chev{display:inline}',
+    '#anv-look.anv-in-profil:not(.open) .anv-body{display:none}',
+    '#anv-look.anv-in-profil.open .anv-chev{transform:rotate(180deg)}',
+    '#anv-look.anv-in-profil .anv-body{padding-top:10px}',
+    '#anv-look.anv-in-profil .anv-pres{grid-template-columns:repeat(3,minmax(0,1fr))}',
     '#anv-look .anv-sub{font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.5}',
     '#anv-look .anv-pres{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:14px}',
     '#anv-look .anv-pre{position:relative;height:64px;border-radius:10px;border:2px solid var(--border);cursor:pointer;display:flex;align-items:flex-end;padding:5px;font-size:11px;font-weight:700;color:#fff;background:var(--card);overflow:hidden}',
@@ -374,11 +382,19 @@
     var u = cu(); var meta = (u && u.user_metadata && u.user_metadata.admin_look) || null;
     var cached = null;
     try { cached = JSON.parse(localStorage.getItem('udt_admin_look_' + uid()) || 'null'); } catch (e) {}
-    return Object.assign({}, DEFAULT_LOOK, meta || cached || {});
+    // athlètes : rien ne change tant qu'ils n'ont pas choisi de fond (Story UDT par défaut seulement pour les coachs)
+    return Object.assign({}, DEFAULT_LOOK, isAdm() ? {} : { preset: 'none' }, meta || cached || {});
   }
   var _draft = null;
   // Le fond ne s'applique qu'aux comptes admin (coachs) ; les athlètes gardent l'app d'origine.
   function isAdm() { try { return typeof currentProfile !== 'undefined' && !!currentProfile && currentProfile.role === 'admin'; } catch (e) { return false; } }
+  // Athlète ayant au moins une programmation : il peut aussi personnaliser son fond (réglage dans son Profil)
+  function hasProg() {
+    try {
+      return (typeof myAccess !== 'undefined' && myAccess && myAccess.size > 0) || (typeof myAccessIds !== 'undefined' && myAccessIds && myAccessIds.size > 0);
+    } catch (e) { return false; }
+  }
+  function canLook() { return isAdm() || hasProg(); }
   function globalBg() {
     var bg = document.getElementById('anv-bg-global');
     if (!bg && document.body) {
@@ -392,7 +408,7 @@
   function applyLook(l) {
     var bg = globalBg(); if (!bg) return;
     var pr = PRESETS.find(function (p) { return p.id === l.preset; }) || (l.preset === 'none' ? null : PRESETS[1]);
-    var src = isAdm() ? (l.img ? 'url("' + l.img + '")' : (pr && pr.css !== 'none' ? pr.css : null)) : null;
+    var src = canLook() ? (l.img ? 'url("' + l.img + '")' : (pr && pr.css !== 'none' ? pr.css : null)) : null;
     bg.classList.toggle('on', !!src);
     document.body.classList.toggle('anv-allbg', !!src);
     if (!src) return;
@@ -433,12 +449,20 @@
     return ['#E5484D', 'Lisibilité faible : monte le voile'];
   }
 
+  function lookHost() {
+    if (isAdm()) return document.getElementById('admin-colors');
+    if (!hasProg()) return null;
+    return document.getElementById('pf-top') || document.getElementById('page-profil');
+  }
   function injectLookBlock() {
-    var panel = document.getElementById('admin-colors');
-    if (!panel || document.getElementById('anv-look')) return;
+    var host = lookHost(), cur = document.getElementById('anv-look');
+    if (!host) { if (cur && !isAdm()) cur.remove(); return; }
+    if (cur && host.contains(cur)) return;
+    if (cur) cur.remove();
     var box = document.createElement('div');
     box.id = 'anv-look';
-    panel.insertBefore(box, panel.firstChild);
+    if (isAdm()) host.insertBefore(box, host.firstChild);
+    else { box.className = 'anv-in-profil'; try { if (localStorage.getItem('udt_look_open') === '1') box.classList.add('open'); } catch (e) {} host.appendChild(box); }
     _draft = getLook();
     renderLook();
   }
@@ -446,8 +470,9 @@
     var box = document.getElementById('anv-look'); if (!box || !_draft) return;
     var l = _draft, rd = readability(l);
     box.innerHTML =
-      '<div class="anv-t">MON FOND D\'ÉCRAN</div>' +
-      '<div class="anv-sub">Visible uniquement par toi, dans toute l\'app (ordi et téléphone). Chaque coach a le sien, même dans le même studio ; les athlètes ne le voient pas. Sur téléphone, une photo verticale rend le mieux.</div>' +
+      '<button type="button" class="anv-t" id="anv-t">MON FOND D\'ÉCRAN<span class="anv-chev" aria-hidden="true">▾</span></button>' +
+      '<div class="anv-body">' +
+      '<div class="anv-sub">Visible uniquement par toi, dans toute l\'app (ordi et téléphone) ; personne d\'autre ne le voit. Sur téléphone, une photo verticale rend le mieux.</div>' +
       '<div class="anv-pres">' +
         PRESETS.map(function (p) {
           return '<button type="button" class="anv-pre' + (!l.img && l.preset === p.id ? ' sel' : '') + '" data-p="' + p.id + '" style="' + (p.css !== 'none' ? 'background-image:' + NOISE.replace(/"/g, '&quot;') + ',' + p.css + ';background-size:180px 180px,100% 100%' : '') + '">' + p.label + '</button>';
@@ -471,7 +496,16 @@
         '<button type="button" class="btn-primary" id="anv-save" style="width:auto;padding:0 18px;min-height:40px">Enregistrer</button>' +
         '<span class="anv-msg" id="anv-msg">' + (msg || '') + '</span>' +
       '</div>' +
-      '<div class="anv-read" id="anv-read"><i style="background:' + rd[0] + '"></i>' + rd[1] + '</div>';
+      '<div class="anv-read" id="anv-read"><i style="background:' + rd[0] + '"></i>' + rd[1] + '</div>' +
+      '</div>';
+    var tt = $('#anv-t', box);
+    tt.setAttribute('aria-expanded', box.classList.contains('anv-in-profil') ? (box.classList.contains('open') ? 'true' : 'false') : 'true');
+    tt.addEventListener('click', function () {
+      if (!box.classList.contains('anv-in-profil')) return;
+      box.classList.toggle('open');
+      tt.setAttribute('aria-expanded', box.classList.contains('open') ? 'true' : 'false');
+      try { localStorage.setItem('udt_look_open', box.classList.contains('open') ? '1' : '0'); } catch (e) {}
+    });
 
     $$('.anv-pre[data-p]', box).forEach(function (b) {
       b.addEventListener('click', function () { _draft.preset = b.dataset.p; _draft.img = null; _draft._file = null; applyLook(_draft); renderLook(); });
@@ -592,13 +626,13 @@
       if (muts.every(function (m) { return m.target.closest && m.target.closest('#anv-side,#anv-look,.anv-bg'); })) return;
       schedule();
     }).observe(page, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
-    var _id = uid(), _adm = isAdm();
+    var _id = uid(), _adm = canLook();
     applyLook(getLook());
     // La session gardée sur l'appareil peut contenir un ancien réglage : on relit le compte sur le serveur
     // (au démarrage, quand le compte admin est connu, et à chaque retour sur l'app).
     var _fetching = false, _lastFetch = 0;
     function refreshFromServer(force) {
-      if (_fetching || !isAdm() || typeof sb === 'undefined') return;
+      if (_fetching || !canLook() || typeof sb === 'undefined') return;
       if (!force && Date.now() - _lastFetch < 30000) return;
       _fetching = true; _lastFetch = Date.now();
       sb.auth.getUser().then(function (r) {
@@ -616,8 +650,9 @@
     }
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') refreshFromServer(false); });
     var _synced = false;
-    setInterval(function () { if (isAdm() !== _adm) { _adm = isAdm(); applyLook(_draft || getLook()); }
-      if (isAdm() && !_synced) { _synced = true; refreshFromServer(true); }
+    setInterval(function () { if (canLook() !== _adm) { _adm = canLook(); applyLook(_draft || getLook()); }
+      if (canLook() && !_synced) { _synced = true; refreshFromServer(true); }
+      injectLookBlock();
       if (uid() !== _id) { _id = uid(); _draft = null; var b = document.getElementById('anv-look'); if (b) b.remove(); applyLook(getLook()); build(); } }, 1500);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

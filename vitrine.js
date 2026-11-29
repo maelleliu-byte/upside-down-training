@@ -131,7 +131,7 @@
     if (document.getElementById('vitrine-css')) return;
     var st = document.createElement('style'); st.id = 'vitrine-css';
     st.textContent = [
-      '.v-card{--c:#e8ff47;--ct:rgba(232,255,71,.12);background:#0b0b0c;color:#ededed;border:1px solid #1f2023;border-radius:22px;overflow:hidden;max-width:460px;margin:0 auto;font-family:"DM Sans",sans-serif}',
+      '.v-card{--c:#e8ff47;--ct:color-mix(in srgb,var(--accent) 12%,transparent);background:#0b0b0c;color:#ededed;border:1px solid #1f2023;border-radius:22px;overflow:hidden;max-width:460px;margin:0 auto;font-family:"DM Sans",sans-serif}',
       '.v-hw{position:relative;height:400px;overflow:hidden;background:#141416}',
       '.v-hero{position:absolute;inset:0;background-size:cover;background-repeat:no-repeat}',
       '.v-gfx{position:absolute;inset:0;background:var(--c)}',

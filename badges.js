@@ -243,7 +243,7 @@ function _celebrateBadge(athleteBadge) {
       <div style="margin-top:6px">${_rarityBadgeHtml(badge.rarity)}</div>
       ${badge.description ? `<div style="font-size:13px;color:var(--text2);margin-top:8px;line-height:1.5">${badge.description}</div>` : ''}
       ${athleteBadge.coach_note ? `
-        <div style="margin-top:10px;padding:10px 12px;background:rgba(232,255,71,0.06);border-left:2px solid var(--accent);border-radius:0 8px 8px 0;text-align:left">
+        <div style="margin-top:10px;padding:10px 12px;background:color-mix(in srgb,var(--accent) 6%,transparent);border-left:2px solid var(--accent);border-radius:0 8px 8px 0;text-align:left">
           <div style="font-size:9px;font-weight:700;letter-spacing:1.5px;color:var(--muted);margin-bottom:3px">MESSAGE DU COACH</div>
           <div style="font-size:12px;color:var(--text2);line-height:1.5">${athleteBadge.coach_note}</div>
         </div>
@@ -419,7 +419,7 @@ async function loadAdminBadgesTab() {
       </div>
 
       <!-- Champs condition auto (masqués par défaut) -->
-      <div id="nb-auto-fields" style="display:none;background:rgba(232,255,71,0.04);border:1px solid rgba(232,255,71,0.15);border-radius:10px;padding:12px;margin-bottom:10px">
+      <div id="nb-auto-fields" style="display:none;background:color-mix(in srgb,var(--accent) 4%,transparent);border:1px solid color-mix(in srgb,var(--accent) 15%,transparent);border-radius:10px;padding:12px;margin-bottom:10px">
         <div style="font-size:10px;font-weight:700;color:var(--accent);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:8px">⚡ Condition automatique</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <select id="nb-trigger" style="

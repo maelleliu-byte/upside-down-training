@@ -52,7 +52,16 @@ function _paCss(){
 .pa-see{background:transparent;border:1px solid var(--border2);color:var(--text2)}
 .pa-edit{background:var(--c);border:none}
 #pa-prev{position:fixed;inset:0;z-index:400;background:rgba(0,0,0,.88);overflow-y:auto;padding:20px 12px 40px}
-#pa-prev .pa-close{display:block;margin:0 auto 12px;background:none;border:1px solid var(--border2);color:var(--text);border-radius:10px;padding:8px 16px;font-family:inherit;cursor:pointer}`;
+#pa-prev .pa-close{display:block;margin:0 auto 12px;background:none;border:1px solid var(--border2);color:var(--text);border-radius:10px;padding:8px 16px;font-family:inherit;cursor:pointer}
+@media (min-width:900px){
+  .pa-grid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px;max-width:1280px}
+  .pa-ph{height:200px}
+  .pa-nm{font-size:30px;left:14px;bottom:10px}
+  .pa-b{padding:12px 14px 14px}
+  .pa-row{font-size:13px}
+  .pa-btns button{padding:10px 6px;font-size:13px}
+  #btn-show-new-prog{max-width:1280px}
+}`;
   document.head.appendChild(st);
 }
 /* Aperçu : la présentation telle que les athlètes la voient */
@@ -255,7 +264,7 @@ async function loadAdminSessions(){
     </div>
     <div style="display:flex;gap:6px">
       <button class="btn-delete" style="background:rgba(71,200,255,.1);border-color:rgba(71,200,255,.3);color:var(--blue)" onclick="editSession('${s.id}')">✏️</button>
-      <button class="btn-delete" style="background:rgba(232,255,71,.1);border-color:rgba(232,255,71,.3);color:var(--accent)" onclick="duplicateSession('${s.id}')">📋</button>
+      <button class="btn-delete" style="background:color-mix(in srgb,var(--accent) 10%,transparent);border-color:color-mix(in srgb,var(--accent) 30%,transparent);color:var(--accent)" onclick="duplicateSession('${s.id}')">📋</button>
       <button class="btn-delete" onclick="deleteSession('${s.id}')">✕</button>
     </div>
   </div>`).join('');

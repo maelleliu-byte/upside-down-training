@@ -65,7 +65,7 @@ async function renderProgramWeekBroadcast(prog, area) {
     const isPast = iso < todayIso;
     return `<div style="
       flex:0 0 auto;min-width:72px;border-radius:12px;padding:8px 6px 10px;text-align:center;
-      background:${isToday ? 'rgba(232,255,71,0.08)' : 'var(--card2)'};
+      background:${isToday ? 'color-mix(in srgb,var(--accent) 8%,transparent)' : 'var(--card2)'};
       border:1.5px solid ${isToday ? 'var(--accent)' : 'var(--border)'};
       opacity:${isPast && !isToday ? '0.6' : '1'};
     ">
@@ -75,8 +75,8 @@ async function renderProgramWeekBroadcast(prog, area) {
         ? day.sessions.map(s => `
           <div style="
             padding:4px 3px;margin-bottom:3px;border-radius:6px;
-            background:${s.color ? s.color + '22' : 'rgba(232,255,71,0.08)'};
-            border:1px solid ${s.color ? s.color + '44' : 'rgba(232,255,71,0.2)'};
+            background:${s.color ? s.color + '22' : 'color-mix(in srgb,var(--accent) 8%,transparent)'};
+            border:1px solid ${s.color ? s.color + '44' : 'color-mix(in srgb,var(--accent) 20%,transparent)'};
           ">
             <div style="font-size:14px;line-height:1">${SESSION_TYPE_ICONS[s.type] || '📋'}</div>
             <div style="font-size:8px;font-weight:700;color:var(--text2);line-height:1.2;margin-top:2px">${SESSION_TYPE_LABELS[s.type] || s.type || ''}</div>
@@ -576,7 +576,7 @@ function renderContentWithCharges(content,opts){
     if(pr&&mvt){
       const charge=_formatChargeForMovement(mvt,pr,pct);
       const fmtLabel=_sw?_lbl0:fmt.trim().toUpperCase();
-      return `<span style="color:var(--muted)">${pct}% <span style="font-size:10px">${fmtLabel}</span></span> <span style="background:rgba(232,255,71,.15);color:var(--accent);padding:1px 7px;border-radius:5px;font-weight:700;font-size:13px">${charge}</span>`;
+      return `<span style="color:var(--muted)">${pct}% <span style="font-size:10px">${fmtLabel}</span></span> <span style="background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--accent);padding:1px 7px;border-radius:5px;font-weight:700;font-size:13px">${charge}</span>`;
     }
     if(mvt){
       const fmtLabel=fmt.trim().toUpperCase();
@@ -590,7 +590,7 @@ function renderContentWithCharges(content,opts){
     const mvt=findMovementByName(mvtName.trim());
     if(pr&&mvt){
       const charge=_formatChargeForMovement(mvt,pr,pct);
-      return `<span style="color:var(--muted)">${pct}%</span> <span style="background:rgba(232,255,71,.15);color:var(--accent);padding:1px 7px;border-radius:5px;font-weight:700;font-size:13px">${charge}</span>`;
+      return `<span style="color:var(--muted)">${pct}%</span> <span style="background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--accent);padding:1px 7px;border-radius:5px;font-weight:700;font-size:13px">${charge}</span>`;
     }
     return `${pct}%|${mvtName}|`;
   });
@@ -600,7 +600,7 @@ function renderContentWithCharges(content,opts){
     const mvt=findMovementByName(mvtName.trim());
     if(pr&&mvt){
       const charge=_formatChargeForMovement(mvt,pr,pct);
-      return `<span style="color:var(--muted)">@ ${pct}%</span> <span style="background:rgba(232,255,71,.15);color:var(--accent);padding:1px 7px;border-radius:5px;font-weight:700;font-size:13px">${charge}</span>`;
+      return `<span style="color:var(--muted)">@ ${pct}%</span> <span style="background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--accent);padding:1px 7px;border-radius:5px;font-weight:700;font-size:13px">${charge}</span>`;
     }
     return `@ ${pct}%`;
   });
@@ -730,7 +730,7 @@ async function loadScores(sessionId,scoreType,sets){
     const setsDetail=sc.sets_data?JSON.parse(typeof sc.sets_data==='string'?sc.sets_data:JSON.stringify(sc.sets_data)):null;
     const ivHtml=setsDetail&&typeof ivRecapHtml==='function'?ivRecapHtml(setsDetail,{noTitle:true}):'';
     const setsHtml=!setsDetail?'':ivHtml?ivHtml:setsDetail.some(x=>x&&x.part)?'':`<div class="score-sets-detail">${setsDetail.map(s=>`S${s.set}: ${s.value}kg`).join(' · ')}</div>`;
-    return `<div class="score-row" style="${isMe?'border:1px solid rgba(232,255,71,.2)':''}" id="sr-${sc.id}">
+    return `<div class="score-row" style="${isMe?'border:1px solid color-mix(in srgb,var(--accent) 20%,transparent)':''}" id="sr-${sc.id}">
       <div class="score-rank ${rankIcons[i]||''}">${i+1}</div>
       <div style="flex:1">
         <div style="display:flex;align-items:center;gap:6px">
@@ -2028,7 +2028,7 @@ function renderPRInputArea(){
   } else if(mode==='run'){
     wrap.innerHTML=`<div class="modal-sub">Vitesse / Allure (au choix)</div>
       <div style="display:flex;gap:6px;margin-bottom:8px">
-        <button type="button" class="run-tab active" data-runtab="kmh" onclick="switchRunTab('kmh')" style="flex:1;background:rgba(232,255,71,.15);border:1px solid rgba(232,255,71,.4);color:var(--accent);padding:6px;border-radius:6px;font-size:11px;font-weight:700;letter-spacing:1px;cursor:pointer">KM/H</button>
+        <button type="button" class="run-tab active" data-runtab="kmh" onclick="switchRunTab('kmh')" style="flex:1;background:color-mix(in srgb,var(--accent) 15%,transparent);border:1px solid color-mix(in srgb,var(--accent) 40%,transparent);color:var(--accent);padding:6px;border-radius:6px;font-size:11px;font-weight:700;letter-spacing:1px;cursor:pointer">KM/H</button>
         <button type="button" class="run-tab" data-runtab="pace" onclick="switchRunTab('pace')" style="flex:1;background:transparent;border:1px solid var(--border2);color:var(--muted);padding:6px;border-radius:6px;font-size:11px;font-weight:700;letter-spacing:1px;cursor:pointer">MIN/KM</button>
       </div>
       <div id="run-input-kmh">
@@ -2174,8 +2174,8 @@ function switchRunTab(tab){
     const active=b.dataset.runtab===tab;
     b.classList.toggle('active',active);
     if(active){
-      b.style.background='rgba(232,255,71,.15)';
-      b.style.borderColor='rgba(232,255,71,.4)';
+      b.style.background='color-mix(in srgb,var(--accent) 15%,transparent)';
+      b.style.borderColor='color-mix(in srgb,var(--accent) 40%,transparent)';
       b.style.color='var(--accent)';
     } else {
       b.style.background='transparent';

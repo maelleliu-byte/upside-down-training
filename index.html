@@ -134,7 +134,7 @@
 })();
 </script>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261123a">
+<link rel="stylesheet" href="styles.css?v=20261129k">
 <style>
 /* PATCH: blocs séances en mode clair */
 :root[data-theme="light"] .cal-rich{background:#ffffff !important;border-color:#dcdcd2 !important}
@@ -343,7 +343,7 @@
     <div class="admin-panel" id="admin-new-session">
 
       <!-- TEMPLATES DE SÉANCE -->
-      <div id="session-templates-block" style="background:linear-gradient(135deg,rgba(232,255,71,.06),rgba(71,200,255,.04));border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:14px">
+      <div id="session-templates-block" style="background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 6%,transparent),rgba(71,200,255,.04));border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:14px">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px">
           <div style="display:flex;align-items:center;gap:8px;min-width:0">
             <span style="font-size:14px">📋</span>
@@ -362,8 +362,8 @@
         </div>
       </div>
 
-      <div id="form-perso-banner" style="display:none;background:linear-gradient(135deg,#e8ff4722,#47c8ff22);border:1px solid #e8ff4744;border-radius:12px;padding:12px 14px;margin-bottom:14px;align-items:center;gap:12px">
-        <div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#e8ff47,#47c8ff);color:#000;display:flex;align-items:center;justify-content:center;font-family:'Bebas Neue',sans-serif;font-size:13px" id="form-perso-avatar">?</div>
+      <div id="form-perso-banner" style="display:none;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 13%,transparent),#47c8ff22);border:1px solid color-mix(in srgb,var(--accent) 27%,transparent);border-radius:12px;padding:12px 14px;margin-bottom:14px;align-items:center;gap:12px">
+        <div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--accent),#47c8ff);color:#000;display:flex;align-items:center;justify-content:center;font-family:'Bebas Neue',sans-serif;font-size:13px" id="form-perso-avatar">?</div>
         <div style="flex:1">
           <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:2px">Espace perso</div>
           <div style="font-family:'Bebas Neue',sans-serif;font-size:15px;letter-spacing:1px" id="form-perso-name">—</div>
@@ -1295,20 +1295,20 @@
  * ============================================================ */
 </script>
 <script src="/vendor/purify-3.1.6.min.js"></script>
-<script src="core.js?v=20261125b"></script>
+<script src="core.js?v=20261129i"></script>
 <script src="timer.js?v=20261112a"></script>
 <script src="timer-saisie.js?v=20261125b"></script>
 <script src="erg-conv.js?v=20261122c"></script>
 <script src="rpe-eval.js?v=20261122a"></script>
-<script src="vitrine.js?v=20261121e"></script>
-<script src="iv-recap.js?v=20261125a"></script>
+<script src="vitrine.js?v=20261129i"></script>
+<script src="iv-recap.js?v=20261129i"></script>
 <script src="zones-seance.js?v=20261125a"></script>
-<script src="planning.js?v=20261125b"></script>
-<script src="admin.js?v=20261123d"></script>
-<script src="vitrine-admin.js?v=20261123d"></script>
+<script src="planning.js?v=20261129i"></script>
+<script src="admin.js?v=20261129h"></script>
+<script src="vitrine-admin.js?v=20261129h"></script>
 <script src="open-read-session.js"></script>
 <script src="abos.js"></script>
-<script src="wellness.js?v=20261123a"></script>
+<script src="wellness.js?v=20261129j"></script>
 <script src="kids-scaling.js?v=20261119c"></script>
 <script src="famille.js?v=20261119a"></script>
 <script src="charge.js?v=20261113a"></script>
@@ -1485,7 +1485,7 @@ function _showPRToast(movementName, value) {
     position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(0.5);
     z-index:10000;background:var(--card2);border:2px solid var(--accent);
     border-radius:20px;padding:24px 32px;text-align:center;
-    box-shadow:0 0 40px rgba(232,255,71,0.3);
+    box-shadow:0 0 40px color-mix(in srgb,var(--accent) 30%,transparent);
     transition:transform 0.4s cubic-bezier(0.34,1.56,0.64,1),opacity 0.3s;
     opacity:0;color:var(--text);max-width:260px;
   `;
@@ -1661,8 +1661,8 @@ function renderBadgesOnProfil() {
         const unlocked = !!stored[b.id];
         return `<div title="${b.name}: ${b.desc}" style="
           display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;
-          background:${unlocked ? 'rgba(232,255,71,0.06)' : 'var(--card2)'};
-          border:1px solid ${unlocked ? 'rgba(232,255,71,0.25)' : 'var(--border)'};
+          background:${unlocked ? 'color-mix(in srgb,var(--accent) 6%,transparent)' : 'var(--card2)'};
+          border:1px solid ${unlocked ? 'color-mix(in srgb,var(--accent) 25%,transparent)' : 'var(--border)'};
           border-radius:12px;cursor:default;
           filter:${unlocked ? 'none' : 'grayscale(1)'};
           opacity:${unlocked ? '1' : '0.4'};
@@ -2279,7 +2279,7 @@ function _celebrateBadge(athleteBadge) {
       <div style="margin-top:6px">${_rarityBadgeHtml(badge.rarity)}</div>
       ${badge.description ? `<div style="font-size:13px;color:var(--text2);margin-top:8px;line-height:1.5">${badge.description}</div>` : ''}
       ${athleteBadge.coach_note ? `
-        <div style="margin-top:10px;padding:10px 12px;background:rgba(232,255,71,0.06);border-left:2px solid var(--accent);border-radius:0 8px 8px 0;text-align:left">
+        <div style="margin-top:10px;padding:10px 12px;background:color-mix(in srgb,var(--accent) 6%,transparent);border-left:2px solid var(--accent);border-radius:0 8px 8px 0;text-align:left">
           <div style="font-size:9px;font-weight:700;letter-spacing:1.5px;color:var(--muted);margin-bottom:3px">MESSAGE DU COACH</div>
           <div style="font-size:12px;color:var(--text2);line-height:1.5">${athleteBadge.coach_note}</div>
         </div>
@@ -2473,7 +2473,7 @@ async function loadAdminBadgesTab() {
       </div>
 
       <!-- Champs condition auto (masqués par défaut) -->
-      <div id="nb-auto-fields" style="display:none;background:rgba(232,255,71,0.04);border:1px solid rgba(232,255,71,0.15);border-radius:10px;padding:12px;margin-bottom:10px">
+      <div id="nb-auto-fields" style="display:none;background:color-mix(in srgb,var(--accent) 4%,transparent);border:1px solid color-mix(in srgb,var(--accent) 15%,transparent);border-radius:10px;padding:12px;margin-bottom:10px">
         <div style="font-size:10px;font-weight:700;color:var(--accent);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:8px">⚡ Condition automatique</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <select id="nb-trigger" style="
@@ -2997,16 +2997,16 @@ function _injectAdminBadgesTab() {
   else adminPage.appendChild(panel);
 }
 </script>
-<script src="outils.js?v=20261128a"></script>
+<script src="outils.js?v=20261129h"></script>
 <script src="vbt-seance.js?v=20261025b"></script>
 <script src="vbt-saisie.js?v=20261105a"></script>
 <script src="ef-seance.js?v=20261025c"></script>
 <script src="ef-saisie.js?v=20261105a"></script>
 <script src="studios-admin.js"></script>
-<script src="cycle-progs.js?v=20261025b"></script>
-<script src="prog-cycle.js?v=20261107b"></script>
+<script src="cycle-progs.js?v=20261129i"></script>
+<script src="prog-cycle.js?v=20261129i"></script>
 <script src="profil-layout.js?v=20261129a"></script>
-<script src="admin-nav.js?v=20261129g"></script>
+<script src="admin-nav.js?v=20261129j"></script>
 <script src="mes-profils.js?v=20261128a"></script>
 <script src="whatsapp-retour.js?v=20261107a"></script>
 <script>

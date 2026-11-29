@@ -1308,7 +1308,12 @@ function quickAddSession(iso,weekNum,dow){
 // ===================================================
 // On surcharge renderProgTabs pour ajouter un pseudo-prog,
 // et selectProg / renderDayStrip / renderSessions pour le supporter.
-const PERSO_PROG={id:'__perso__',name:'Espace perso',color:'#e8ff47',icon:'👤',slug:'__perso__'};
+const PERSO_PROG={id:'__perso__',name:'Espace perso',icon:'👤',slug:'__perso__'};
+// Couleur de l'Espace perso = couleur du thème choisie par l'utilisateur (hex, pour les teintes « +22 »)
+Object.defineProperty(PERSO_PROG,'color',{enumerable:true,get(){
+  try{const v=getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();if(/^#[0-9a-f]{6}$/i.test(v))return v;
+    const m=v.match(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i);if(m)return '#'+m[1]+m[1]+m[2]+m[2]+m[3]+m[3];}catch(e){}
+  return '#e8ff47';}});
 
 const __origRenderProgTabs=renderProgTabs;
 renderProgTabs=function(){
@@ -4957,7 +4962,7 @@ async function claimFreeAccess(programmeId){
           btn.className = 'cycle-to-perso-btn';
           btn.title = "Envoyer vers l'espace perso d'un athlète";
           btn.innerHTML = '→ Perso';
-          btn.style.cssText = 'display:block;margin:3px auto 0;padding:2px 7px;font-size:10px;font-weight:700;background:var(--card2);border:1px solid #e8ff47;color:#e8ff47;border-radius:5px;cursor:pointer;white-space:nowrap;letter-spacing:.5px';
+          btn.style.cssText = 'display:block;margin:3px auto 0;padding:2px 7px;font-size:10px;font-weight:700;background:var(--card2);border:1px solid var(--accent);color:var(--accent);border-radius:5px;cursor:pointer;white-space:nowrap;letter-spacing:.5px';
           btn.addEventListener('click', (e) => { e.stopPropagation(); transferCycleToPerso(wk, di); });
           th.appendChild(btn);
         });
@@ -5487,7 +5492,7 @@ async function claimFreeAccess(programmeId){
     box.innerHTML = formats.map(f =>
       `<button type="button" class="coach-pr-fmt" data-fmt="${escapeHtml(f)}" style="padding:6px 13px;border-radius:20px;cursor:pointer;font-family:inherit;font-size:12px;font-weight:700;
         border:1.5px solid ${f===sel?'var(--accent)':'var(--border2)'};
-        background:${f===sel?'rgba(232,255,71,.10)':'transparent'};
+        background:${f===sel?'color-mix(in srgb,var(--accent) 10%,transparent)':'transparent'};
         color:${f===sel?'var(--accent)':'var(--muted)'}">${escapeHtml(f)}</button>`
     ).join('');
     box.querySelectorAll('.coach-pr-fmt').forEach(b=>{

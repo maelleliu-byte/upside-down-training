@@ -446,7 +446,7 @@
       '.ot-grid:empty+.ot-empty,.ot-list:empty+.ot-empty{display:block}',
       '.ot-tabs{display:flex;gap:6px;margin-bottom:14px;overflow-x:auto;scrollbar-width:none}',
       '.ot-tabs::-webkit-scrollbar{display:none}',
-      '.ot-tab{flex:1 0 auto;background:var(--card);border:1px solid var(--border);color:var(--muted);',
+      '.ot-tab{flex:1 0 auto;background:var(--card);border:1px solid var(--border2);color:var(--text);',
       'border-radius:10px;padding:9px 12px;font-family:"Bebas Neue",sans-serif;font-size:15px;letter-spacing:1.5px;',
       'cursor:pointer;white-space:nowrap;transition:border-color .15s,color .15s,background .15s}',
       '.ot-tab:hover{border-color:var(--accent)}',
