@@ -1,0 +1,434 @@
+/* ============================================================
+   MENU ADMIN v2 — barre latérale groupée + fond d'écran par coach
+   - Les anciens boutons .admin-tab-btn restent dans le DOM (cachés) :
+     chaque entrée du menu clique simplement le bouton d'origine, donc
+     toute la logique existante (adminTab, outils, charge…) est inchangée.
+   - Paramètres : seul en haut à droite.
+   - Fond d'écran : propre à chaque compte coach (user_metadata.admin_look
+     + image dans avatars/<uid>/admin-bg.jpg). Aucun lien avec le studio,
+     les autres coachs ni les athlètes.
+   ============================================================ */
+(function () {
+  if (window.__adminNavV2) return;
+  window.__adminNavV2 = true;
+
+  var GROUPS = [
+    { id: 'prog', label: 'Programmation', items: [
+      { key: 'sessions', label: 'Planning des programmations' },
+      { key: 'cycle', label: "Mes cycles d'entraînement" },
+      { key: 'new-session', label: 'Créer une séance' },
+      { key: 'progs', label: 'Vitrine programmation' }] },
+    { id: 'indiv', label: 'Suivi individuel', items: [
+      { key: 'perso', label: 'Espaces perso' },
+      { key: '#chg-admin-tab-btn', label: "Charge d'entraînement" },
+      { key: '#anv-suivicfg-btn', label: 'Configuration du suivi' },
+      { key: '#anv-athlete-btn', label: 'Créer un athlète' }] },
+    { id: 'tous', label: 'Tous les athlètes', items: [
+      { key: 'dashboard', label: 'Dashboard' }] },
+    { id: 'outils', label: 'Outils de programmation', items: [
+      { key: '#admin-outils-tab-btn', cat: 'force', label: 'Strength Continuum' },
+      { key: '#admin-outils-tab-btn', cat: 'endurance', label: 'Endurance' },
+      { key: '#admin-outils-tab-btn', cat: 'kids', label: 'Prog Kids' }] },
+    { id: 'lib', label: 'Bibliothèque', items: [
+      { key: 'benchmarks', label: 'Mouvements & benchmarks' },
+      { key: 'videos', label: 'Vidéos' }] },
+    { id: 'recomp', label: 'Récompenses', items: [
+      { key: '#admin-badges-tab-btn', label: 'Badges' }] },
+    { id: 'studios', label: 'Studios', items: [
+      { key: 'studios', label: 'Mes studios' }] }
+  ];
+  var SETTINGS_KEY = '#admin-colors-tab-btn';
+
+  var PRESETS = [
+    { id: 'none', label: 'Aucun', css: 'none' },
+    { id: 'beton', label: 'Béton', css: 'radial-gradient(circle at 25% 20%,#8a8a8a 0%,#3c3c3c 45%,#121212 100%)' },
+    { id: 'brume', label: 'Brume', css: 'linear-gradient(160deg,#9a9a9a 0%,#4a4a4a 45%,#0e0e0e 100%)' },
+    { id: 'nuit', label: 'Nuit', css: 'radial-gradient(circle at 75% 80%,#5a5a5a 0%,#1a1a1a 55%,#070707 100%)' }
+  ];
+  var DEFAULT_LOOK = { preset: 'none', img: null, veil: 45, blur: 8, bw: true };
+
+  var CSS = [
+    '#page-admin.anv{isolation:isolate}',
+    '#page-admin.anv>.admin-tabs{display:none!important}',
+    '.anv-bg{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;display:none}',
+    '.anv-bg.on{display:block}',
+    '.anv-bg-img{position:absolute;inset:-40px;background-size:cover;background-position:center}',
+    '.anv-bg-veil{position:absolute;inset:0}',
+    '.anv-side{box-sizing:border-box;padding:14px 12px;display:flex;flex-direction:column;gap:6px;border-bottom:1px solid var(--border);background:var(--dark)}',
+    '.anv-grp{display:flex;flex-direction:column;gap:2px}',
+    '.anv-gh{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;padding:0 12px;border:none;border-radius:10px;background:transparent;color:var(--text);cursor:pointer;font-family:"Bebas Neue",sans-serif;font-size:19px;letter-spacing:1.5px;text-align:left}',
+    '.anv-gh:hover{background:rgba(255,255,255,.05)}',
+    '.anv-gh .anv-dot{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.22);flex-shrink:0}',
+    '.anv-grp.cur .anv-dot{background:var(--accent)}',
+    '.anv-gh .anv-gl{display:flex;align-items:center;gap:10px}',
+    '.anv-gh svg{transition:transform .2s;opacity:.7}',
+    '.anv-grp.closed .anv-gh svg{transform:rotate(-90deg)}',
+    '.anv-grp.closed .anv-items{display:none}',
+    '.anv-items{display:flex;flex-direction:column;gap:2px;padding-left:14px}',
+    '.anv-it{min-height:40px;padding:0 12px;border:none;border-radius:10px;background:transparent;color:var(--muted);font-size:14px;font-weight:500;text-align:left;cursor:pointer;transition:background .15s,color .15s,padding .15s}',
+    '.anv-it:hover{background:rgba(255,255,255,.06);color:var(--text);padding-left:16px}',
+    '.anv-it.active{background:var(--accent);color:#111;font-weight:700}',
+    '.anv-param{margin-left:auto;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--border);border-radius:12px;background:rgba(255,255,255,.04);color:var(--text);font-size:13px;font-weight:600;cursor:pointer}',
+    '.anv-param:hover,.anv-param.active{border-color:var(--accent);color:var(--accent)}',
+    '#page-admin.anv>.topbar{display:flex;align-items:center;gap:12px}',
+    '@media(min-width:900px){',
+    '  #page-admin.anv{padding-left:280px;box-sizing:border-box}',
+    '  .anv-side{position:fixed;top:0;bottom:0;left:0;width:280px;overflow-y:auto;border-bottom:none;border-right:1px solid var(--border);padding:22px 14px 120px;background:rgba(14,15,17,.72);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);z-index:20}',
+    '}',
+    '#page-admin.anv.anv-hasbg>.topbar{background:rgba(14,15,17,.6);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}',
+    /* bloc fond d'écran dans Paramètres */
+    '#anv-look{margin-bottom:24px;padding-bottom:20px;border-bottom:1px solid var(--border)}',
+    '#anv-look .anv-t{font-family:"Bebas Neue",sans-serif;font-size:18px;letter-spacing:2px;margin-bottom:4px}',
+    '#anv-look .anv-sub{font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.5}',
+    '#anv-look .anv-pres{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:14px}',
+    '#anv-look .anv-pre{position:relative;height:64px;border-radius:10px;border:2px solid var(--border);cursor:pointer;display:flex;align-items:flex-end;padding:5px;font-size:11px;font-weight:700;color:#fff;background:var(--card);overflow:hidden}',
+    '#anv-look .anv-pre.sel{border-color:var(--accent)}',
+    '#anv-look .anv-pre input{position:absolute;opacity:0;width:1px;height:1px}',
+    '#anv-look label.anv-rg{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);margin-bottom:10px}',
+    '#anv-look input[type=range]{width:100%;accent-color:var(--accent)}',
+    '#anv-look .anv-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px}',
+    '#anv-look .anv-btn{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--border2,var(--border));background:var(--card);color:var(--text);font-size:13px;font-weight:600;cursor:pointer}',
+    '#anv-look .anv-read{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;margin-top:10px}',
+    '#anv-look .anv-read i{width:10px;height:10px;border-radius:50%;display:inline-block}',
+    '#anv-look .anv-msg{font-size:12px;color:var(--muted);margin-left:auto}'
+  ].join('\n');
+
+  function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+
+  /* ---------- correspondance menu → bouton d'origine ---------- */
+  function findBtn(key) {
+    if (key.charAt(0) === '#') return document.getElementById(key.slice(1));
+    return $$('.admin-tab-btn').find(function (b) {
+      return (b.getAttribute('onclick') || '').indexOf("adminTab('" + key + "'") !== -1;
+    }) || null;
+  }
+  function usable(btn) { return !!btn && btn.style.display !== 'none'; }
+  function knownBtns() {
+    var set = [];
+    GROUPS.forEach(function (g) { g.items.forEach(function (it) { var b = findBtn(it.key); if (b) set.push(b); }); });
+    var s = findBtn(SETTINGS_KEY); if (s) set.push(s);
+    return set;
+  }
+  function cleanLabel(t) { return (t || '').replace(/^[^A-Za-zÀ-ÿ0-9]+/, '').trim(); }
+
+  function go(it) {
+    var b = findBtn(it.key);
+    if (!b) return;
+    b.click();
+    if (it.cat) setTimeout(function () {
+      var t = $('#admin-outils .ot-tab[data-cat="' + it.cat + '"]');
+      if (t && !t.classList.contains('active')) t.click();
+      sync();
+    }, 0);
+    if (window.innerWidth < 900) { var p = $('#page-admin .admin-panel.active'); if (p) p.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+    setTimeout(sync, 30);
+  }
+
+
+  /* ---------- blocs sortis de Paramètres → Suivi individuel ---------- */
+  var MOVED = [
+    { btn: 'anv-suivicfg-btn', panel: 'admin-anv-suivicfg', block: 'admin-wellness-settings-block' },
+    { btn: 'anv-athlete-btn', panel: 'admin-anv-athlete', block: 'admin-create-athlete-block' }
+  ];
+  function ensureMovedTabs(page, bar) {
+    MOVED.forEach(function (m) {
+      if (!document.getElementById(m.btn)) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'admin-tab-btn'; b.id = m.btn; b.textContent = m.btn;
+        b.addEventListener('click', function () { openMoved(m, b); });
+        bar.appendChild(b);
+      }
+      if (!document.getElementById(m.panel)) {
+        var p = document.createElement('div');
+        p.className = 'admin-panel'; p.id = m.panel;
+        p.innerHTML = '<div class="anv-moved-empty"><div class="spinner"></div></div>';
+        page.appendChild(p);
+      }
+    });
+    relocate();
+  }
+  function relocate() {
+    MOVED.forEach(function (m) {
+      var blk = document.getElementById(m.block), pan = document.getElementById(m.panel);
+      if (!blk || !pan || blk.parentElement === pan) return;
+      var empty = $('.anv-moved-empty', pan); if (empty) empty.remove();
+      blk.style.marginTop = '0'; blk.style.paddingTop = '0'; blk.style.borderTop = '0';
+      pan.appendChild(blk);
+      // le numéro WhatsApp du coach reste dans Paramètres
+      if (m.block === 'admin-wellness-settings-block') {
+        var colors = document.getElementById('admin-colors');
+        var wa = Array.prototype.find.call(blk.children, function (c) { return /WHATSAPP/i.test(c.textContent || '') && !c.querySelector('#ws-rows'); });
+        if (wa && colors) { wa.id = wa.id || 'anv-wa-block'; colors.appendChild(wa); }
+      }
+    });
+  }
+  async function openMoved(m, btn) {
+    if (!document.getElementById(m.block) && typeof window.adminTabColors === 'function') {
+      try { await window.adminTabColors(findBtn(SETTINGS_KEY)); } catch (e) { console.error('[admin-nav]', e); }
+      await new Promise(function (r) { setTimeout(r, 50); });
+    }
+    relocate();
+    $$('.admin-tab-btn').forEach(function (b) { b.classList.remove('active'); });
+    $$('.admin-panel').forEach(function (p) { p.classList.remove('active'); });
+    btn.classList.add('active');
+    var pan = document.getElementById(m.panel); if (pan) pan.classList.add('active');
+    sync();
+  }
+
+  /* ---------- construction ---------- */
+  var openState = {};
+  try { openState = JSON.parse(localStorage.getItem('udt_anv_open') || '{}'); } catch (e) {}
+
+  function build() {
+    var page = document.getElementById('page-admin');
+    var bar = page && page.querySelector('.admin-tabs');
+    if (!page || !bar) return;
+    if (!page.classList.contains('anv')) page.classList.add('anv');
+    ensureMovedTabs(page, bar);
+
+    var side = document.getElementById('anv-side');
+    if (!side) {
+      side = document.createElement('nav');
+      side.id = 'anv-side'; side.className = 'anv-side'; side.setAttribute('aria-label', 'Menu admin');
+      bar.insertAdjacentElement('afterend', side);
+    }
+    var groups = GROUPS.map(function (g) {
+      var items = g.items.filter(function (it) { return usable(findBtn(it.key)); });
+      return { g: g, items: items };
+    }).filter(function (x) { return x.items.length; });
+
+    // boutons inconnus (ajoutés par d'autres modules) → « Autres », pour ne rien perdre
+    var known = knownBtns();
+    var others = $$('.admin-tab-btn', bar).filter(function (b) { return known.indexOf(b) === -1 && usable(b); });
+    if (others.length) groups.push({ g: { id: 'autres', label: 'Autres' }, items: others.map(function (b) {
+      if (!b.id) b.id = 'anv-x-' + Math.random().toString(36).slice(2, 8);
+      return { key: '#' + b.id, label: cleanLabel(b.textContent) };
+    }) });
+
+    var sig = JSON.stringify(groups.map(function (x) { return [x.g.id, x.items.map(function (i) { return i.key + (i.cat || ''); })]; }));
+    if (side.dataset.sig !== sig) {
+      side.dataset.sig = sig;
+      side.innerHTML = '';
+      groups.forEach(function (x) {
+        var wrap = document.createElement('div');
+        wrap.className = 'anv-grp'; wrap.dataset.grp = x.g.id;
+        var head = document.createElement('button');
+        head.type = 'button'; head.className = 'anv-gh';
+        head.innerHTML = '<span class="anv-gl"><span class="anv-dot"></span>' + x.g.label + '</span>' +
+          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+        head.addEventListener('click', function () {
+          var closed = !wrap.classList.contains('closed');
+          wrap.classList.toggle('closed', closed);
+          head.setAttribute('aria-expanded', closed ? 'false' : 'true');
+          openState[x.g.id] = !closed;
+          try { localStorage.setItem('udt_anv_open', JSON.stringify(openState)); } catch (e) {}
+        });
+        var list = document.createElement('div'); list.className = 'anv-items';
+        x.items.forEach(function (it) {
+          var b = document.createElement('button');
+          b.type = 'button'; b.className = 'anv-it'; b.textContent = it.label;
+          b.dataset.key = it.key; if (it.cat) b.dataset.cat = it.cat;
+          b.addEventListener('click', function () { go(it); });
+          list.appendChild(b);
+        });
+        wrap.appendChild(head); wrap.appendChild(list);
+        side.appendChild(wrap);
+      });
+    }
+
+    // Paramètres seul en haut à droite
+    var tb = page.querySelector(':scope>.topbar');
+    if (tb && !document.getElementById('anv-param')) {
+      var p = document.createElement('button');
+      p.type = 'button'; p.id = 'anv-param'; p.className = 'anv-param';
+      p.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Paramètres</span>';
+      p.addEventListener('click', function () { go({ key: SETTINGS_KEY }); });
+      tb.appendChild(p);
+    }
+    var pb = document.getElementById('anv-param');
+    if (pb) pb.style.display = usable(findBtn(SETTINGS_KEY)) ? '' : 'none';
+
+    if (!$('.anv-bg', page)) {
+      var bg = document.createElement('div');
+      bg.className = 'anv-bg'; bg.setAttribute('aria-hidden', 'true');
+      bg.innerHTML = '<div class="anv-bg-img"></div><div class="anv-bg-veil"></div>';
+      page.insertBefore(bg, page.firstChild);
+      applyLook(getLook());
+    }
+    sync();
+    injectLookBlock();
+  }
+
+  /* ---------- état actif ---------- */
+  function sync() {
+    var side = document.getElementById('anv-side'); if (!side) return;
+    // l'onglet actif se déduit du panneau affiché (certains appels passent un mauvais bouton)
+    var panel = $('#page-admin .admin-panel.active');
+    var active = null;
+    if (panel) {
+      var PANEL_BTN = { 'admin-charge': '#chg-admin-tab-btn', 'admin-outils': '#admin-outils-tab-btn', 'admin-badges': '#admin-badges-tab-btn', 'admin-colors': SETTINGS_KEY, 'admin-anv-suivicfg': '#anv-suivicfg-btn', 'admin-anv-athlete': '#anv-athlete-btn' };
+      var k = PANEL_BTN[panel.id] || (panel.id.indexOf('admin-') === 0 ? panel.id.slice(6) : null);
+      active = k ? findBtn(k) : null;
+    }
+    if (!active) active = $('#page-admin .admin-tabs .admin-tab-btn.active');
+    var cat = ($('#admin-outils .ot-tab.active') || {}).dataset;
+    cat = cat ? cat.cat : null;
+    $$('.anv-it', side).forEach(function (b) {
+      var on = !!active && findBtn(b.dataset.key) === active && (!b.dataset.cat || b.dataset.cat === cat);
+      b.classList.toggle('active', on);
+      if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    $$('.anv-grp', side).forEach(function (g) {
+      var cur = !!$('.anv-it.active', g);
+      g.classList.toggle('cur', cur);
+      var id = g.dataset.grp;
+      var open = openState[id] !== undefined ? openState[id] : (window.innerWidth >= 900 || cur);
+      if (cur) open = true;
+      g.classList.toggle('closed', !open);
+      $('.anv-gh', g).setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    var pb = document.getElementById('anv-param');
+    if (pb) pb.classList.toggle('active', !!active && active === findBtn(SETTINGS_KEY));
+  }
+
+  /* ---------- fond d'écran par coach ---------- */
+  function cu() { return typeof currentUser !== 'undefined' ? currentUser : null; }
+  function uid() { var u = cu(); return (u && u.id) || null; }
+  function getLook() {
+    var u = cu(); var meta = (u && u.user_metadata && u.user_metadata.admin_look) || null;
+    var cached = null;
+    try { cached = JSON.parse(localStorage.getItem('udt_admin_look_' + uid()) || 'null'); } catch (e) {}
+    return Object.assign({}, DEFAULT_LOOK, meta || cached || {});
+  }
+  var _draft = null;
+  function applyLook(l) {
+    var page = document.getElementById('page-admin');
+    var bg = page && $('.anv-bg', page); if (!bg) return;
+    var pr = PRESETS.find(function (p) { return p.id === l.preset; });
+    var src = l.img ? 'url("' + l.img + '")' : (pr && pr.css !== 'none' ? pr.css : null);
+    bg.classList.toggle('on', !!src);
+    page.classList.toggle('anv-hasbg', !!src);
+    if (!src) return;
+    var im = $('.anv-bg-img', bg);
+    im.style.backgroundImage = src;
+    im.style.filter = (l.bw ? 'grayscale(1) ' : '') + 'blur(' + (+l.blur || 0) + 'px)';
+    $('.anv-bg-veil', bg).style.background = 'rgba(16,17,19,' + ((+l.veil || 0) / 100).toFixed(2) + ')';
+  }
+  function readability(l) {
+    var has = l.img || l.preset !== 'none';
+    if (!has || l.veil >= 40) return ['#3FB950', 'Lisibilité bonne'];
+    if (l.veil >= 25) return ['#E3B341', 'Lisibilité moyenne : vise 40 % de voile'];
+    return ['#E5484D', 'Lisibilité faible : monte le voile'];
+  }
+
+  function injectLookBlock() {
+    var panel = document.getElementById('admin-colors');
+    if (!panel || document.getElementById('anv-look')) return;
+    var box = document.createElement('div');
+    box.id = 'anv-look';
+    panel.insertBefore(box, panel.firstChild);
+    _draft = getLook();
+    renderLook();
+  }
+  function renderLook(msg) {
+    var box = document.getElementById('anv-look'); if (!box || !_draft) return;
+    var l = _draft, rd = readability(l);
+    box.innerHTML =
+      '<div class="anv-t">MON FOND D\'ÉCRAN</div>' +
+      '<div class="anv-sub">Visible uniquement par toi, dans la partie admin. Chaque coach a le sien, même dans le même studio ; les athlètes ne le voient pas.</div>' +
+      '<div class="anv-pres">' +
+        PRESETS.map(function (p) {
+          return '<button type="button" class="anv-pre' + (!l.img && l.preset === p.id ? ' sel' : '') + '" data-p="' + p.id + '" style="' + (p.css !== 'none' ? 'background:' + p.css : '') + '">' + p.label + '</button>';
+        }).join('') +
+        '<label class="anv-pre' + (l.img ? ' sel' : '') + '" style="align-items:center;justify-content:center;text-align:center;' + (l.img ? 'background:url(&quot;' + l.img + '&quot;) center/cover;filter:grayscale(1)' : 'border-style:dashed;color:var(--muted)') + '">Ma photo<input type="file" accept="image/*" id="anv-file"></label>' +
+      '</div>' +
+      '<label class="anv-rg">Voile gris sombre : <b id="anv-v">' + l.veil + ' %</b><input type="range" min="0" max="85" value="' + l.veil + '" id="anv-veil"></label>' +
+      '<label class="anv-rg">Flou : <b id="anv-b">' + l.blur + ' px</b><input type="range" min="0" max="30" value="' + l.blur + '" id="anv-blur"></label>' +
+      '<div class="anv-row">' +
+        '<button type="button" class="anv-btn" id="anv-bw" aria-pressed="' + (l.bw ? 'true' : 'false') + '">Noir &amp; blanc : ' + (l.bw ? 'oui' : 'non') + '</button>' +
+        '<button type="button" class="anv-btn" id="anv-post">Style « post photo »</button>' +
+        '<button type="button" class="btn-primary" id="anv-save" style="width:auto;padding:0 18px;min-height:40px">Enregistrer</button>' +
+        '<span class="anv-msg" id="anv-msg">' + (msg || '') + '</span>' +
+      '</div>' +
+      '<div class="anv-read" id="anv-read"><i style="background:' + rd[0] + '"></i>' + rd[1] + '</div>';
+
+    $$('.anv-pre[data-p]', box).forEach(function (b) {
+      b.addEventListener('click', function () { _draft.preset = b.dataset.p; _draft.img = null; _draft._file = null; applyLook(_draft); renderLook(); });
+    });
+    $('#anv-file', box).addEventListener('change', onFile);
+    function live() {
+      _draft.veil = +$('#anv-veil', box).value; _draft.blur = +$('#anv-blur', box).value;
+      $('#anv-v', box).textContent = _draft.veil + ' %'; $('#anv-b', box).textContent = _draft.blur + ' px';
+      var r = readability(_draft);
+      $('#anv-read', box).innerHTML = '<i style="background:' + r[0] + '"></i>' + r[1];
+      applyLook(_draft);
+    }
+    $('#anv-veil', box).addEventListener('input', live);
+    $('#anv-blur', box).addEventListener('input', live);
+    $('#anv-bw', box).addEventListener('click', function () { _draft.bw = !_draft.bw; applyLook(_draft); renderLook(); });
+    $('#anv-post', box).addEventListener('click', function () { _draft.bw = true; _draft.veil = 45; _draft.blur = 10; applyLook(_draft); renderLook(); });
+    $('#anv-save', box).addEventListener('click', save);
+  }
+
+  function onFile(ev) {
+    var f = ev.target.files && ev.target.files[0]; if (!f) return;
+    var img = new Image(), url = URL.createObjectURL(f);
+    img.onload = function () {
+      var max = 1800, s = Math.min(1, max / Math.max(img.width, img.height));
+      var c = document.createElement('canvas');
+      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob(function (blob) {
+        _draft._file = blob;
+        _draft.img = c.toDataURL('image/jpeg', 0.6);
+        applyLook(_draft); renderLook('Photo prête : pense à enregistrer');
+      }, 'image/jpeg', 0.82);
+    };
+    img.onerror = function () { renderLook('Image illisible'); };
+    img.src = url;
+  }
+
+  async function save() {
+    var id = uid(); if (!id || typeof sb === 'undefined') return;
+    renderLook('Enregistrement…');
+    var out = { preset: _draft.preset, veil: _draft.veil, blur: _draft.blur, bw: _draft.bw, img: _draft.img };
+    try {
+      if (_draft._file) {
+        var path = id + '/admin-bg.jpg';
+        var up = await sb.storage.from('avatars').upload(path, _draft._file, { upsert: true, contentType: 'image/jpeg' });
+        if (up.error) throw up.error;
+        out.img = sb.storage.from('avatars').getPublicUrl(path).data.publicUrl + '?t=' + Date.now();
+      }
+      var r = await sb.auth.updateUser({ data: { admin_look: out } });
+      if (r.error) throw r.error;
+      if (r.data && r.data.user) currentUser = r.data.user;
+      try { localStorage.setItem('udt_admin_look_' + id, JSON.stringify(out)); } catch (e) {}
+      _draft = Object.assign({}, out);
+      applyLook(_draft); renderLook('Enregistré');
+    } catch (e) {
+      console.error('[admin-nav] fond', e);
+      renderLook('Erreur : ' + (e.message || e));
+    }
+  }
+
+  /* ---------- démarrage ---------- */
+  function init() {
+    if (!document.getElementById('anv-css')) {
+      var st = document.createElement('style'); st.id = 'anv-css'; st.textContent = CSS; document.head.appendChild(st);
+    }
+    var pending = false;
+    function schedule() { if (pending) return; pending = true; requestAnimationFrame(function () { pending = false; build(); }); }
+    build();
+    var page = document.getElementById('page-admin');
+    if (page) new MutationObserver(function (muts) {
+      // ignore nos propres changements dans le menu
+      if (muts.every(function (m) { return m.target.closest && m.target.closest('#anv-side,#anv-look,.anv-bg'); })) return;
+      schedule();
+    }).observe(page, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+    var _id = uid();
+    setInterval(function () { if (uid() !== _id) { _id = uid(); _draft = null; var b = document.getElementById('anv-look'); if (b) b.remove(); applyLook(getLook()); build(); } }, 1500);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
