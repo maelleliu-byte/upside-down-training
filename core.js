@@ -720,6 +720,10 @@ async function loadProgrammes(){
     }
     window.history.replaceState({},'','/');
   }
+  if(params.get('portal')==='return'){
+    showToast('✅ Moyen de paiement à jour');
+    window.history.replaceState({},'','/');
+  }
   if(params.get('canceled')==='1'){
     showToast('Paiement annulé.');
     window.history.replaceState({},'','/');

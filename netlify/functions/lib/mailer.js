@@ -29,7 +29,8 @@ function esc(v) {
     .replace(/>/g, '&gt;');
 }
 
-function template(title, badge, rows) {
+function template(title, badge, rows, cta) {
+  const btn = cta || { href: APP_URL, label: "Ouvrir l'app" };
   const lines = rows
     .map(
       ([label, value]) => `
@@ -56,7 +57,8 @@ function template(title, badge, rows) {
     </tr>
     <tr>
       <td style="padding:0 24px 24px;">
-        <a href="${APP_URL}" style="display:inline-block;background:#2dd4bf;color:#06100e;text-decoration:none;font-weight:700;font-size:14px;padding:11px 20px;border-radius:10px;">Ouvrir l'app</a>
+        ${btn.text ? `<p style="margin:0 0 16px;color:#cfe0dc;font-size:14px;line-height:1.5;">${esc(btn.text)}</p>` : ''}
+        <a href="${esc(btn.href)}" style="display:inline-block;background:#2dd4bf;color:#06100e;text-decoration:none;font-weight:700;font-size:14px;padding:11px 20px;border-radius:10px;">${esc(btn.label)}</a>
       </td>
     </tr>
   </table>
@@ -164,4 +166,52 @@ async function notifyPurchase(supabase, { profile, programme, renewal }) {
   });
 }
 
-module.exports = { send, template, notifySignup, notifyPurchase };
+// ── Notif 3 : prélèvement refusé (carte expirée, refusée…) ────
+// Envoyé au CLIENT (l'email du client Stripe : le parent pour un profil enfant)
+// avec le lien Stripe pour régler la facture avec une nouvelle carte.
+// L'abonnement continue : pas besoin d'en recréer un.
+// Copie aux admins / coach du studio pour suivi.
+async function notifyPaymentFailed(supabase, { email, name, programme, amount, payUrl, lastAttempt }) {
+  const progName = programme?.name || programme?.slug || 'ton programme';
+  const rows = [
+    ['Programme', progName],
+    ['Montant', amount],
+    ['Date', new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris' })],
+  ];
+
+  if (email && payUrl) {
+    await send({
+      to: [email],
+      subject: `Paiement refusé — mets à jour ta carte (${progName})`,
+      html: template(
+        'Ton paiement n\'est pas passé',
+        'Action requise',
+        rows,
+        {
+          href: payUrl,
+          label: 'Mettre à jour ma carte',
+          text:
+            "Le prélèvement de ton abonnement a été refusé (carte expirée ou refusée). " +
+            "Pas besoin de te réabonner : clique ci-dessous pour régler avec une nouvelle carte, " +
+            "elle sera utilisée pour les prochains mois." +
+            (lastAttempt ? " Sans mise à jour, l'abonnement sera bientôt résilié." : ''),
+        }
+      ),
+    });
+  }
+
+  const { to, studioName } = await recipientsFor(supabase, programme?.studio_id || null);
+  await send({
+    to,
+    subject: `Paiement refusé : ${name || email || 'athlète'} → ${progName}`,
+    html: template(`${name || email || 'Athlète'} → ${progName}`, 'Paiement refusé', [
+      ['Athlète', name],
+      ['Email', email],
+      ...rows,
+      ['Studio', studioName],
+      ['Relance', lastAttempt ? 'Dernière tentative' : 'Stripe va réessayer'],
+    ]),
+  });
+}
+
+module.exports = { send, template, notifySignup, notifyPurchase, notifyPaymentFailed };

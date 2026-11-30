@@ -4,7 +4,7 @@
 
 const { createClient } = require('@supabase/supabase-js');
 const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
-const { notifyPurchase } = require('./lib/mailer');
+const { notifyPurchase, notifyPaymentFailed } = require('./lib/mailer');
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -179,6 +179,57 @@ exports.handler = async (event) => {
       } catch (e) {
         // Jamais bloquant : le paiement reste traité même si le mail échoue
         console.error('Notif achat non envoyée :', e.message);
+      }
+    }
+  }
+
+  // ── PRÉLÈVEMENT REFUSÉ (carte expirée, refusée…) ─────────────
+  // Sans ça, l'athlète n'était jamais prévenu : Stripe finissait par résilier
+  // l'abonnement et il devait en recréer un. On lui envoie le lien Stripe
+  // pour payer avec une nouvelle carte, l'abonnement existant continue.
+  if (stripeEvent.type === 'invoice.payment_failed') {
+    const invoice = stripeEvent.data.object;
+    const opts = stripeEvent.account ? { stripeAccount: stripeEvent.account } : undefined;
+
+    // Mail au 1er échec puis à la dernière tentative (pas à chaque relance)
+    const lastAttempt = !invoice.next_payment_attempt;
+    if (invoice.subscription && (invoice.attempt_count <= 1 || lastAttempt)) {
+      try {
+        // La carte saisie pour régler cette facture devient la carte de l'abonnement
+        await stripe.subscriptions.update(
+          invoice.subscription,
+          { payment_settings: { save_default_payment_method: 'on_subscription' } },
+          opts
+        );
+      } catch (e) {
+        console.error('save_default_payment_method non appliqué :', e.message);
+      }
+
+      try {
+        const priceId = invoice.lines?.data?.[0]?.price?.id;
+        let programme = null;
+        if (priceId) {
+          const { data } = await supabase
+            .from('programmes')
+            .select('id, name, slug, studio_id')
+            .eq('stripe_price_id', priceId)
+            .maybeSingle();
+          programme = data;
+        }
+        const amount =
+          invoice.amount_due != null
+            ? `${(invoice.amount_due / 100).toFixed(2).replace('.', ',')} €`
+            : null;
+        await notifyPaymentFailed(supabase, {
+          email: invoice.customer_email,
+          name: invoice.customer_name,
+          programme,
+          amount,
+          payUrl: invoice.hosted_invoice_url,
+          lastAttempt,
+        });
+      } catch (e) {
+        console.error('Notif paiement refusé non envoyée :', e.message);
       }
     }
   }
