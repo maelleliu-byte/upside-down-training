@@ -1,25 +1,26 @@
 /* ============================================================================
  * kids-scaling.js — Scaling Kids & Teens pour Upside Down Training
  * ----------------------------------------------------------------------------
- * Convertit un WOD adulte en versions Kids/Teens, par tranche d'âge et par
- * niveau (RX / Inter / Scaled), et les affiche sous le bloc WOD existant.
+ * Convertit un WOD adulte pour une tranche d'âge et l'affiche dans la carte de
+ * la séance (programme Kids), avec ses blocs de scaling.
  *
  * POSE : une ligne dans index.html, APRÈS wellness.js
- *     <script src="kids-scaling.js?v=20261027a"></script>
  *
- * Script classique, aucune dépendance. Ne modifie ni admin.js, ni planning.js,
- * ni outils.js : enveloppe buildSessionCard() et s'injecte dans la grille Outils.
+ * PRINCIPE : l'âge ne change JAMAIS le mouvement. Le mouvement dépend du
+ * niveau (RX / Inter / Scaled / Fondation), écrit par la coach : un enfant de
+ * 7 ans en RX fait les toes-to-bar du RX.
  *
- * DEUX AXES INDÉPENDANTS
- *   · l'ÂGE pilote la CHARGE          (coefficients 0,21 → 1,00)
- *   · le BARREAU pilote le MOUVEMENT  (échelle de difficulté par mouvement)
- *   La grille âge × niveau fait le lien entre les deux.
- *
- * TROIS VOIES par mouvement : technique, volume, force. La voie est déduite du
- * type de séance, et peut être forcée séance par séance.
+ * Ce que l'âge change, chacun avec son coefficient par tranche :
+ *   · la charge
+ *   · les calories et les distances (rameur, ski, bike, fentes, portés…)
+ *   · la distance de course (réduite plus légèrement)
+ *   · le nombre de répétitions — seulement sur les WOD où la coach l'active
+ *   · la hauteur de box et la hauteur de cible au wall ball
+ * Le time cap n'est pas touché. Les séances Force et Weightlifting (écrites
+ * en pourcentages) et les lignes en % ne sont jamais scalées.
  *
  * Réglages persistés dans la table `kids_scaling_config` (ligne unique),
- * retouches manuelles dans la colonne `kids` de sessions / personal_sessions.
+ * retouches manuelles et option « reps » dans la colonne `kids` des séances.
  * ========================================================================== */
 (function(){
 'use strict';
@@ -32,66 +33,38 @@ var PROGS = ['kids'];
 /* Ratios ♂/♀ : −30 % sur les charges, −20 % sur les calories. */
 var RATIO_CHARGE = 0.70, RATIO_CAL = 0.80;
 
-/* Tranches d'âge — pilotent la CHARGE uniquement.
-   14-15 et 16-17 = coefficients officiels CrossFit Games ; 6-13 = extrapolation. */
+/* Tranches d'âge.
+   k     = part de la charge adulte (14-15 et 16-17 = coefficients CrossFit Games)
+   kvol  = calories et distances hors course
+   krun  = distance de course
+   kreps = répétitions, sur les WOD où l'option est activée
+   box   = hauteur ♂/♀ en cm (pas de baisse à partir de 10-11 ans)
+   cible = hauteur de cible wall ball en m */
 var CATS = [
-  /* box = hauteur ♂/♀ en cm. Aucune baisse à partir de 10-11 ans (60/50 comme
-     l'adulte) ; 50/40 en 8-9, 40/30 en 6-7. */
-  {id:'6-7',nom:'6-7 ans',fede:'Poussins',k:0.21,kvol:0.50,box:[40,30],cible:1.8,note:''},
-  {id:'8-9',nom:'8-9 ans',fede:'Pupilles',k:0.26,kvol:0.60,box:[50,40],cible:2.0,note:''},
-  {id:'10-11',nom:'10-11 ans',fede:'Benjamins',k:0.34,kvol:0.75,box:[60,50],cible:2.2,note:''},
-  {id:'12-13',nom:'12-13 ans',fede:'Minimes',k:0.47,kvol:0.90,box:[60,50],cible:2.5,note:''},
-  {id:'14-15',nom:'14-15 ans',fede:'Cadets',k:0.67,kvol:1,box:[60,50],cible:2.7,officiel:true,note:''},
-  {id:'16-17',nom:'16-17 ans',fede:'Juniors',k:1,kvol:1,box:[60,50],cible:3.0,officiel:true,note:''}
+  {id:'6-7',  nom:'6-7 ans',  fede:'Poussins', k:0.21,kvol:0.50,krun:0.70,kreps:0.60,box:[40,30],cible:1.8},
+  {id:'8-9',  nom:'8-9 ans',  fede:'Pupilles', k:0.26,kvol:0.60,krun:0.80,kreps:0.70,box:[50,40],cible:2.0},
+  {id:'10-11',nom:'10-11 ans',fede:'Benjamins',k:0.34,kvol:0.75,krun:0.90,kreps:0.80,box:[60,50],cible:2.2},
+  {id:'12-13',nom:'12-13 ans',fede:'Minimes',  k:0.47,kvol:0.90,krun:1,   kreps:0.90,box:[60,50],cible:2.5},
+  {id:'14-15',nom:'14-15 ans',fede:'Cadets',   k:0.67,kvol:1,   krun:1,   kreps:1,   box:[60,50],cible:2.7},
+  {id:'16-17',nom:'16-17 ans',fede:'Juniors',  k:1,   kvol:1,   krun:1,   kreps:1,   box:[60,50],cible:3.0}
 ];
+var CHAMPS_CAT = ['k','kvol','krun','kreps','box','cible'];
 var JEUNES = ['6-7','8-9','10-11','12-13'];
 
-/* Niveaux. Le shift ne touche plus la gymnastique (gérée par la grille),
-   seulement la box et la cible wall ball.
-   `coul` reprend exactement le code couleur du bloc normal de la séance :
-   intermédiaire en rouge, scaled en bleu, fondation en violet. */
+/* Niveaux = les blocs de la séance. Le texte de chaque niveau est celui écrit
+   par la coach ; l'âge n'y change que les chiffres. */
 var NIVEAUX = [
-  {id:'rx',nom:'RX',court:'RX',k:1,shift:0,source:'content',coul:'var(--accent,#2dd4bf)',
-   legende:"Coefficient plein de la catégorie."},
-  {id:'inter',nom:'Intermédiaire',court:'Inter',k:0.85,shift:0,source:'scaling_inter',coul:'var(--red,#f85149)',
-   legende:"Charges allégées de 15 %, un barreau en dessous sur les mouvements."},
-  {id:'scaled',nom:'Scaled',court:'Scaled',k:0.65,shift:1,source:'scaling_scaled',coul:'var(--blue,#58a6ff)',
-   legende:"Charges allégées de 35 %, box et cible descendues d'un cran."},
-  {id:'fond',nom:'Fondation',court:'Fond.',k:0.50,shift:2,source:'scaling_foundation',coul:'var(--purple,#bc8cff)',
-   legende:"Charges allégées de 50 %, deux barreaux en dessous : découverte du mouvement."}
+  {id:'rx',nom:'RX',source:'content'},
+  {id:'inter',nom:'Intermédiaire',source:'scaling_inter'},
+  {id:'scaled',nom:'Scaled',source:'scaling_scaled'},
+  {id:'fond',nom:'Fondation',source:'scaling_foundation'}
 ];
-/* Niveau de référence : le bloc de la séance tel qu'il est écrit. */
 var NIV_BASE='rx';
-/* Tranche de référence : identique au RX adulte, donc au bloc affiché au-dessus. */
+/* Tranche de référence : identique à l'adulte, donc au bloc affiché tel quel. */
 var CAT_BASE='16-17';
 
-/* Barreau de l'échelle par niveau : 1 = Fondation, 2 = Scaled,
-   3 = Intermédiaire, 4 = mouvement adulte (RX).
-   Le MOUVEMENT dépend du niveau seul, jamais de l'âge : un enfant de 7 ans
-   en RX fait les toes-to-bar du RX. La grille garde une ligne par tranche
-   (même contenu partout) pour rester lisible par le reste du code. */
-var BARREAU_NIV = {rx:4, inter:3, scaled:2, fond:1};
-var GRILLE = {};
-for(var gi=0;gi<CATS.length;gi++)GRILLE[CATS[gi].id]=BARREAU_NIV;
-
-/* Types de séance jamais scalés par âge : les blocs de force sont écrits
-   en pourcentages, ils restent tels quels. */
+/* Types de séance jamais scalés : les blocs de force sont en pourcentages. */
 var SANS_SCALING = ['strength','weightlifting'];
-var NB_BARREAUX = 4;
-
-/* Les trois voies de progression. */
-var VOIES = [
-  {id:'technique', nom:'Technique', desc:"Vers l'apprentissage du mouvement : amplitude, contrôle, étapes du geste."},
-  {id:'volume',    nom:'Volume',    desc:"Vers un mouvement cyclable : on garde le stimulus cardio, on baisse l'exigence technique."},
-  {id:'force',     nom:'Force',     desc:"Vers le strict et le lesté : moins de répétitions, plus de tension."}
-];
-
-/* Type de séance → voie par défaut. Forçable séance par séance. */
-var VOIE_PAR_TYPE = {
-  wod:'volume', engine:'volume', run:'volume',
-  gymnastics:'technique', skill:'technique', warmup:'technique', mobility:'technique',
-  strength:'force', weightlifting:'force', renforcement:'force', bodybuilding:'force'
-};
 
 /* Régime de charge selon le type de séance.
    'auto' = déduit des répétitions · metcon = plein · lourd = −15 % · max = −20 %. */
@@ -110,74 +83,8 @@ var RACKS = {
   sac:[5,10,15,20,25,30,35,40,50,60,70]
 };
 
-/* ÉCHELLES. Pour chaque mouvement et chaque voie, 6 barreaux du plus facile
-   au plus dur. Un barreau vide = mouvement d'origine conservé. */
-var ECHELLES = [
-{id:"ring-mu",nom:"Ring muscle-up",re:/\b(ring muscle[- ]ups?|muscle[- ]ups? anneaux)\b/gi,v:{
-  technique:["ring rows inclinées + push-ups genoux","transitions assises aux anneaux","low ring muscle-ups",''],
-  volume   :["ring rows inclinées + push-ups genoux","pull-ups sautées + dips sur box","chest-to-bar + dips anneaux",''],
-  force    :["ring rows + push-ups","pull-ups strictes + dips strictes","muscle-ups stricts assistés",'']}},
-{id:"bar-mu",nom:"Bar muscle-up",re:/\b(bar muscle[- ]ups?|muscle[- ]ups?)\b/gi,v:{
-  technique:["ring rows inclinées","kip swings","transitions sur box",''],
-  volume   :["ring rows inclinées","pull-ups sautées","chest-to-bar",''],
-  force    :["ring rows","chest-to-bar strictes","bar muscle-ups stricts assistés",'']}},
-{id:"c2b",nom:"Chest-to-bar",re:/\b(chest[- ]to[- ]bar(?: pull[- ]ups?)?|c2b)\b/gi,v:{
-  technique:["ring rows inclinées","pull-ups strictes assistées","chest-to-bar assistées",''],
-  volume   :["ring rows inclinées","pull-ups sautées","chest-to-bar assistées",''],
-  force    :["ring rows","pull-ups négatives 5 s","chest-to-bar strictes",'']}},
-{id:"pull-up",nom:"Pull-up / traction",re:/\b(strict pull[- ]ups?|pull[- ]ups?|tractions?)\b/gi,v:{
-  technique:["ring rows inclinées","pull-ups négatives 3 s","pull-ups strictes",''],
-  volume   :["ring rows inclinées","pull-ups sautées","pull-ups",''],
-  force    :["ring rows","pull-ups négatives 5 s","pull-ups strictes",'']}},
-{id:"ttb",nom:"Toes-to-bar",re:/\b(toes[- ]to[- ]bar|ttb)\b/gi,v:{
-  technique:["hollow holds 10 s","knee raises contrôlées","toes-to-bar strictes",''],
-  volume   :["hollow holds 10 s","knees-to-elbow","toes-to-bar",''],
-  force    :["hollow holds 20 s","knees-to-elbow strictes","toes-to-bar strictes",'']}},
-{id:"hspu",nom:"Handstand push-up",re:/\b(strict handstand push[- ]ups?|handstand push[- ]ups?|hspu)\b/gi,v:{
-  technique:["push-ups au mur","ATR au mur 20 s","HSPU négatifs",''],
-  volume   :["push-ups au mur","push-ups","pike push-ups sur box",''],
-  force    :["push-ups inclinés","pike push-ups sur box","HSPU stricts assistés",'']}},
-{id:"hs-walk",nom:"Handstand walk",re:/\b(handstand walks?|marche en ATR)\b/gi,v:{
-  technique:["brouette 10 m","wall walks","shoulder taps en ATR",''],
-  volume   :["brouette 10 m","wall walks","handstand walk assisté",''],
-  force    :["bear crawl lesté","ATR au mur 30 s","handstand walk court",'']}},
-{id:"wall-walk",nom:"Wall walk",re:/\b(wall walks?)\b/gi,v:{
-  technique:["bear crawl 10 m","wall walks 1/2","wall walks + hold 10 s",''],
-  volume   :["bear crawl 10 m","wall walks 1/2","wall walks",''],
-  force    :["planche lestée","wall walks 1/2","wall walks",'']}},
-{id:"rope-legless",nom:"Corde sans jambes",re:/\b(legless rope climbs?)\b/gi,v:{
-  technique:["rope pulls assis","montées 1/2 corde avec jambes","montées sans jambes 1/2",''],
-  volume   :["rope pulls assis","montées avec jambes","montées sans jambes",''],
-  force    :["rope pulls assis lestés","montées sans jambes 1/2","montées sans jambes",'']}},
-{id:"rope",nom:"Montée de corde",re:/\b(rope climbs?|montées? de corde)\b/gi,v:{
-  technique:["suspensions corde 10 s","prises de jambes au sol","montées avec jambes",''],
-  volume   :["suspensions corde 10 s","rope pulls assis vers debout","montées avec jambes",''],
-  force    :["suspensions corde 20 s","rope pulls assis lestés","montées avec jambes",'']}},
-{id:"du",nom:"Double-unders",re:/\bdouble[- ]unders?\b/gi,re2:/\bDU\b/g,v:{
-  technique:["sauts à la corde réguliers","single-double alternés","double-unders",''],
-  volume   :["single unders ×2","single-double alternés","double-unders",''],
-  force    :["sauts à la corde lestés","single-double alternés","double-unders",'']}},
-{id:"ghd",nom:"GHD sit-up",re:/\b(ghd sit[- ]ups?)\b/gi,v:{
-  technique:["hollow holds","sit-ups ancrés","GHD contrôlés",''],
-  volume   :["hollow holds","sit-ups","GHD amplitude réduite",''],
-  force    :["hollow holds lestés","GHD amplitude réduite","GHD complets",'']}},
-{id:"pistol",nom:"Pistol",re:/\b(pistols?|squats? sur une jambe)\b/gi,v:{
-  technique:["squats au poids de corps","split squats","pistols à l'élastique",''],
-  volume   :["squats au poids de corps","split squats","pistols alternés",''],
-  force    :["split squats","pistols sur box","pistols",'']}},
-{id:"dips",nom:"Dips",re:/\b(ring dips?|dips anneaux|dips?)\b/gi,v:{
-  technique:["push-ups genoux","dips sur box","dips aux anneaux assistés",''],
-  volume   :["push-ups genoux","dips sur box","dips aux anneaux assistés",''],
-  force    :["push-ups","dips aux barres","dips aux anneaux",'']}},
-{id:"box-jump",nom:"Box jump",re:/\b(box jumps?(?: overs?)?)\b/gi,v:{
-  technique:["step-ups sur box","box jumps bas réception contrôlée","box jumps",''],
-  volume   :["step-ups sur box","box jumps bas","box jumps",''],
-  force    :["step-ups lestés","box jumps bas","box jumps",'']}},
-{id:"kb-swing",nom:"Kettlebell swing",re:/\b(kettlebell swings?|kb swings?)\b/gi,v:{
-  technique:["hip hinge au bâton","KB swings russes","KB swings américains",''],
-  volume   :["deadlifts KB","KB swings russes rapides","KB swings américains",''],
-  force    :["deadlifts KB lourds","KB swings russes lourds","KB swings américains",'']}}
-];
+/* Mots qui désignent une course : la distance suit krun et non kvol. */
+var RUN_LEX=/\b(run|runs|running|course|courir|sprint|shuttle)\b/i;
 
 /* Une paire "40/30" sans unité n'est lue comme une charge que sur une ligne
    de mouvement chargé — sinon "21-15-9" deviendrait des kilos. */
@@ -205,22 +112,17 @@ function ligneContexte(l,contexte){
   return chargees.length===1?chargees[0]:'';
 }
 
-/* Un mouvement remplacé emporte ses qualificatifs : « JUMPING BAR MUSCLE UP »
-   devient « PULL-UPS SAUTÉES », pas « JUMPING PULL-UPS SAUTÉES ». */
-var RE_QUALIF={};
-function avecQualif(re){
-  var cle=re.source+'|'+re.flags;
-  if(!RE_QUALIF[cle])RE_QUALIF[cle]=new RegExp('(?:\\b(?:jumping|low|high|strict|banded|assisted|scaled)[- ]+)*'+re.source,re.flags);
-  return RE_QUALIF[cle];
-}
-
 /* Valeurs d'usine, pour le bouton « Rétablir » du panneau Outils. */
-var USINE = JSON.parse(JSON.stringify({
-  cats:(function(){var o={};for(var i=0;i<CATS.length;i++)o[CATS[i].id]=CATS[i].k;return o;})(),
-  niveaux:(function(){var o={};for(var i=0;i<NIVEAUX.length;i++)o[NIVEAUX[i].id]=NIVEAUX[i].k;return o;})(),
-  regimes:REGIMES, voies:VOIE_PAR_TYPE, grille:GRILLE,
-  echelles:(function(){var o={};for(var i=0;i<ECHELLES.length;i++)o[ECHELLES[i].id]=ECHELLES[i].v;return o;})()
-}));
+function figerCats(){
+  var o={};
+  for(var i=0;i<CATS.length;i++){
+    var c={};
+    for(var j=0;j<CHAMPS_CAT.length;j++)c[CHAMPS_CAT[j]]=CATS[i][CHAMPS_CAT[j]];
+    o[CATS[i].id]=c;
+  }
+  return JSON.parse(JSON.stringify(o));
+}
+var USINE = JSON.parse(JSON.stringify({cats:figerCats(),regimes:REGIMES}));
 
 /* ======================= MOTEUR ======================= */
 
@@ -276,11 +178,6 @@ function safe(str,re,fn){
     return seg.charAt(0)===L1?seg:seg.replace(re,fn);
   }).join('');
 }
-function safeSub(str,re,fn){
-  return str.split(/(\u0001[^\u0002]*\u0002)/).map(function(seg){
-    return seg.charAt(0)===M1?seg:seg.replace(re,fn);
-  }).join('');
-}
 function escapeHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 function brut(t){return t.split(M1).join('').split(M2).join('').split(L1).join('').split(L2).join('');}
 
@@ -292,59 +189,32 @@ function enTexte(html){
   return (d.textContent||'').replace(/\n{3,}/g,'\n\n').trim();
 }
 
-/* Texte de départ d'un niveau.
-   Les champs scaling_inter / scaling_scaled sont tantôt une variante complète
-   du WOD (« 1 WALLWALK + 1 à 3 PIKE PUSH UP / 12 TOES TO BAR… »), tantôt une
-   simple note de charge (« 2x 17.5/12.5 »). On ne s'en sert que dans le premier
-   cas : une note seule ne contient pas de WOD à convertir. */
-function texteSource(s,niveau){
-  var contenu=enTexte(s.content||'');
-  if(niveau.source==='content')return contenu;
-  var alt=enTexte(s[niveau.source]||'');
-  if(!alt.trim())return contenu;
-  var lignes=alt.split('\n').filter(function(x){return x.trim();});
-  var complet=(lignes.length>=2&&alt.replace(/\s+/g,' ').trim().length>=40);
-  return complet?alt:contenu;
+
+function profil(categorieId){
+  var cat=parId(CATS,categorieId);
+  if(!cat)return null;
+  return {categorie:cat,k:cat.k,kvol:cat.kvol,krun:cat.krun,kreps:cat.kreps,
+          box:cat.box,cible:cat.cible,jeune:JEUNES.indexOf(cat.id)>=0};
 }
 
-/* Barreau retenu pour une tranche d'âge et un niveau. */
-function barreau(catId,nivId){
-  var b=BARREAU_NIV[nivId];
-  return (typeof b==='number'&&b>=1)?b:NB_BARREAUX;
+/* Nombre de répétitions réduit : au moins 1, jamais plus que l'original. */
+function repsReduites(v,k){
+  var n=parseInt(v,10);
+  return Math.min(n,Math.max(1,Math.round(n*k)));
 }
-/* Texte de remplacement d'un mouvement, ou null si on garde l'original. */
-function marche(ech,voieId,b){
-  var echelle=(ech.v&&ech.v[voieId])||(ech.v&&ech.v.volume)||[];
-  if(b>=NB_BARREAUX)return null;
-  var t=echelle[b-1];
-  return (t&&String(t).trim())?String(t).trim():null;
-}
-
-function profil(categorieId,niveauId){
-  var i=-1;
-  for(var j=0;j<CATS.length;j++){if(CATS[j].id===categorieId){i=j;break;}}
-  if(i<0)return null;
-  var v=null;
-  for(var n=0;n<NIVEAUX.length;n++){if(NIVEAUX[n].id===niveauId)v=NIVEAUX[n];}
-  if(!v)return null;
-  var cat=CATS[i], ref=CATS[Math.max(0,i-v.shift)];
-  return {categorie:cat,niveau:v,k:cat.k*v.k,kvol:cat.kvol,
-          barreau:barreau(cat.id,v.id),box:ref.box,cible:ref.cible,
-          jeune:JEUNES.indexOf(cat.id)>=0};
-}
+/* Ce qui suit un nombre en tête de ligne et qui n'est PAS une répétition. */
+var PAS_REPS=/^\s*(?:rounds?|rds?|rft|tours?|sets?|s[ée]ries?|min|minutes?|mn|sec|secondes?|s\b|m\b|km\b|cal|calories?|kg|lbs?|cm|x\b|×)/i;
 
 /**
- * Convertit un WOD adulte pour une catégorie et un niveau.
- * o.voie : 'technique' | 'volume' | 'force'
+ * Convertit un texte de WOD pour une tranche d'âge.
+ * o.categorie : id de tranche · o.intensite : régime · o.reps : réduire les reps
+ * o.contexte  : WOD d'origine (pour retrouver l'engin d'une ligne de scaling)
  */
 function scaleWod(texte,o){
-  var p=profil(o.categorie,o.niveau);
+  var p=profil(o.categorie);
   if(!p)return null;
-  var voie=o.voie||'volume';
-  var nivBarreau=(typeof o.barreau==='number')?o.barreau:p.barreau;
   var contexte=o.contexte?String(o.contexte).split('\n').filter(function(x){return x.trim();}):[];
-  var opts={intensite:o.intensite||'auto',volume:o.volume!==false,
-            gym:o.gym!==false,reps:!!o.reps};
+  var intensite=o.intensite||'auto', avecReps=!!o.reps&&p.kreps<1;
   var flags={};
 
   var lignes=String(texte||'').split('\n').map(function(ligne){
@@ -354,14 +224,29 @@ function scaleWod(texte,o){
     l=l.replace(/♀\s*(\d+(?:[.,]\d+)?)\s*(?:kg|lb)?\s*[\/|,•·–—-]?\s*♂\s*(\d+(?:[.,]\d+)?)\s*(kg|lb)/gi,function(m,f,h,u){return h+'/'+f+' '+u;});
     l=l.replace(/♂\s*(\d+(?:[.,]\d+)?)\s*(?:kg|lb)?\s*[\/|,•·–—-]?\s*♀\s*(\d+(?:[.,]\d+)?)\s*(kg|lb)/gi,function(m,h,f,u){return h+'/'+f+' '+u;});
 
+    /* Ligne en pourcentages (bloc de force) : rien à convertir. */
+    if(/\d\s*%/.test(l))return l;
+
     /* Ligne de scaling sans engin nommé (« 40m 28/20 », « 30/20 ») : on
        retrouve la ligne du WOD qu'elle allège pour savoir de quoi il s'agit. */
     var ctx=(!CHARGE_LEX.test(l)&&PAIRE_NUE.test(l))?ligneContexte(l,contexte):'';
     var equip=equipOf(ctx||l), rack=RACKS[equip]||RACKS.barre;
-    var inten=intensiteDe(repsOf(l),opts.intensite);
+    var inten=intensiteDe(repsOf(l),intensite);
     if(inten.lbl==='max'&&p.jeune)flags.max=true;
     var kInt=inten.lbl==='metcon'?1:(p.jeune?0.85:inten.k);
     var k=p.k*kInt;
+
+    /* Répétitions — d'abord, tant que la ligne est encore brute. */
+    if(avecReps){
+      if(/^\s*\d{1,3}(\s*-\s*\d{1,3})+\s*(?:reps?)?\s*$/i.test(l)){
+        l=safe(l,/\d{1,3}/g,function(v){return L1+repsReduites(v,p.kreps)+L2;});
+      }else{
+        var mr=l.match(/^(\s*)(\d{1,3})(\s+)(?=[A-Za-zÀ-ÿ])/);
+        if(mr&&!PAS_REPS.test(l.slice(mr[0].length))){
+          l=mr[1]+L1+repsReduites(mr[2],p.kreps)+L2+mr[3]+l.slice(mr[0].length);
+        }
+      }
+    }
 
     /* Cible wall ball — avant les distances */
     if(equip==='wb'){
@@ -370,19 +255,22 @@ function scaleWod(texte,o){
     }
 
     /* Calories — premier nombre ♂, second ♀ ; valeur unique : ♀ = ♂ −20 % */
-    var kv=opts.volume?p.kvol:1;
-    var cal=function(v){return Math.max(3,Math.round(num(v)*kv));};
-    l=safe(l,new RegExp('(\\d+)'+SEP+'(\\d+)\\s*(?:cal|calories?)\\b','gi'),function(m,a,b){return L1+cal(a)+'/'+cal(b)+' cal'+L2;});
-    l=safe(l,/(\d+)\s*(?:cal|calories?)\b/gi,function(m,a){return L1+cal(a)+'/'+cal(num(a)*RATIO_CAL)+' cal'+L2;});
-
-    /* Distances */
-    if(opts.volume&&p.kvol<1){
-      var dist=function(v){return Math.max(10,Math.round((num(v)*p.kvol)/10)*10);};
-      l=safe(l,new RegExp('(\\d+)'+SEP+'(\\d+)\\s*m(?![a-zà-ÿ])','gi'),function(m,a,b){return L1+dist(a)+'/'+dist(b)+' m'+L2;});
-      l=safe(l,/(\d+)\s*m(?![a-zà-ÿ])/gi,function(m,a){return L1+dist(a)+' m'+L2;});
+    var cal=function(v){return Math.max(3,Math.round(num(v)*p.kvol));};
+    if(p.kvol<1){
+      l=safe(l,new RegExp('(\\d+)'+SEP+'(\\d+)\\s*(?:cal|calories?)\\b','gi'),function(m,a,b){return L1+cal(a)+'/'+cal(b)+' cal'+L2;});
+      l=safe(l,/(\d+)\s*(?:cal|calories?)\b/gi,function(m,a){return L1+cal(a)+'/'+cal(num(a)*RATIO_CAL)+' cal'+L2;});
     }
 
-    /* Hauteur de box */
+    /* Distances : la course suit krun, le reste kvol. */
+    var kd=RUN_LEX.test(l)?p.krun:p.kvol;
+    if(kd<1){
+      var dist=function(v){return Math.max(10,Math.round((num(v)*kd)/10)*10);};
+      l=safe(l,new RegExp('(\\d+)'+SEP+'(\\d+)\\s*m(?![a-zà-ÿ])','gi'),function(m,a,b){return L1+dist(a)+'/'+dist(b)+' m'+L2;});
+      l=safe(l,/(\d+)\s*m(?![a-zà-ÿ])/gi,function(m,a){return L1+dist(a)+' m'+L2;});
+      l=safe(l,/(\d+(?:[.,]\d+)?)\s*km\b/gi,function(m,a){return L1+dist(num(a)*1000)+' m'+L2;});
+    }
+
+    /* Hauteur de box, proportionnelle à 60/50 cm */
     if(/box|step[- ]?up/i.test(l)){
       l=safe(l,new RegExp('(\\d+(?:[.,]\\d+)?)'+SEP+'(\\d+(?:[.,]\\d+)?)\\s*(cm|")','gi'),function(m,a,b,u){
         var c=/"/.test(u)?2.54:1;
@@ -394,9 +282,6 @@ function scaleWod(texte,o){
         return L1+(h===f?h+' cm':h+'/'+f+' cm')+L2;
       });
     }
-
-    /* Ligne en pourcentages (bloc de force) : rien à convertir. */
-    if(/\d\s*%/.test(l))return l;
 
     /* Charges. À coefficient 1,00 la valeur écrite est conservée telle quelle. */
     var exact=(k===1);
@@ -420,41 +305,6 @@ function scaleWod(texte,o){
         return pre+paire(exact?num(a)*k:snap(num(a)*k,rack),exact?num(b)*k:snap(num(b)*k,rack));
       });
     }
-
-    /* Time cap */
-    if(opts.volume&&p.kvol<1){
-      l=safe(l,/((?:TC|time ?cap|cap)\s*:?\s*)(\d+)(\s*(?:min|'))/gi,function(m,pre,v,suf){
-        return pre+L1+Math.max(4,Math.round(num(v)*p.kvol))+L2+suf;
-      });
-    }
-
-    /* Répétitions — approximatif, désactivé par défaut */
-    if(opts.reps&&p.kvol<1){
-      if(/^\s*\d{1,3}(\s*-\s*\d{1,3})+\s*$/.test(l)){
-        l=safe(l,/\d{1,3}/g,function(v){return L1+Math.max(3,Math.round(num(v)*p.kvol))+L2;});
-      }else{
-        l=safe(l,/^(\s*)(\d{1,3})(\s+)(?=[A-Za-zÀ-ÿ])/,function(m,sp,v,sp2){
-          return sp+L1+Math.max(3,Math.round(num(v)*p.kvol))+L2+sp2;
-        });
-      }
-    }
-
-    /* Mouvements : barreau de l'échelle, dans la voie retenue */
-    if(opts.gym){
-      for(var i=0;i<ECHELLES.length;i++){
-        var sub=marche(ECHELLES[i],voie,nivBarreau);
-        if(!sub)continue;
-        /* La prog est écrite en capitales : la substitution suit le mouvement
-           qu'elle remplace, sinon la ligne part en minuscules au milieu. */
-        var poser=(function(x){return function(m){
-          return M1+((/[A-ZÀ-Þ]/.test(m)&&m===m.toUpperCase())?x.toUpperCase():x)+M2;
-        };})(sub);
-        var reMv=avecQualif(ECHELLES[i].re);
-        reMv.lastIndex=0;
-        l=safeSub(l,reMv,poser);
-        if(ECHELLES[i].re2){ECHELLES[i].re2.lastIndex=0;l=safeSub(l,ECHELLES[i].re2,poser);}
-      }
-    }
     return l;
   });
 
@@ -462,11 +312,10 @@ function scaleWod(texte,o){
   return {
     texte:brut(marque),
     html:escapeHtml(marque)
-      .split(M1).join('<mark class="udtk-sub">').split(M2).join('</mark>')
-      .split(L1).join('<b class="udtk-load">').split(L2).join('</b>')
+      .split(M1).join('<span class="udtk-sub">').split(M2).join('</span>')
+      .split(L1).join('<span class="udtk-load">').split(L2).join('</span>')
       .replace(/\n/g,'<br>'),
-    flags:flags, k:p.k, barreau:p.barreau, box:p.box, cible:p.cible,
-    categorie:p.categorie, niveau:p.niveau, voie:voie
+    flags:flags, k:p.k, box:p.box, cible:p.cible, categorie:p.categorie, reps:avecReps
   };
 }
 
@@ -490,7 +339,7 @@ var CSS=
 '.udtk-tag{font-size:9px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--purple,#bc8cff);border:1px solid currentColor;border-radius:4px;padding:1px 5px}'+
 '.udtk-meta{font-size:10px;color:var(--muted,#8b949e);font-variant-numeric:tabular-nums}'+
 '.udtk-voie{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted,#8b949e);margin-top:8px;flex-wrap:wrap}'+
-'.udtk-voie select{font:inherit;font-size:11px;padding:4px 7px;background:var(--card2,rgba(255,255,255,.05));color:var(--text,#e6edf3);border:1px solid var(--border,rgba(255,255,255,.18));border-radius:7px}'+
+'.udtk-voie label{display:flex;align-items:center;gap:6px;cursor:pointer}'+
 /* Les adaptations s'écrivent exactement comme le reste du WOD. */
 '.udtk-load,.udtk-sub{font:inherit;color:inherit;background:none;padding:0}'+
 '.udtk-note{font-size:10.5px;color:var(--muted,#8b949e);margin-top:7px;line-height:1.5}'+
@@ -528,11 +377,8 @@ function retouche(s,catId,nivId){
   var r=retouches(s);
   return (r[catId]&&typeof r[catId][nivId]==='string')?r[catId][nivId]:null;
 }
-function voieDe(s){
-  var r=retouches(s);
-  if(r._voie&&VOIES.some(function(v){return v.id===r._voie;}))return r._voie;
-  return VOIE_PAR_TYPE[s.type]||'volume';
-}
+/* Option « réduire les reps », séance par séance. Désactivée par défaut. */
+function repsDe(s){return retouches(s)._reps===true;}
 async function ecrireKids(s,maj){
   var r=retouches(s);
   maj(r);
@@ -556,9 +402,9 @@ function enregistrerRetouche(s,catId,nivId,texte){
     }
   });
 }
-function enregistrerVoie(s,voieId){
+function enregistrerReps(s,actif){
   return ecrireKids(s,function(r){
-    if(!voieId)delete r._voie; else r._voie=voieId;
+    if(actif)r._reps=true; else delete r._reps;
   });
 }
 
@@ -601,27 +447,26 @@ function barreKids(s,catId){
 }
 
 /**
- * Ce que doit afficher le bloc WOD pour une tranche d'âge — en RX.
+ * Ce que doit afficher le bloc WOD (RX) pour une tranche d'âge.
  * 16-17 : le contenu d'origine de la séance, inchangé.
  */
+function metaDe(cat,s){
+  return 'charge ×'+cat.k.toFixed(2)+' · cal/dist ×'+cat.kvol.toFixed(2)+
+    ' · course ×'+cat.krun.toFixed(2)+(repsDe(s)?' · reps ×'+cat.kreps.toFixed(2):'')+
+    ' · box '+cat.box[0]+'/'+cat.box[1]+' cm';
+}
 function contenuKids(s,catId){
   var cat=parId(CATS,catId)||parId(CATS,CAT_BASE)||CATS[CATS.length-1];
   if(cat.id===CAT_BASE)return {html:(ORIGINE[s.id]||{}).wod||'',base:true};
 
-  var perso=retouche(s,cat.id,NIV_BASE);
-  var corps,meta;
-
+  var perso=retouche(s,cat.id,NIV_BASE), corps;
   if(perso!==null){
     corps=escapeHtml(perso).replace(/\n/g,'<br>');
-    var p=profil(cat.id,NIV_BASE);
-    meta=p?('coef '+p.k.toFixed(2)+' · barreau '+p.barreau+'/'+NB_BARREAUX):'';
   }else{
-    var r=scaleWod(enTexte(s.content||''),{categorie:cat.id,niveau:NIV_BASE,
-          intensite:REGIMES[s.type]||'auto',voie:voieDe(s)});
+    var r=scaleWod(enTexte(s.content||''),{categorie:cat.id,
+          intensite:REGIMES[s.type]||'auto',reps:repsDe(s)});
     if(!r)return {html:(ORIGINE[s.id]||{}).wod||'',base:true};
     corps=r.html;
-    meta='coef '+r.k.toFixed(2)+' · barreau '+r.barreau+'/'+NB_BARREAUX+
-         ' · box '+r.box[0]+'/'+r.box[1]+' cm';
   }
 
   var outils='';
@@ -634,20 +479,16 @@ function contenuKids(s,catId){
 
   var html='<div class="udtk-ban"><span class="udtk-age">'+cat.nom+'</span>'+
       (perso!==null?'<span class="udtk-tag">modifié</span>':'')+
-      (estAdmin()?'<span class="udtk-meta">'+meta+'</span>':'')+outils+'</div>'+
+      (estAdmin()?'<span class="udtk-meta">'+metaDe(cat,s)+'</span>':'')+outils+'</div>'+
     '<div class="udtk-wod">'+corps+'</div>'+
-    ((cat.alerte||cat.note)?'<div class="udtk-note">'+
-      (cat.alerte?'<span class="udtk-alerte">⚠ '+cat.alerte+'</span>':'')+(cat.note||'')+
-    '</div>':'')+
-    (estAdmin()?voieLigne(s,true):'');
+    (estAdmin()?repsLigne(s):'');
 
   return {html:html,base:false};
 }
 
 /**
- * Texte d'un bloc de scaling converti pour une tranche d'âge.
- * Le texte est déjà allégé par la main de la coach : on ne lui applique que le
- * coefficient d'âge, jamais en plus le coefficient du niveau.
+ * Texte d'un bloc de scaling (Inter, Scaled, Fondation) pour une tranche
+ * d'âge : le texte de la coach, avec les chiffres adaptés à l'âge.
  */
 function scalingKids(s,catId,nivId){
   var cat=parId(CATS,catId);
@@ -656,27 +497,15 @@ function scalingKids(s,catId,nivId){
   var ecrit=texteEcrit(s,niveau);
   if(!ecrit)return null;
   if(cat.id===CAT_BASE)return null;
-  /* Le texte écrit correspond au niveau à 16-17. On ne change le mouvement que
-     si la grille fait descendre ce niveau plus bas pour cette tranche d'âge. */
-  var bAge=barreau(cat.id,niveau.id), bRef=barreau(CAT_BASE,niveau.id);
-  var r=scaleWod(ecrit,{categorie:cat.id,niveau:NIV_BASE,
-        intensite:REGIMES[s.type]||'auto',voie:voieDe(s),
-        barreau:(bAge<bRef?bAge:NB_BARREAUX),contexte:enTexte(s.content||'')});
+  var r=scaleWod(ecrit,{categorie:cat.id,intensite:REGIMES[s.type]||'auto',
+        reps:repsDe(s),contexte:enTexte(s.content||'')});
   return r?r.html:null;
 }
 
-/* Voie de progression — ligne discrète sous les boutons, réglable par l'admin. */
-function voieLigne(s,admin){
-  var voie=voieDe(s), forcee=!!retouches(s)._voie;
-  var vNom=(parId(VOIES,voie)||{}).nom||voie;
-  if(!admin)return '<div class="udtk-voie"><span>Voie '+vNom.toLowerCase()+'</span></div>';
-  var opts='<option value=""'+(forcee?'':' selected')+'>Auto — '+vNom+'</option>';
-  for(var w=0;w<VOIES.length;w++){
-    opts+='<option value="'+VOIES[w].id+'"'+(forcee&&VOIES[w].id===voie?' selected':'')+'>'+VOIES[w].nom+'</option>';
-  }
-  return '<div class="udtk-voie"><span>Voie de progression</span>'+
-    '<select data-udtk-voie="1" data-udtk-sid="'+s.id+'">'+opts+'</select>'+
-    '<span>· régime '+(REGIMES[s.type]||'auto')+'</span></div>';
+/* Option « réduire les reps » sous le WOD, pour l'admin. */
+function repsLigne(s){
+  return '<div class="udtk-voie"><label><input type="checkbox" data-udtk-reps="1" data-udtk-sid="'+s.id+'"'+
+    (repsDe(s)?' checked':'')+'> Réduire les répétitions selon l\'âge sur ce WOD</label></div>';
 }
 
 var CACHE={};
@@ -787,16 +616,16 @@ function concerne(s){
   return false;
 }
 
-/* Changement de voie */
+/* Option reps */
 document.addEventListener('change',function(e){
-  var sel=e.target.closest?e.target.closest('[data-udtk-voie]'):null;
-  if(!sel)return;
-  var sid=sel.getAttribute('data-udtk-sid'), s=CACHE[sid];
+  var cb=e.target.closest?e.target.closest('[data-udtk-reps]'):null;
+  if(!cb)return;
+  var sid=cb.getAttribute('data-udtk-sid'), s=CACHE[sid];
   if(!s)return;
   var cat=selection(sid);
-  enregistrerVoie(s,sel.value||null)
+  enregistrerReps(s,cb.checked)
     .then(function(){rafraichir(sid,cat);})
-    .catch(function(err){toast('❌ Changement de voie impossible');if(window.console)console.error('[kids-scaling]',err);});
+    .catch(function(err){cb.checked=!cb.checked;toast('❌ Enregistrement impossible');if(window.console)console.error('[kids-scaling]',err);});
 },true);
 
 /* Onglets, crayon, enregistrer, annuler, réinitialiser */
@@ -824,8 +653,8 @@ document.addEventListener('click',function(e){
 
     var perso=retouche(s,cat,niv), txt=perso;
     if(txt===null){
-      var gen=scaleWod(enTexte(s.content||''),{categorie:cat,niveau:niv,
-            intensite:REGIMES[s.type]||'auto',voie:voieDe(s)});
+      var gen=scaleWod(enTexte(s.content||''),{categorie:cat,
+            intensite:REGIMES[s.type]||'auto',reps:repsDe(s)});
       txt=gen?gen.texte:'';
     }
     var ta=document.createElement('textarea');
@@ -910,55 +739,23 @@ if(!window.__patchBound_kidsScaling){
 
 /* ================= RÉGLAGES (table kids_scaling_config) ================= */
 
-/* Les réglages enregistrés avant le passage à 4 barreaux en comptaient 6.
-   On les ramène sur la nouvelle échelle plutôt que de les jeter. */
-var MAP_6_VERS_4=[1,1,2,3,3,4];
-function barreauLegacy(v){
-  v=parseInt(v,10);
-  if(!(v>=1))return NB_BARREAUX;
-  if(v<=NB_BARREAUX)return v;
-  return MAP_6_VERS_4[v-1]||NB_BARREAUX;
-}
-function echelleLegacy(tab){
-  if(!tab||!tab.length)return tab;
-  if(tab.length<=NB_BARREAUX)return tab.slice(0,NB_BARREAUX);
-  return [tab[0],tab[2],tab[4],tab[5]];
-}
-
-/* Nom du niveau qui correspond à un barreau : 1 = le plus bas. */
-function nomBarreau(b){
-  if(NIVEAUX.length!==NB_BARREAUX)return '';
-  var n=NIVEAUX[NIVEAUX.length-b];
-  return n?n.nom:'';
-}
-
+/* cfg.cats accepte l'ancien format (un nombre = coefficient de charge).
+   Les anciennes clés grille / echelles / niveaux / voies sont ignorées :
+   l'âge ne touche plus au mouvement. */
 function appliquerConfig(cfg){
   if(!cfg||typeof cfg!=='object')return;
   var i;
   if(cfg.cats)for(i=0;i<CATS.length;i++){
     var v=cfg.cats[CATS[i].id];
-    if(typeof v==='number'&&v>0)CATS[i].k=v;
-  }
-  if(cfg.niveaux)for(i=0;i<NIVEAUX.length;i++){
-    var n=cfg.niveaux[NIVEAUX[i].id];
-    if(typeof n==='number'&&n>0)NIVEAUX[i].k=n;
+    if(typeof v==='number'){if(v>0)CATS[i].k=v;continue;}
+    if(!v||typeof v!=='object')continue;
+    ['k','kvol','krun','kreps','cible'].forEach(function(f){
+      if(typeof v[f]==='number'&&v[f]>0)CATS[i][f]=v[f];
+    });
+    if(v.box&&v.box.length===2&&v.box[0]>0&&v.box[1]>0)CATS[i].box=[+v.box[0],+v.box[1]];
   }
   if(cfg.regimes)for(var t in cfg.regimes){
     if(Object.prototype.hasOwnProperty.call(cfg.regimes,t))REGIMES[t]=cfg.regimes[t];
-  }
-  if(cfg.voies)for(var t2 in cfg.voies){
-    if(Object.prototype.hasOwnProperty.call(cfg.voies,t2))VOIE_PAR_TYPE[t2]=cfg.voies[t2];
-  }
-  /* cfg.grille (ancienne grille âge × niveau) est volontairement ignorée :
-     le mouvement ne dépend plus que du niveau. */
-  if(cfg.echelles)for(i=0;i<ECHELLES.length;i++){
-    var e=cfg.echelles[ECHELLES[i].id];
-    if(!e||typeof e!=='object')continue;
-    var v2={};
-    for(var vv in e){
-      if(Object.prototype.hasOwnProperty.call(e,vv))v2[vv]=echelleLegacy(e[vv]);
-    }
-    ECHELLES[i].v=v2;
   }
 }
 
@@ -1009,6 +806,7 @@ function styleReglages(){
    '.udtkc-grille th:first-child{text-align:left}'+
    '.udtkc-grille td{text-align:center}'+
    '.udtkc-grille td:first-child{text-align:left;font-weight:700}'+
+   '.udtkc-grille input{width:100%;min-width:56px;font:inherit;font-size:12px;padding:6px 4px;background:var(--card2);color:var(--text);border:1px solid var(--border2);border-radius:8px;text-align:center}'+
    '.udtkc-grille select{width:100%;font:inherit;font-size:12px;padding:6px 4px;background:var(--card2);color:var(--text);border:1px solid var(--border2);border-radius:8px;text-align:center}'+
    '.udtkc-mv{background:var(--card);border:1px solid var(--border);border-radius:10px;margin-bottom:6px;overflow:hidden}'+
    '.udtkc-mv>summary{cursor:pointer;padding:10px 12px;font-size:13px;font-weight:700;list-style:none}'+
@@ -1030,31 +828,47 @@ function panneauReglages(){
   var panel=document.getElementById('admin-outils-panel');
   if(!panel)return;
   styleReglages();
-  var i,c,w;
+  var i,c;
 
   var h='<div class="ot-bar"><button class="ot-back" id="udtkc-back">‹ Outils</button>'+
         '<div class="ot-bar-ti">🧒 Scaling Kids &amp; Teens</div></div>';
 
-  h+='<div class="udtkc-sec"><div class="udtkc-h">Charge — coefficients par tranche d\'âge</div>'+
-     '<p class="udtkc-p">Part de la charge adulte. L\'âge ne pilote que la charge, jamais le choix du mouvement.</p>';
-  for(i=0;i<CATS.length;i++){
-    h+='<div class="udtkc-row"><span class="udtkc-lbl">'+CATS[i].nom+'</span>'+
-       '<input type="number" step="0.01" min="0.05" max="1" data-udtkc-cat="'+CATS[i].id+'" value="'+CATS[i].k+'"></div>';
-  }
-  h+='</div>';
+  h+='<div class="udtkc-sec"><p class="udtkc-p">L\'âge ne change jamais le mouvement : le mouvement dépend du niveau '+
+     '(RX, Inter, Scaled, Fondation) écrit dans la séance. L\'âge ne joue que sur les chiffres ci-dessous. '+
+     'Les séances Force et Weightlifting (en pourcentages) ne sont jamais scalées, et le time cap reste celui de la séance.</p></div>';
 
-  h+='<div class="udtkc-sec"><div class="udtkc-h">Charge — coefficients par niveau</div>'+
-     '<p class="udtkc-p">Appliqués par-dessus la tranche d\'âge.</p>';
-  for(i=0;i<NIVEAUX.length;i++){
-    h+='<div class="udtkc-row"><span class="udtkc-lbl">'+NIVEAUX[i].nom+'</span>'+
-       '<input type="number" step="0.01" min="0.1" max="1" data-udtkc-niv="'+NIVEAUX[i].id+'" value="'+NIVEAUX[i].k+'"></div>';
+  var COLS=[
+    {f:'k',     ti:'Charge',   st:0.01,mn:0.05,mx:1, d:'Part de la charge adulte.'},
+    {f:'kvol',  ti:'Cal / dist',st:0.05,mn:0.1,mx:1, d:'Calories et distances (rameur, ski, bike, fentes, portés…).'},
+    {f:'krun',  ti:'Course',   st:0.05,mn:0.1,mx:1, d:'Distance de course, réduite plus légèrement.'},
+    {f:'kreps', ti:'Reps',     st:0.05,mn:0.1,mx:1, d:'Répétitions, uniquement sur les WOD où l\'option est cochée.'},
+    {f:'box0',  ti:'Box ♂ cm', st:5,mn:15,mx:80,    d:''},
+    {f:'box1',  ti:'Box ♀ cm', st:5,mn:15,mx:80,    d:''},
+    {f:'cible', ti:'Cible WB m',st:0.1,mn:1,mx:3.5, d:''}
+  ];
+  h+='<div class="udtkc-sec"><div class="udtkc-h">Par tranche d\'âge</div><p class="udtkc-p">';
+  for(c=0;c<COLS.length;c++)if(COLS[c].d)h+='<b>'+COLS[c].ti+'</b> — '+COLS[c].d+'<br>';
+  h+='Les coefficients sont des parts de l\'adulte (1 = inchangé). Box et cible en valeur réelle (adulte : 60/50 cm, 3 m).</p>'+
+     '<div style="overflow-x:auto"><table class="udtkc-grille"><tr><th>Tranche</th>';
+  for(c=0;c<COLS.length;c++)h+='<th>'+COLS[c].ti+'</th>';
+  h+='</tr>';
+  for(i=CATS.length-1;i>=0;i--){
+    var cat=CATS[i];
+    h+='<tr><td>'+cat.nom.replace(' ans','')+'</td>';
+    for(c=0;c<COLS.length;c++){
+      var f=COLS[c].f, val=f==='box0'?cat.box[0]:f==='box1'?cat.box[1]:cat[f];
+      h+='<td><input type="number" step="'+COLS[c].st+'" min="'+COLS[c].mn+'" max="'+COLS[c].mx+'" '+
+         'data-udtkc-cat="'+cat.id+'" data-udtkc-f="'+f+'" value="'+val+'"></td>';
+    }
+    h+='</tr>';
   }
-  h+='</div>';
+  h+='</table></div></div>';
 
   h+='<div class="udtkc-sec"><div class="udtkc-h">Charge — régime par type de séance</div>'+
      '<p class="udtkc-p">Plus la charge approche du max, plus l\'écart avec l\'adulte se creuse.</p>';
   for(var t in TYPES){
     if(!Object.prototype.hasOwnProperty.call(TYPES,t))continue;
+    if(SANS_SCALING.indexOf(t)>=0)continue;
     var cur=REGIMES[t]||'auto', o1='';
     for(var k1 in REGIME_LBL){
       if(!Object.prototype.hasOwnProperty.call(REGIME_LBL,k1))continue;
@@ -1062,46 +876,6 @@ function panneauReglages(){
     }
     h+='<div class="udtkc-row"><span class="udtkc-lbl">'+TYPES[t]+'</span>'+
        '<select data-udtkc-reg="'+t+'">'+o1+'</select></div>';
-  }
-  h+='</div>';
-
-  h+='<div class="udtkc-sec"><div class="udtkc-h">Mouvement — voie par type de séance</div>'+
-     '<p class="udtkc-p">';
-  for(w=0;w<VOIES.length;w++)h+='<b>'+VOIES[w].nom+'</b> — '+VOIES[w].desc+'<br>';
-  h+='</p>';
-  for(var t3 in TYPES){
-    if(!Object.prototype.hasOwnProperty.call(TYPES,t3))continue;
-    var curv=VOIE_PAR_TYPE[t3]||'volume', o2='';
-    for(w=0;w<VOIES.length;w++){
-      o2+='<option value="'+VOIES[w].id+'"'+(VOIES[w].id===curv?' selected':'')+'>'+VOIES[w].nom+'</option>';
-    }
-    h+='<div class="udtkc-row"><span class="udtkc-lbl">'+TYPES[t3]+'</span>'+
-       '<select data-udtkc-voie="'+t3+'">'+o2+'</select></div>';
-  }
-  h+='</div>';
-
-  h+='<div class="udtkc-sec"><div class="udtkc-h">Mouvement — par niveau</div>'+
-     '<p class="udtkc-p">Le mouvement dépend du niveau, pas de l\'âge : en RX, tout le monde fait le mouvement RX, '+
-     'quel que soit l\'âge. Les blocs Force et Weightlifting (en pourcentages) ne sont jamais scalés.</p></div>';
-
-  h+='<div class="udtkc-sec"><div class="udtkc-h">Mouvement — échelles de progression</div>'+
-     '<p class="udtkc-p">Un barreau par niveau, du plus facile au plus dur : '+
-     (function(){var l=[];for(var z=1;z<=NB_BARREAUX;z++)l.push(z+' = '+(nomBarreau(z)||'—'));return l.join(', ');})()+
-     '. Le dernier barreau laissé vide conserve le mouvement d\'origine.</p>';
-  for(i=0;i<ECHELLES.length;i++){
-    var ech=ECHELLES[i], corps='';
-    for(w=0;w<VOIES.length;w++){
-      var vid=VOIES[w].id, tab=(ech.v&&ech.v[vid])||[];
-      corps+='<div class="udtkc-voie-h">'+VOIES[w].nom+'</div>';
-      for(var b2=0;b2<NB_BARREAUX;b2++){
-        var val=String(tab[b2]||'').replace(/"/g,'&quot;');
-        var nomN=nomBarreau(b2+1);
-        corps+='<label class="udtkc-bl"><span>Barreau '+(b2+1)+(nomN?'<br>'+nomN:'')+'</span>'+
-          '<input type="text" data-udtkc-ech="'+ech.id+'" data-udtkc-ev="'+vid+'" data-udtkc-eb="'+b2+'" value="'+val+'" placeholder="'+
-          (b2+1===NB_BARREAUX?'mouvement adulte inchangé':'—')+'"></label>';
-      }
-    }
-    h+='<details class="udtkc-mv"><summary>'+ech.nom+'</summary><div class="udtkc-mv-body">'+corps+'</div></details>';
   }
   h+='</div>';
 
@@ -1116,29 +890,22 @@ function panneauReglages(){
 
   document.getElementById('udtkc-save').addEventListener('click',function(){
     var btn=this; btn.disabled=true; btn.textContent='…';
-    var cfg={cats:{},niveaux:{},regimes:{},voies:{},echelles:{}};
+    var cfg={cats:figerCats(),regimes:{}};
     panel.querySelectorAll('[data-udtkc-cat]').forEach(function(el){
-      var v=parseFloat(el.value); if(v>0)cfg.cats[el.getAttribute('data-udtkc-cat')]=v;
-    });
-    panel.querySelectorAll('[data-udtkc-niv]').forEach(function(el){
-      var v=parseFloat(el.value); if(v>0)cfg.niveaux[el.getAttribute('data-udtkc-niv')]=v;
+      var id=el.getAttribute('data-udtkc-cat'), f=el.getAttribute('data-udtkc-f'), v=parseFloat(el.value);
+      if(!(v>0))return;
+      if(f==='box0')cfg.cats[id].box[0]=v;
+      else if(f==='box1')cfg.cats[id].box[1]=v;
+      else cfg.cats[id][f]=v;
     });
     panel.querySelectorAll('[data-udtkc-reg]').forEach(function(el){
       cfg.regimes[el.getAttribute('data-udtkc-reg')]=el.value;
     });
-    panel.querySelectorAll('[data-udtkc-voie]').forEach(function(el){
-      cfg.voies[el.getAttribute('data-udtkc-voie')]=el.value;
-    });
-    panel.querySelectorAll('[data-udtkc-ech]').forEach(function(el){
-      var id=el.getAttribute('data-udtkc-ech'), vid=el.getAttribute('data-udtkc-ev'),
-          b=parseInt(el.getAttribute('data-udtkc-eb'),10);
-      if(!cfg.echelles[id])cfg.echelles[id]={};
-      if(!cfg.echelles[id][vid])cfg.echelles[id][vid]=[];
-      cfg.echelles[id][vid][b]=String(el.value||'').trim();
-    });
     sauverConfig(cfg).then(function(){
       btn.disabled=false; btn.textContent='Enregistrer les réglages';
       toast('✅ Réglages enregistrés');
+      var vus=document.querySelectorAll('[data-udtk-card]');
+      for(var n=0;n<vus.length;n++){var sid=vus[n].getAttribute('data-udtk-card');rafraichir(sid,selection(sid));}
     }).catch(function(err){
       btn.disabled=false; btn.textContent='Enregistrer les réglages';
       toast('❌ Enregistrement impossible');
@@ -1166,7 +933,7 @@ function carteOutils(){
   b.setAttribute('data-udtkc-card','1');
   b.innerHTML='<span class="ot-card-ic">🧒</span><span class="ot-card-txt">'+
     '<span class="ot-card-ti">Scaling Kids &amp; Teens</span>'+
-    '<span class="ot-card-sub">Coefficients de charge, échelles de progression par voie, grille âge × niveau.</span>'+
+    '<span class="ot-card-sub">Charge, calories, distances, course, reps, box et cible wall ball par âge.</span>'+
     '</span><span class="ot-card-go">›</span>';
   b.addEventListener('click',panneauReglages);
   grille.appendChild(b);
@@ -1189,12 +956,12 @@ if(typeof sb!=='undefined'&&sb&&sb.from){
   document.addEventListener('studio:ready',function(){chargerConfig();});
 }
 
-window.UDTKids={scaleWod:scaleWod,profil:profil,barreau:barreau,
+window.UDTKids={scaleWod:scaleWod,profil:profil,
   injecterStyle:injecterStyle,barreKids:barreKids,contenuKids:contenuKids,
   injecterBarre:injecterBarre,scalingKids:scalingKids,
   ORIGINE:ORIGINE,CACHE:CACHE,rafraichir:rafraichir,
   chargerConfig:chargerConfig,sauverConfig:sauverConfig,panneauReglages:panneauReglages,
-  CATS:CATS,NIVEAUX:NIVEAUX,RACKS:RACKS,ECHELLES:ECHELLES,GRILLE:GRILLE,VOIES:VOIES,
-  VOIE_PAR_TYPE:VOIE_PAR_TYPE,REGIMES:REGIMES,PROGS:PROGS,USINE:USINE};
+  appliquerConfig:appliquerConfig,
+  CATS:CATS,NIVEAUX:NIVEAUX,RACKS:RACKS,REGIMES:REGIMES,PROGS:PROGS,USINE:USINE};
 
 })();
