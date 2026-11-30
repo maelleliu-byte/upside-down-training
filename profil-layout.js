@@ -4,8 +4,9 @@
      défaut ; l'état ouvert / fermé est mémorisé par appareil.
    - En-tête de Performances : chiffres cliquables (PR → page PR, WODs →
      calendrier, Benchmarks → page PR), même section fermée.
-   - Ordi / tablette (>= 900 px) : colonne gauche (profil, sections, menu) et
-     suivi de charge à droite. Téléphone : ordre inchangé.
+   - Ordi / tablette (>= 900 px) : colonne gauche (profil, sections) et
+     colonne droite (suivi de charge puis menu : thème, abonnements, admin,
+     déconnexion…), pour que le menu reste visible sans défiler. Téléphone : ordre inchangé.
    ========================================================================= */
 (function(){
   if(window.__profilLayoutBound)return;
@@ -39,9 +40,9 @@
       grid-template-rows:auto auto auto 1fr;column-gap:24px;align-content:start;
       padding-left:max(20px,calc((100vw - 1320px)/2));padding-right:max(20px,calc((100vw - 1320px)/2))}
     #page-profil.active>.topbar{grid-column:1/-1;grid-row:1;margin-left:0;margin-right:0;padding-left:0;padding-right:0}
-    #page-profil.active>#pf-top{grid-column:1;grid-row:2;min-width:0}
-    #page-profil.active>#pf-bottom{grid-column:1;grid-row:3;min-width:0}
-    #page-profil.active>#charge-section{grid-column:2;grid-row:2/5;margin:0 0 16px;min-width:0}
+    #page-profil.active>#pf-top{grid-column:1;grid-row:2/5;min-width:0}
+    #page-profil.active>#charge-section{grid-column:2;grid-row:2;margin:0 0 16px;min-width:0}
+    #page-profil.active>#pf-bottom{grid-column:2;grid-row:3;min-width:0;align-self:start;margin-bottom:16px}
     #page-profil.active>#charge-section .chg-card{max-width:none}
     #pf-top>*{margin-left:0!important;margin-right:0!important}
     #pf-top>.profil-header{padding-left:0;padding-right:0}
