@@ -39,7 +39,7 @@ async function renderPlans(){
       ${desc?`<div class="plan-desc">${desc}</div>`:''}
       ${features.length?`<div class="plan-features">${features.map(f=>`<div class="plan-feature">${f}</div>`).join('')}</div>`:''}
       ${hasAccess
-        ?`<div class="access-badge">✓ Accès actif</div>`
+        ?`<div class="access-badge">✓ Accès actif</div>${!isOneshot&&stripePriceId&&currentProfile?.role!=='admin'?`<button class="btn-subscribe active" style="margin-top:10px;padding:10px;font-size:13px" onclick="manageCard('${p.id}')">💳 Changer ma carte bancaire</button>`:''}`
         :stripePriceId
           ?`<button class="btn-subscribe locked" onclick="subscribeToProg('${p.id}')">💳 ${isOneshot?'Acheter':"S'abonner"} — ${price}${period}${isOneshot?'':`<div style="font-size:11px;font-weight:600;opacity:.85;margin-top:2px">7 jours d'essai gratuits</div>`}</button>`
           :`<div style="text-align:center;padding:14px;background:rgba(255,140,71,.1);border:1px dashed rgba(255,140,71,.4);border-radius:10px;color:var(--orange);font-size:12px;font-weight:700">⚠️ Paiement non configuré</div>`
@@ -74,6 +74,32 @@ function subscribeToProg(programmeId){
       else{showToast('❌ Pas d\'URL retournée');}
     }catch(e){
       console.error('subscribe error',e);
+      showToast('❌ Erreur : '+e.message);
+    }
+  })();
+}
+// Carte expirée / refusée : l'athlète met à jour sa carte sur le portail Stripe,
+// son abonnement continue (pas besoin d'en recréer un).
+function manageCard(programmeId){
+  if(!currentUser){showToast('⚠️ Connecte-toi d\'abord');return;}
+  showToast('⏳ Ouverture de l\'espace de paiement...');
+  (async()=>{
+    try{
+      const {data:{session}}=await sb.auth.getSession();
+      const token=session?.access_token;
+      if(!token){showToast('⚠️ Session expirée — reconnecte-toi');return;}
+      const fnUrl=(window.SUPABASE_URL||sb.supabaseUrl||'').replace(/\/$/,'')+'/functions/v1/create-billing-portal-session';
+      const res=await fetch(fnUrl,{
+        method:'POST',
+        headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
+        body:JSON.stringify({programme_id:programmeId})
+      });
+      const data=await res.json();
+      if(data.error){showToast('❌ '+data.error);console.error(data);return;}
+      if(data.url){window.location.href=data.url;}
+      else{showToast('❌ Pas d\'URL retournée');}
+    }catch(e){
+      console.error('portal error',e);
       showToast('❌ Erreur : '+e.message);
     }
   })();
