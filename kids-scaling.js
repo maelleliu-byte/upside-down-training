@@ -35,11 +35,13 @@ var RATIO_CHARGE = 0.70, RATIO_CAL = 0.80;
 /* Tranches d'âge — pilotent la CHARGE uniquement.
    14-15 et 16-17 = coefficients officiels CrossFit Games ; 6-13 = extrapolation. */
 var CATS = [
-  {id:'6-7',nom:'6-7 ans',fede:'Poussins',k:0.21,kvol:0.50,box:[20,20],cible:1.8,note:''},
-  {id:'8-9',nom:'8-9 ans',fede:'Pupilles',k:0.26,kvol:0.60,box:[25,25],cible:2.0,note:''},
-  {id:'10-11',nom:'10-11 ans',fede:'Benjamins',k:0.34,kvol:0.75,box:[30,30],cible:2.2,note:''},
-  {id:'12-13',nom:'12-13 ans',fede:'Minimes',k:0.47,kvol:0.90,box:[40,35],cible:2.5,note:''},
-  {id:'14-15',nom:'14-15 ans',fede:'Cadets',k:0.67,kvol:1,box:[50,45],cible:2.7,officiel:true,note:''},
+  /* box = hauteur ♂/♀ en cm. Aucune baisse à partir de 10-11 ans (60/50 comme
+     l'adulte) ; 50/40 en 8-9, 40/30 en 6-7. */
+  {id:'6-7',nom:'6-7 ans',fede:'Poussins',k:0.21,kvol:0.50,box:[40,30],cible:1.8,note:''},
+  {id:'8-9',nom:'8-9 ans',fede:'Pupilles',k:0.26,kvol:0.60,box:[50,40],cible:2.0,note:''},
+  {id:'10-11',nom:'10-11 ans',fede:'Benjamins',k:0.34,kvol:0.75,box:[60,50],cible:2.2,note:''},
+  {id:'12-13',nom:'12-13 ans',fede:'Minimes',k:0.47,kvol:0.90,box:[60,50],cible:2.5,note:''},
+  {id:'14-15',nom:'14-15 ans',fede:'Cadets',k:0.67,kvol:1,box:[60,50],cible:2.7,officiel:true,note:''},
   {id:'16-17',nom:'16-17 ans',fede:'Juniors',k:1,kvol:1,box:[60,50],cible:3.0,officiel:true,note:''}
 ];
 var JEUNES = ['6-7','8-9','10-11','12-13'];
@@ -63,19 +65,18 @@ var NIV_BASE='rx';
 /* Tranche de référence : identique au RX adulte, donc au bloc affiché au-dessus. */
 var CAT_BASE='16-17';
 
-/* GRILLE âge × niveau → barreau de l'échelle. Un barreau par niveau :
-   1 = Fondation, 2 = Scaled, 3 = Intermédiaire, 4 = mouvement adulte (RX).
-   C'est ici que l'âge et le niveau se rejoignent pour choisir le mouvement :
-   à 16-17 chaque niveau prend son barreau, et plus l'âge descend plus toute
-   la ligne descend avec lui. */
-var GRILLE = {
-  '6-7':   {rx:1, inter:1, scaled:1, fond:1},
-  '8-9':   {rx:2, inter:1, scaled:1, fond:1},
-  '10-11': {rx:2, inter:2, scaled:1, fond:1},
-  '12-13': {rx:3, inter:2, scaled:2, fond:1},
-  '14-15': {rx:4, inter:3, scaled:2, fond:1},
-  '16-17': {rx:4, inter:3, scaled:2, fond:1}
-};
+/* Barreau de l'échelle par niveau : 1 = Fondation, 2 = Scaled,
+   3 = Intermédiaire, 4 = mouvement adulte (RX).
+   Le MOUVEMENT dépend du niveau seul, jamais de l'âge : un enfant de 7 ans
+   en RX fait les toes-to-bar du RX. La grille garde une ligne par tranche
+   (même contenu partout) pour rester lisible par le reste du code. */
+var BARREAU_NIV = {rx:4, inter:3, scaled:2, fond:1};
+var GRILLE = {};
+for(var gi=0;gi<CATS.length;gi++)GRILLE[CATS[gi].id]=BARREAU_NIV;
+
+/* Types de séance jamais scalés par âge : les blocs de force sont écrits
+   en pourcentages, ils restent tels quels. */
+var SANS_SCALING = ['strength','weightlifting'];
 var NB_BARREAUX = 4;
 
 /* Les trois voies de progression. */
@@ -308,8 +309,7 @@ function texteSource(s,niveau){
 
 /* Barreau retenu pour une tranche d'âge et un niveau. */
 function barreau(catId,nivId){
-  var g=GRILLE[catId];
-  var b=g&&g[nivId];
+  var b=BARREAU_NIV[nivId];
   return (typeof b==='number'&&b>=1)?b:NB_BARREAUX;
 }
 /* Texte de remplacement d'un mouvement, ou null si on garde l'original. */
@@ -394,6 +394,9 @@ function scaleWod(texte,o){
         return L1+(h===f?h+' cm':h+'/'+f+' cm')+L2;
       });
     }
+
+    /* Ligne en pourcentages (bloc de force) : rien à convertir. */
+    if(/\d\s*%/.test(l))return l;
 
     /* Charges. À coefficient 1,00 la valeur écrite est conservée telle quelle. */
     var exact=(k===1);
@@ -488,8 +491,8 @@ var CSS=
 '.udtk-meta{font-size:10px;color:var(--muted,#8b949e);font-variant-numeric:tabular-nums}'+
 '.udtk-voie{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted,#8b949e);margin-top:8px;flex-wrap:wrap}'+
 '.udtk-voie select{font:inherit;font-size:11px;padding:4px 7px;background:var(--card2,rgba(255,255,255,.05));color:var(--text,#e6edf3);border:1px solid var(--border,rgba(255,255,255,.18));border-radius:7px}'+
-'.udtk-load{font-weight:800}'+
-'.udtk-sub{background:rgba(45,212,191,.15);color:var(--accent,#2dd4bf);padding:0 3px;border-radius:3px;font-weight:700}'+
+/* Les adaptations s'écrivent exactement comme le reste du WOD. */
+'.udtk-load,.udtk-sub{font:inherit;color:inherit;background:none;padding:0}'+
 '.udtk-note{font-size:10.5px;color:var(--muted,#8b949e);margin-top:7px;line-height:1.5}'+
 '.udtk-alerte{display:block;color:var(--red,#f85149);margin-bottom:4px}'+
 '.udtk-actions{display:flex;gap:6px;align-items:center;margin-left:auto}'+
@@ -773,6 +776,7 @@ function toast(msg){
 }
 function concerne(s){
   if(!s||!s.id||!s.programme_id)return false;
+  if(SANS_SCALING.indexOf(String(s.type||'').toLowerCase())>=0)return false;
   var prog=null;
   try{if(typeof getProgById==='function')prog=getProgById(s.programme_id);}catch(e){}
   if(!prog)return false;
@@ -945,14 +949,8 @@ function appliquerConfig(cfg){
   if(cfg.voies)for(var t2 in cfg.voies){
     if(Object.prototype.hasOwnProperty.call(cfg.voies,t2))VOIE_PAR_TYPE[t2]=cfg.voies[t2];
   }
-  if(cfg.grille)for(var a in cfg.grille){
-    if(!Object.prototype.hasOwnProperty.call(cfg.grille,a))continue;
-    var ligne=cfg.grille[a], propre={};
-    for(var nn in ligne){
-      if(Object.prototype.hasOwnProperty.call(ligne,nn))propre[nn]=barreauLegacy(ligne[nn]);
-    }
-    GRILLE[a]=propre;
-  }
+  /* cfg.grille (ancienne grille âge × niveau) est volontairement ignorée :
+     le mouvement ne dépend plus que du niveau. */
   if(cfg.echelles)for(i=0;i<ECHELLES.length;i++){
     var e=cfg.echelles[ECHELLES[i].id];
     if(!e||typeof e!=='object')continue;
@@ -1082,22 +1080,9 @@ function panneauReglages(){
   }
   h+='</div>';
 
-  h+='<div class="udtkc-sec"><div class="udtkc-h">Mouvement — grille âge × niveau</div>'+
-     '<p class="udtkc-p">Quel barreau de l\'échelle prend chaque bloc. 1 = le plus facile, '+NB_BARREAUX+' = mouvement adulte inchangé. '+
-     'Il y a autant de barreaux que de niveaux : les deux sections se lisent l\'une avec l\'autre.</p>'+
-     '<table class="udtkc-grille"><tr><th>Tranche</th>';
-  for(i=0;i<NIVEAUX.length;i++)h+='<th>'+NIVEAUX[i].nom+'</th>';
-  h+='</tr>';
-  for(c=CATS.length-1;c>=0;c--){
-    h+='<tr><td>'+CATS[c].nom.replace(' ans','')+'</td>';
-    for(i=0;i<NIVEAUX.length;i++){
-      var b=barreau(CATS[c].id,NIVEAUX[i].id), o3='';
-      for(var x=1;x<=NB_BARREAUX;x++)o3+='<option value="'+x+'"'+(x===b?' selected':'')+'>'+x+'</option>';
-      h+='<td><select data-udtkc-gr="'+CATS[c].id+'" data-udtkc-grn="'+NIVEAUX[i].id+'">'+o3+'</select></td>';
-    }
-    h+='</tr>';
-  }
-  h+='</table></div>';
+  h+='<div class="udtkc-sec"><div class="udtkc-h">Mouvement — par niveau</div>'+
+     '<p class="udtkc-p">Le mouvement dépend du niveau, pas de l\'âge : en RX, tout le monde fait le mouvement RX, '+
+     'quel que soit l\'âge. Les blocs Force et Weightlifting (en pourcentages) ne sont jamais scalés.</p></div>';
 
   h+='<div class="udtkc-sec"><div class="udtkc-h">Mouvement — échelles de progression</div>'+
      '<p class="udtkc-p">Un barreau par niveau, du plus facile au plus dur : '+
@@ -1131,7 +1116,7 @@ function panneauReglages(){
 
   document.getElementById('udtkc-save').addEventListener('click',function(){
     var btn=this; btn.disabled=true; btn.textContent='…';
-    var cfg={cats:{},niveaux:{},regimes:{},voies:{},grille:{},echelles:{}};
+    var cfg={cats:{},niveaux:{},regimes:{},voies:{},echelles:{}};
     panel.querySelectorAll('[data-udtkc-cat]').forEach(function(el){
       var v=parseFloat(el.value); if(v>0)cfg.cats[el.getAttribute('data-udtkc-cat')]=v;
     });
@@ -1143,11 +1128,6 @@ function panneauReglages(){
     });
     panel.querySelectorAll('[data-udtkc-voie]').forEach(function(el){
       cfg.voies[el.getAttribute('data-udtkc-voie')]=el.value;
-    });
-    panel.querySelectorAll('[data-udtkc-gr]').forEach(function(el){
-      var a=el.getAttribute('data-udtkc-gr'), n=el.getAttribute('data-udtkc-grn');
-      if(!cfg.grille[a])cfg.grille[a]={};
-      cfg.grille[a][n]=parseInt(el.value,10)||NB_BARREAUX;
     });
     panel.querySelectorAll('[data-udtkc-ech]').forEach(function(el){
       var id=el.getAttribute('data-udtkc-ech'), vid=el.getAttribute('data-udtkc-ev'),
