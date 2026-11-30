@@ -450,11 +450,6 @@ function barreKids(s,catId){
  * Ce que doit afficher le bloc WOD (RX) pour une tranche d'âge.
  * 16-17 : le contenu d'origine de la séance, inchangé.
  */
-function metaDe(cat,s){
-  return 'charge ×'+cat.k.toFixed(2)+' · cal/dist ×'+cat.kvol.toFixed(2)+
-    ' · course ×'+cat.krun.toFixed(2)+(repsDe(s)?' · reps ×'+cat.kreps.toFixed(2):'')+
-    ' · box '+cat.box[0]+'/'+cat.box[1]+' cm';
-}
 function contenuKids(s,catId){
   var cat=parId(CATS,catId)||parId(CATS,CAT_BASE)||CATS[CATS.length-1];
   if(cat.id===CAT_BASE)return {html:(ORIGINE[s.id]||{}).wod||'',base:true};
@@ -479,7 +474,7 @@ function contenuKids(s,catId){
 
   var html='<div class="udtk-ban"><span class="udtk-age">'+cat.nom+'</span>'+
       (perso!==null?'<span class="udtk-tag">modifié</span>':'')+
-      (estAdmin()?'<span class="udtk-meta">'+metaDe(cat,s)+'</span>':'')+outils+'</div>'+
+      outils+'</div>'+
     '<div class="udtk-wod">'+corps+'</div>'+
     (estAdmin()?repsLigne(s):'');
 
