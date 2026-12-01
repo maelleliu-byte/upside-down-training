@@ -173,14 +173,21 @@ async function buildSessionCard(s){
   const isStrength=!strl&&s.type==='strength'&&s.sets>0;
   const scoreLabels=s.score_labels?JSON.parse(s.score_labels):(s.score_label1?[s.score_label1,s.score_label2].filter(Boolean):[]);
 
+  // « 5 ROUNDS FOR LOAD » : une charge par round (R1…R5), score = charge totale
+  const fl=(!strl&&!isText&&!isStrength&&!isMulti)?forLoadSlots(s):0;
   // Bloc en charge découpé en parties (ex. WEIGHTLIFTING) : un score par partie
-  const autoParts=(!strl&&!isText&&!isStrength&&!isMulti&&s.score_type==='weight')?weightPartSlots(s.content):null;
+  const autoParts=(!fl&&!strl&&!isText&&!isStrength&&!isMulti&&s.score_type==='weight')?weightPartSlots(s.content):null;
   // Bloc ENGINE / RUN en intervalles (ex. 3x 8:00) : une ligne par intervalle, valeur + RPE
-  const ivl=(!strl&&!isStrength&&!isMulti&&!autoParts)?intervalScoring(s):null;
+  const ivl=(!fl&&!strl&&!isStrength&&!isMulti&&!autoParts)?intervalScoring(s):null;
 
   // Score input
   let scoreInputHtml='';
-  if(strl){
+  if(fl){
+    scoreInputHtml=`<div class="multi-score-inputs" data-forload="${fl}">
+      <div style="display:grid;grid-template-columns:repeat(${Math.min(fl,5)},minmax(0,1fr));gap:6px">${Array.from({length:fl},(_,i)=>`<div style="display:flex;flex-direction:column;gap:3px"><div class="multi-score-lbl" style="min-width:0;font-size:10px;text-align:center">R${i+1}</div><input class="multi-score-input" id="score-${i}-${s.id}" data-stype="weight" type="text" inputmode="decimal" placeholder="kg" oninput="forLoadTotal('${s.id}')" style="width:100%;min-width:0;box-sizing:border-box;text-align:center;padding:9px 4px"></div>`).join('')}</div>
+      <div class="fl-total" id="fl-tot-${s.id}" style="display:flex;justify-content:space-between;align-items:baseline;margin-top:8px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:12px;color:var(--muted)"><span>CHARGE TOTALE · score</span><b style="font-size:16px;color:var(--text)">– kg</b></div>
+    </div>`;
+  } else if(strl){
     const rpeOpts=Array.from({length:19},(_,k)=>1+k/2).map(n=>`<option value="${n}">RPE ${String(n).replace('.',',')}</option>`).join('');
     let idx=0;
     scoreInputHtml=`<div class="multi-score-inputs" data-strsets="1">${strl.map((p,pi)=>`${strl.length>1||p.label?`<div class="iv-group-h">${escapeHtml(p.label||('PARTIE '+(pi+1)))}${p.n>1?' · '+p.n+' séries':''}</div>`:''}${Array.from({length:p.n},(_,j)=>{const i=idx++;
@@ -368,6 +375,12 @@ function prefillMyScore(sessionId,sc){
   const ivBox=card.querySelector('[data-intervals]');
   const apBox=card.querySelector('[data-autoparts]');
   const stBox=card.querySelector('[data-strsets]');
+  const flBox=card.querySelector('[data-forload]');
+  if(flBox){
+    if(sd)sd.forEach(r=>{const i=(+r.set||0)-1;if(i>=0)set(document.getElementById(`score-${i}-${sessionId}`),r.value==null?'':num(r.value));});
+    forLoadTotal(sessionId);
+    return;
+  }
   if(stBox){
     if(sd)sd.forEach(r=>{
       const el=stBox.querySelector(`input[data-spart="${(+r.part||1)-1}"][data-sset="${(+r.set||1)-1}"]`);if(!el)return;
@@ -883,6 +896,19 @@ function strengthSetSlots(s){
 }
 /* Bloc en charge à plusieurs parties (lu comme le timer) :
    un seul % dans la partie → une charge ; montée en charge (plusieurs %, From…to, à) → une charge par série */
+/* « 5 ROUNDS FOR LOAD » / « 4 SETS FOR LOAD » : nombre de rounds (2 à 10), sinon 0 */
+function forLoadSlots(s){
+  if(!s||s.score_type!=='weight'||s.multi_score||s.vbt||s.ef)return 0;
+  const t=String(s.content||'').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ');
+  const m=t.match(/(\d+)\s*(?:ROUNDS?|SETS?|TOURS?|S[ÉE]RIES?)\s*FOR\s*LOAD/i);
+  const n=m?+m[1]:0;
+  return n>=2&&n<=10?n:0;
+}
+function forLoadTotal(id){
+  const box=document.querySelector(`#sc-${id} [data-forload]`);if(!box)return;
+  let t=0,k=0;box.querySelectorAll('input[data-stype="weight"]').forEach(el=>{const v=parseFloat(String(el.value).replace(',','.').replace(/\s*kg$/i,''));if(!isNaN(v)){t+=v;k++;}});
+  const b=document.querySelector(`#fl-tot-${id} b`);if(b)b.textContent=k?String(Math.round(t*10)/10).replace('.',',')+' kg':'– kg';
+}
 function weightPartSlots(content){
   if(typeof window.__blockTimerParts!=='function')return null;
   let parts;try{parts=window.__blockTimerParts(content)||[];}catch(e){return null;}
@@ -930,7 +956,20 @@ async function submitScore(sessionId,scoreType,isStrength,sets,isMulti,isText,sc
   const ivBox=document.querySelector(`#sc-${sessionId} [data-intervals]`);
   const apBox=document.querySelector(`#sc-${sessionId} [data-autoparts]`);
   const stBox=document.querySelector(`#sc-${sessionId} [data-strsets]`);
-  if(stBox){
+  const flBox=document.querySelector(`#sc-${sessionId} [data-forload]`);
+  if(flBox){
+    // FOR LOAD : une charge par round, score = charge totale
+    const n=+flBox.dataset.forload||0,sd=[];let tot=0;
+    for(let i=0;i<n;i++){
+      const raw=String(document.getElementById(`score-${i}-${sessionId}`)?.value||'').trim().replace(/\s*kg$/i,'');if(!raw)continue;
+      const v=parseFloat(raw.replace(',','.'));if(isNaN(v)){showToast('⚠️ Charge R'+(i+1)+' invalide');return;}
+      sd.push({set:i+1,label:'R'+(i+1),value:v,unit:'kg'});tot+=v;
+    }
+    if(!sd.length){showToast('⚠️ Entre au moins la charge d\'un round');return;}
+    const f=x=>String(Math.round(x*10)/10).replace('.',',');
+    scoreValue=Math.round(tot*10)/10;scoreType='weight';setsData=sd;
+    scoreText=`Total ${f(tot)} kg — ${sd.map(e=>e.label+' '+f(e.value)).join(' / ')}`;
+  } else if(stBox){
     // Une ligne par série : reps + charge + RPE
     const sd=[],groups={},order=[];let best=0;
     stBox.querySelectorAll('input[data-spart]').forEach(el=>{
