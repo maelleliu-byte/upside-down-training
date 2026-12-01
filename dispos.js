@@ -14,7 +14,8 @@
   var JOURS_L = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
   var MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
   var MOTIFS = [['vacances', 'Vacances'], ['deplacement', 'Déplacement'], ['blessure', 'Blessure'], ['competition', 'Compétition'], ['autre', 'Autre']];
-  var COL = { dispo: 'var(--green)', partiel: 'var(--orange)', indispo: 'var(--red)', absent: 'var(--purple)', repos: 'var(--card2)' };
+  // Code couleur : dispo = couleur du thème · partiel = orange · pas dispo = gris · absent = rouge · repos (semaine type) = fond sombre
+  var COL = { dispo: 'var(--accent)', partiel: 'var(--orange)', indispo: '#8a8a8a', absent: 'var(--red)', repos: 'var(--card2)' };
   var LBL = { dispo: 'Dispo', partiel: 'Partiel', indispo: 'Pas dispo', absent: 'Absent', repos: 'Repos' };
 
   function cu() { return typeof currentUser !== 'undefined' ? currentUser : null; }
@@ -93,7 +94,7 @@
     '.dsp-abs{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--border);border-radius:10px;margin-bottom:6px;background:var(--card2)}',
     '.dsp-abs b{display:block;font-size:14px}',
     '.dsp-abs em{font-style:normal;font-size:12px;color:var(--muted)}',
-    '.dsp-tag{flex-shrink:0;font-size:10px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;padding:4px 8px;border-radius:10px;background:var(--purple);color:#000}',
+    '.dsp-tag{flex-shrink:0;font-size:10px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;padding:4px 8px;border-radius:10px;background:var(--red);color:#000}',
     '.dsp-x{margin-left:auto;flex-shrink:0;width:36px;height:36px;border-radius:9px;border:1px solid var(--border2);background:var(--card);color:var(--text);cursor:pointer}',
     '.dsp-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}',
     '.dsp-2 label,.dsp-2 input{min-width:0;display:block}',
