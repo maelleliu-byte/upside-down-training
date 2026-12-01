@@ -22,7 +22,7 @@
   var NEXT = { todo: 'doing', doing: 'done', done: 'skip', skip: 'todo' };
   var MOIS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
 
-  var items = [], status = {}, year = null, loading = false, mode = null, loadedYear = null, progsCache = null, athCache = null, athQ = '';
+  var items = [], status = {}, year = null, loading = false, mode = null, loadedYear = null, progsCache = null, athCache = null, athQ = '', startSel = null;
 
   function uid() { return typeof currentUser !== 'undefined' && currentUser ? currentUser.id : null; }
   function allowed() { return COACHES.indexOf(uid()) !== -1; }
@@ -58,6 +58,16 @@
     (r.data || []).forEach(function (s) { status[s.item_id + '|' + s.week] = s.status; });
     loadedYear = y;
   }
+  // Période de suivi : une prog / un athlète n'apparaît qu'entre sa semaine de début et sa semaine de fin
+  function wk(y, w) { return y * 100 + w; }
+  function inWeek(i, y, w) {
+    var k = wk(y, w);
+    if (i.start_year && i.start_week && k < wk(i.start_year, i.start_week)) return false;
+    if (i.end_year && i.end_week && k > wk(i.end_year, i.end_week)) return false;
+    return true;
+  }
+  function itemsAt(y, w) { return items.filter(function (i) { return inWeek(i, y, w); }); }
+  function addWeeks(y, w, n) { var m = mondayOf(y, w); m.setUTCDate(m.getUTCDate() + 7 * n); return isoWeek(new Date(m.getUTCFullYear(), m.getUTCMonth(), m.getUTCDate())); }
   function get(itemId, w) { return status[itemId + '|' + w] || 'todo'; }
   async function setStatus(itemId, w, st) {
     status[itemId + '|' + w] = st;
@@ -102,6 +112,8 @@
     X + ' .av-pick i{font-style:normal;margin-left:auto;color:var(--accent);font-size:18px}',
     X + ' .av-search{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--border2);background:var(--card2);color:var(--text);padding:0 12px;font:inherit;font-size:14px;margin-bottom:8px;box-sizing:border-box}',
     X + ' .av-empty{font-size:13px;color:var(--muted);padding:4px 2px}',
+    X + ' .av-from{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text2);margin-bottom:10px}',
+    X + ' .av-from select{flex:1;min-height:40px;border-radius:10px;border:1px solid var(--border2);background:var(--card2);color:var(--text);padding:0 10px;font:inherit;font-size:13px}',
     X + ' .av-add{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}',
     X + ' .av-add select,' + X + ' .av-add input{min-height:42px;border-radius:10px;border:1px solid var(--border2);background:var(--card2);color:var(--text);padding:0 12px;font:inherit;font-size:14px}',
     X + ' .av-lnk{min-height:42px;padding:0 16px;border-radius:10px;border:1px solid var(--border2);background:var(--card);color:var(--text);font-weight:600;font-size:13px;cursor:pointer;font-family:inherit}'
@@ -145,8 +157,9 @@
     // Résumé de la semaine à programmer
     if (tw.year === year && items.length) {
       var c = { todo: 0, doing: 0, done: 0, skip: 0 };
-      items.forEach(function (i) { c[get(i.id, tw.week)]++; });
-      var tot = items.length - c.skip;
+      var its = itemsAt(year, tw.week);
+      its.forEach(function (i) { c[get(i.id, tw.week)]++; });
+      var tot = its.length - c.skip;
       h += '<div class="av-sum">' +
         '<div class="av-sum-c"><b style="color:var(--accent)">S' + tw.week + '</b><span>à prog.</span></div>' +
         '<div class="av-sum-c"><b style="color:var(--green)">' + c.done + '/' + tot + '</b><span>faites</span></div>' +
@@ -166,7 +179,9 @@
       var key = year + '-' + w;
       var open = openWeeks[key] !== undefined ? openWeeks[key] : isT;
       var done = 0, tot = 0;
-      items.forEach(function (i) { var v = get(i.id, w); if (v !== 'skip') { tot++; if (v === 'done') done++; } });
+      var here = itemsAt(year, w);
+      var gen = here.filter(function (i) { return i.kind === 'general'; }), ind = here.filter(function (i) { return i.kind === 'indiv'; });
+      here.forEach(function (i) { var v = get(i.id, w); if (v !== 'skip') { tot++; if (v === 'done') done++; } });
       var card = function (i) {
         var v = get(i.id, w);
         return '<div class="perso-athlete-card"><div class="athlete-avatar">' + esc(initials(i.label)) + '</div>' +
@@ -206,9 +221,12 @@
     });
     p.querySelectorAll('[data-del]').forEach(function (b) {
       b.onclick = async function () {
-        var it = items.find(function (i) { return i.id === b.dataset.del; });
-        if (!it || !confirm('Retirer « ' + it.label + ' » du suivi ? (son historique est conservé)')) return;
-        await sb.from('prog_suivi_items').update({ active: false }).eq('id', it.id);
+        var it = items.find(function (i) { return i.id === b.dataset.del; }); if (!it) return;
+        var tw = targetWeek(), last = addWeeks(tw.year, tw.week, -1);
+        var neverStarted = it.start_year && it.start_week && wk(it.start_year, it.start_week) >= wk(tw.year, tw.week);
+        if (!confirm('Retirer « ' + it.label + ' » à partir de la semaine ' + tw.week + ' ?' + (neverStarted ? '' : ' Les semaines précédentes restent dans l’historique.'))) return;
+        if (neverStarted) await sb.from('prog_suivi_items').update({ active: false }).eq('id', it.id);
+        else await sb.from('prog_suivi_items').update({ end_year: last.year, end_week: last.week }).eq('id', it.id);
         await loadItems(); render(); toastMsg('« ' + it.label + ' » retiré');
       };
     });
@@ -233,6 +251,25 @@
     p.querySelectorAll('[data-down]').forEach(function (b) { b.onclick = function () { move(b.dataset.down, 1); }; });
     p.querySelectorAll('[data-addp]').forEach(function (b) { b.onclick = function () { addItem('general', b.dataset.addp, b.dataset.lbl); }; });
     p.querySelectorAll('[data-adda]').forEach(function (b) { b.onclick = function () { addItem('indiv', b.dataset.adda, b.dataset.lbl); }; });
+    var ss = document.getElementById('av-start');
+    if (ss) ss.onchange = function () { startSel = ss.value; };
+    p.querySelectorAll('[data-start]').forEach(function (b) {
+      b.onclick = async function () {
+        var it = items.find(function (i) { return i.id === b.dataset.start; }); if (!it) return;
+        var cur = it.start_week ? 'S' + it.start_week : '';
+        var v = prompt('Numéro de la semaine de début pour « ' + it.label + ' » (ex : 50). Laisse vide pour « depuis le début ».', it.start_week || '');
+        if (v == null) return; v = String(v).trim().replace(/^s/i, '');
+        var upd;
+        if (!v) upd = { start_year: null, start_week: null };
+        else {
+          var n = parseInt(v, 10); if (!(n >= 1 && n <= 53)) { toastMsg('Semaine invalide'); return; }
+          var y = currentWeek().year; if (n < currentWeek().week - 26) y++;
+          upd = { start_year: y, start_week: n };
+        }
+        await sb.from('prog_suivi_items').update(upd).eq('id', it.id);
+        await loadItems(); render();
+      };
+    });
     var sq = document.getElementById('av-ath-q');
     if (sq) sq.oninput = function () {
       athQ = sq.value; var box = document.getElementById('av-ath-res');
@@ -254,23 +291,36 @@
       return '<button type="button" class="av-pick" data-adda="' + a.id + '" data-lbl="' + esc(a.full_name) + '"><span class="athlete-avatar">' + esc(initials(a.full_name)) + '</span>' + esc(a.full_name) + '<i aria-hidden="true">+</i></button>';
     }).join('');
   }
+  function startOptions(selId, cur) {
+    var cw = currentWeek(), out = '';
+    for (var n = 0; n <= 12; n++) {
+      var x = addWeeks(cw.year, cw.week, n), v = x.year + '-' + x.week;
+      var m = mondayOf(x.year, x.week);
+      out += '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>S' + x.week + (x.year !== cw.year ? ' ' + x.year : '') + ' · lundi ' + fmt(m) + (n === 0 ? ' (cette semaine)' : '') + '</option>';
+    }
+    return '<label class="av-from">À partir de <select id="' + selId + '">' + out + '</select></label>';
+  }
+  function selStart() { var t = targetWeek(); return startSel || (t.year + '-' + t.week); }
   function manageBox() {
     if (mode === 'prog') {
       if (!progsCache) return '<div class="av-box"><div class="spinner"></div></div>';
       var list = progsCache.filter(function (pr) { return !followed(pr.id); });
-      return '<div class="av-box"><div class="av-box-t">Ajouter une prog générale</div>' +
+      return '<div class="av-box"><div class="av-box-t">Ajouter une prog générale</div>' + startOptions('av-start', selStart()) +
         (list.length ? list.map(function (pr) {
           return '<button type="button" class="av-pick" data-addp="' + pr.id + '" data-lbl="' + esc(pr.name) + '"><span class="athlete-avatar">' + esc(initials(pr.name)) + '</span>' + esc(pr.name) + '<i aria-hidden="true">+</i></button>';
         }).join('') : '<div class="av-empty">Toutes tes progs sont déjà suivies.</div>') + '</div>';
     }
     if (mode === 'ath') {
-      return '<div class="av-box"><div class="av-box-t">Ajouter un athlète suivi</div>' +
+      return '<div class="av-box"><div class="av-box-t">Ajouter un athlète suivi</div>' + startOptions('av-start', selStart()) +
         '<input type="search" class="av-search" id="av-ath-q" placeholder="Rechercher un athlète…" value="' + esc(athQ) + '" aria-label="Rechercher un athlète">' +
         '<div id="av-ath-res">' + athResults() + '</div></div>';
     }
     // Modifier la liste : renommer, ordre, retirer
     var row = function (i) {
-      return '<div class="av-it"><span>' + esc(i.label) + '</span>' +
+      var per = (i.start_week ? 'dès S' + i.start_week + (i.start_year !== currentWeek().year ? ' ' + i.start_year : '') : 'depuis le début') +
+        (i.end_week ? ' · jusqu’à S' + i.end_week : '');
+      return '<div class="av-it"><span>' + esc(i.label) + ' <em>' + per + '</em></span>' +
+        '<button type="button" class="av-ib" style="width:auto;padding:0 10px;font-size:12px;font-weight:600" data-start="' + i.id + '" aria-label="Changer la semaine de début de ' + esc(i.label) + '">Début</button>' +
         '<button type="button" class="av-ib" data-ren="' + i.id + '" aria-label="Renommer ' + esc(i.label) + '">✎</button>' +
         '<button type="button" class="av-ib" data-up="' + i.id + '" aria-label="Monter">↑</button>' +
         '<button type="button" class="av-ib" data-down="' + i.id + '" aria-label="Descendre">↓</button>' +
@@ -299,7 +349,8 @@
   async function addItem(kind, refId, label) {
     var same = items.filter(function (i) { return i.kind === kind; });
     var so = (same.length ? Math.max.apply(null, same.map(function (i) { return i.sort_order; })) : (kind === 'general' ? 0 : 10)) + 1;
-    var r = await sb.from('prog_suivi_items').insert({ coach_id: uid(), kind: kind, ref_id: refId, label: label, sort_order: so });
+    var st = selStart().split('-');
+    var r = await sb.from('prog_suivi_items').insert({ coach_id: uid(), kind: kind, ref_id: refId, label: label, sort_order: so, start_year: +st[0], start_week: +st[1] });
     if (r.error) { toastMsg('Erreur : ' + r.error.message); return; }
     await loadItems(); render(); toastMsg('« ' + label + ' » ajouté');
   }
