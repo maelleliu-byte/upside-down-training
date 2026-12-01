@@ -203,7 +203,9 @@
 
       /* 3. Stripe si le prix ou le nom a changé */
       var priceChanged = p.type === 'subscription' && newPrice && +newPrice !== +p.price_monthly;
-      if (priceChanged || (upd.name !== p.name && p.stripe_product_id)) {
+      /* pas encore de tarif Stripe (ex. Kids & Teens) : on le crée à l'enregistrement */
+      var stripeMissing = p.type === 'subscription' && !p.is_free && (newPrice || +p.price_monthly) && !p.stripe_price_id;
+      if (priceChanged || stripeMissing || (upd.name !== p.name && p.stripe_product_id)) {
         try {
           var sess = (await sb.auth.getSession()).data.session;
           var fnUrl = (window.SUPABASE_URL || sb.supabaseUrl || '').replace(/\/$/, '') + '/functions/v1/create-stripe-product';
