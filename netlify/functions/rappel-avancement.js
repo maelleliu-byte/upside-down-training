@@ -38,8 +38,10 @@ exports.handler = async (event) => {
     !(i.start_year && i.start_week && k < i.start_year * 100 + i.start_week) &&
     !(i.end_year && i.end_week && k > i.end_year * 100 + i.end_week));
   if (error) return { statusCode: 500, body: error.message };
+  // Rappel pour Alexis uniquement (pour l'instant) : le dossier de Maëlle n'envoie rien
+  const RAPPEL_COACHS = ['8aa7e69d-bfda-4db5-81b5-9f9e7d960644'];
   const byCoach = {};
-  (items || []).forEach((i) => { (byCoach[i.coach_id] = byCoach[i.coach_id] || []).push(i); });
+  (items || []).filter((i) => RAPPEL_COACHS.includes(i.coach_id)).forEach((i) => { (byCoach[i.coach_id] = byCoach[i.coach_id] || []).push(i); });
 
   const report = [];
   for (const coachId of Object.keys(byCoach)) {
