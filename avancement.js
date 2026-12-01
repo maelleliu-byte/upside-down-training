@@ -10,7 +10,13 @@
   window.__avancement = true;
 
   // Coachs qui ont l'onglet (pour l'instant : Alexis Garnier uniquement)
-  var COACHES = ['8aa7e69d-bfda-4db5-81b5-9f9e7d960644'];
+  // Studio Upside Down : un dossier par coach, Alexis en premier (le dossier ouvert par défaut)
+  var FOLDERS = [
+    { id: '8aa7e69d-bfda-4db5-81b5-9f9e7d960644', name: 'Alexis' },
+    { id: '7ac198ea-a6dd-47d6-9da8-af7aa6a23e66', name: 'Maëlle' }
+  ];
+  var COACHES = FOLDERS.map(function (f) { return f.id; });
+  var owner = FOLDERS[0].id;
   var BTN_ID = 'anv-avancement-btn', PANEL_ID = 'admin-anv-avancement';
   var YEARS = { 2026: { from: 49 }, 2027: { from: 1 } };   // 2026 : à partir de la semaine 49 (pas d'historique)
   var ST = {
@@ -47,12 +53,12 @@
 
   /* ---------- données ---------- */
   async function loadItems() {
-    var r = await sb.from('prog_suivi_items').select('*').eq('active', true).order('sort_order', { ascending: true });
+    var r = await sb.from('prog_suivi_items').select('*').eq('coach_id', owner).eq('active', true).order('sort_order', { ascending: true });
     if (r.error) throw r.error;
     items = (r.data || []).sort(function (a, b) { return (a.kind === b.kind ? 0 : a.kind === 'general' ? -1 : 1) || a.sort_order - b.sort_order; });
   }
   async function loadStatus(y) {
-    var r = await sb.from('prog_suivi_status').select('item_id,week,status').eq('year', y);
+    var r = await sb.from('prog_suivi_status').select('item_id,week,status').eq('coach_id', owner).eq('year', y);
     if (r.error) throw r.error;
     status = {};
     (r.data || []).forEach(function (s) { status[s.item_id + '|' + s.week] = s.status; });
@@ -71,7 +77,7 @@
   function get(itemId, w) { return status[itemId + '|' + w] || 'todo'; }
   async function setStatus(itemId, w, st) {
     status[itemId + '|' + w] = st;
-    var r = await sb.from('prog_suivi_status').upsert({ coach_id: uid(), item_id: itemId, year: year, week: w, status: st, updated_at: new Date().toISOString() }, { onConflict: 'item_id,year,week' });
+    var r = await sb.from('prog_suivi_status').upsert({ coach_id: owner, item_id: itemId, year: year, week: w, status: st, updated_at: new Date().toISOString() }, { onConflict: 'item_id,year,week' });
     if (r.error) { console.error('[avancement]', r.error); toastMsg('Erreur d’enregistrement'); }
   }
 
@@ -81,7 +87,7 @@
   var CSS = [
     X + ' .av-sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:2px 0 14px}',
     X + ' .av-sum-c{min-width:0;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:10px}',
-    '@media(max-width:600px){' + X + ' .av-sum-c b{font-size:22px}' + X + ' .av-sum-c span{font-size:9.5px;letter-spacing:0}}',
+    '@media(max-width:600px){' + X + ' .av-sum-c b{font-size:22px}' + X + ' .av-sum-c span{font-size:9.5px;letter-spacing:0}' + X + ' .av-sum-c{padding:10px 7px}' + X + ' .av-sum{gap:6px}}',
     X + ' .av-sum-c b{display:block;font-family:"Bebas Neue",sans-serif;font-size:26px;letter-spacing:1px;line-height:1}',
     X + ' .av-sum-c span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
     X + ' .av-bar{height:6px;border-radius:3px;background:var(--card2);overflow:hidden;display:flex;margin:-4px 0 16px}',
@@ -142,6 +148,11 @@
     var h = '<div style="margin-bottom:14px"><div style="font-family:\'Bebas Neue\',sans-serif;font-size:20px;letter-spacing:2px;margin-bottom:4px">Avancement</div>' +
       '<div style="font-size:12px;color:var(--muted)">Suivi de la programmation, semaine par semaine</div></div>';
 
+    // Dossier du coach : Alexis / Maëlle
+    h += '<div class="perso-chips" role="group" aria-label="Dossier du coach">' + FOLDERS.map(function (f) {
+      return '<span class="perso-chip' + (f.id === owner ? ' on' : '') + '" data-owner="' + f.id + '" role="button" tabindex="0">' + esc(f.name) + '</span>';
+    }).join('') + '</div>';
+
     // Années : mêmes pastilles que les filtres de l'Espace perso
     h += '<div class="perso-chips">' + Object.keys(YEARS).map(function (y) {
       return '<span class="perso-chip' + (+y === year ? ' on' : '') + '" data-y="' + y + '" role="button" tabindex="0">' + y + '</span>';
@@ -169,11 +180,12 @@
     }
 
     if (!items.length) {
-      h += '<div class="empty"><p>Aucune prog suivie. Ajoute-en avec « Gérer la liste ».</p></div>';
+      var nm = (FOLDERS.find(function (f) { return f.id === owner; }) || {}).name || '';
+      h += '<div class="empty"><p>Le dossier de ' + esc(nm) + ' est vide pour l’instant. Ajoute des progs et des athlètes avec « + Ajouter une prog » et « + Ajouter un athlète ».</p></div>';
     }
 
     // Une section repliable par semaine (comme Favoris / Actifs récents)
-    weeks.forEach(function (w) {
+    (items.length ? weeks : []).forEach(function (w) {
       var m = mondayOf(year, w), e = new Date(m); e.setUTCDate(m.getUTCDate() + 6);
       var isT = tw.year === year && tw.week === w, isC = cw.year === year && cw.week === w;
       var key = year + '-' + w;
@@ -203,6 +215,9 @@
 
   function bind(p) {
     p.querySelectorAll('[data-y]').forEach(function (b) { b.onclick = function () { open(+b.dataset.y); }; });
+    p.querySelectorAll('[data-owner]').forEach(function (b) {
+      b.onclick = function () { if (owner === b.dataset.owner) return; owner = b.dataset.owner; openWeeks = {}; mode = null; open(year); };
+    });
     p.querySelectorAll('[data-wk]').forEach(function (b) {
       b.onclick = function () {
         var k = b.dataset.wk, isOpen = !b.classList.contains('collapsed');
@@ -350,7 +365,7 @@
     var same = items.filter(function (i) { return i.kind === kind; });
     var so = (same.length ? Math.max.apply(null, same.map(function (i) { return i.sort_order; })) : (kind === 'general' ? 0 : 10)) + 1;
     var st = selStart().split('-');
-    var r = await sb.from('prog_suivi_items').insert({ coach_id: uid(), kind: kind, ref_id: refId, label: label, sort_order: so, start_year: +st[0], start_week: +st[1] });
+    var r = await sb.from('prog_suivi_items').insert({ coach_id: owner, kind: kind, ref_id: refId, label: label, sort_order: so, start_year: +st[0], start_week: +st[1] });
     if (r.error) { toastMsg('Erreur : ' + r.error.message); return; }
     await loadItems(); render(); toastMsg('« ' + label + ' » ajouté');
   }
