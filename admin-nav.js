@@ -17,7 +17,8 @@
       { key: 'sessions', label: 'Planning des programmations' },
       { key: 'cycle', label: "Mes cycles d'entraînement" },
       { key: 'new-session', label: 'Créer une séance' },
-      { key: 'progs', label: 'Vitrine programmation' }] },
+      { key: 'progs', label: 'Vitrine programmation' },
+      { key: '#anv-avancement-btn', label: 'Avancement' }] },
     { id: 'indiv', label: 'Suivi individuel', items: [
       { key: 'perso', label: 'Espaces perso' },
       { key: '#chg-admin-tab-btn', label: "Charge d'entraînement" },
