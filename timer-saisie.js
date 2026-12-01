@@ -159,7 +159,7 @@
     var z = zoneOf(c); if (!z) return [];
     return Array.prototype.filter.call(z.querySelectorAll('input,textarea'), function (el) {
       if (!el.id || el.id.indexOf(sid) < 0) return false;
-      if (/^done-at-|^set-|^score-\d+-|^rpe-\d+-/.test(el.id)) return false;
+      if (/^done-at-|^set-|^score-\d+-|^sreps-\d+-|^rpe-\d+-/.test(el.id)) return false;
       if (el.type === 'hidden' || el.type === 'checkbox' || el.type === 'date') return false;
       if (el.closest('.chg-inline') || el.closest('.vbx') || el.closest('.efx')) return false;
       for (var p = el.parentElement; p && p !== z.parentElement; p = p.parentElement) if (p.style && p.style.display === 'none') return false;
@@ -277,6 +277,13 @@
       var vs = slot.fields.filter(function (f) { return f.kind === 'v' && f.el.value; }).map(function (f) { return f.el.value; });
       return (load ? load + ' kg' : '–') + (vs.length ? ' · ' + vs.join(' / ') : '');
     }
+    // Bloc de force (reps + charge + RPE) : c'est la charge qui prime
+    var kg = slot.fields.filter(function (f) { return f.kind === 'kg'; })[0];
+    if (kg && slot.fields.length > 1) {
+      var rp = slot.fields.filter(function (f) { return f.label === 'Reps'; })[0], rr = slot.fields.filter(function (f) { return f.label === 'RPE'; })[0];
+      var r = rp && String(rp.el.value || '').trim(), e = rr && String(rr.el.value || '').trim(), k = String(kg.el.value || '').trim();
+      return (r ? r + ' × ' : '') + (k ? k + ' kg' : '–') + (e ? ' · RPE ' + e : '');
+    }
     var f0 = slot.fields[0], u = f0.kind === 'kg' || (f0.el.dataset && f0.el.dataset.stype === 'weight') ? ' kg' : '';
     return vals[0] + u;
   }
@@ -287,9 +294,10 @@
   function paintHist(box, slots, k) {
     var el = box.querySelector('.tms-hist'); if (!el) return;
     var best = -1, bv = null;
-    if (slots.length && slots[0].fields.length === 1 && stepFor(slots[0].fields[0].el, slots[0].fields[0].kind)) {
-      slots.forEach(function (s, i) { var v = num(s.fields[0].el.value); if (v != null && (bv == null || v > bv)) { bv = v; best = i; } });
-      if (slots.filter(function (s) { return num(s.fields[0].el.value) != null; }).length < 2) best = -1;
+    var main = function (s) { var k = s.fields.filter(function (f) { return f.kind === 'kg'; })[0]; return k && s.fields.length > 1 ? k : s.fields[0]; };
+    if (slots.length && (slots[0].fields.length === 1 || (!slots[0].vbt && main(slots[0]).kind === 'kg')) && stepFor(main(slots[0]).el, main(slots[0]).kind)) {
+      slots.forEach(function (s, i) { var v = num(main(s).el.value); if (v != null && (bv == null || v > bv)) { bv = v; best = i; } });
+      if (slots.filter(function (s) { return num(main(s).el.value) != null; }).length < 2) best = -1;
     }
     el.innerHTML = slots.map(function (s, i) {
       var sm = summary(s);
