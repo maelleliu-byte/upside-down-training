@@ -191,13 +191,18 @@ exports.handler = async (event) => {
     const invoice = stripeEvent.data.object;
     const opts = stripeEvent.account ? { stripeAccount: stripeEvent.account } : undefined;
 
+    // API Stripe ≥ 2025-03-31 (basil) : l'abonnement est dans invoice.parent,
+    // le prix dans line.pricing.price_details. Anciens champs gardés en repli.
+    const subscriptionId =
+      invoice.parent?.subscription_details?.subscription || invoice.subscription || null;
+
     // Mail au 1er échec puis à la dernière tentative (pas à chaque relance)
     const lastAttempt = !invoice.next_payment_attempt;
-    if (invoice.subscription && (invoice.attempt_count <= 1 || lastAttempt)) {
+    if (subscriptionId && (invoice.attempt_count <= 1 || lastAttempt)) {
       try {
         // La carte saisie pour régler cette facture devient la carte de l'abonnement
         await stripe.subscriptions.update(
-          invoice.subscription,
+          subscriptionId,
           { payment_settings: { save_default_payment_method: 'on_subscription' } },
           opts
         );
@@ -206,7 +211,9 @@ exports.handler = async (event) => {
       }
 
       try {
-        const priceId = invoice.lines?.data?.[0]?.price?.id;
+        const line = invoice.lines?.data?.[0];
+        const priceRef = line?.pricing?.price_details?.price || line?.price || line?.plan;
+        const priceId = typeof priceRef === 'string' ? priceRef : priceRef?.id;
         let programme = null;
         if (priceId) {
           const { data } = await supabase
