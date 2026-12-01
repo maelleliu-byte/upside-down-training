@@ -31,7 +31,12 @@ exports.handler = async (event) => {
   const tomorrow = new Date(Date.UTC(p.y, p.m - 1, p.d + 1));
   const wk = isoWeek(tomorrow.getUTCFullYear(), tomorrow.getUTCMonth() + 1, tomorrow.getUTCDate());
 
-  const { data: items, error } = await sb.from('prog_suivi_items').select('id,coach_id,label,kind,sort_order').eq('active', true);
+  const { data: allItems, error } = await sb.from('prog_suivi_items').select('id,coach_id,label,kind,sort_order,start_year,start_week,end_year,end_week').eq('active', true);
+  // seulement les progs / athlètes suivis cette semaine-là (période début → fin)
+  const k = wk.year * 100 + wk.week;
+  const items = (allItems || []).filter((i) =>
+    !(i.start_year && i.start_week && k < i.start_year * 100 + i.start_week) &&
+    !(i.end_year && i.end_week && k > i.end_year * 100 + i.end_week));
   if (error) return { statusCode: 500, body: error.message };
   const byCoach = {};
   (items || []).forEach((i) => { (byCoach[i.coach_id] = byCoach[i.coach_id] || []).push(i); });
