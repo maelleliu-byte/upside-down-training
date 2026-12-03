@@ -99,7 +99,8 @@
     X + ' .perso-athlete-card{cursor:default;padding-right:14px}',
     X + ' .av-open{display:flex;align-items:center;gap:12px;flex:1;min-width:0;background:none;border:none;padding:0;color:inherit;text-align:left;cursor:pointer;font:inherit}',
     X + ' .av-open .perso-meta{min-width:0}',
-    X + ' .av-go{color:var(--accent);font-weight:700;text-transform:none;letter-spacing:0}',
+    X + ' .av-go{display:inline-block;margin-top:6px;padding:4px 10px;border-radius:999px;border:1px solid color-mix(in srgb,var(--accent) 55%,transparent);background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);font-size:11px;font-weight:700;letter-spacing:.3px;line-height:1.2}',
+    X + ' .av-open:hover .av-go,' + X + ' .av-open:active .av-go{background:var(--accent);color:var(--bg,#111)}',
     X + ' .av-open:hover .perso-name{color:var(--accent)}',
     X + ' .perso-athlete-card:hover{transform:none}',
     X + ' .av-st{flex-shrink:0;min-width:92px;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid transparent;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit}',
@@ -202,7 +203,7 @@
         var v = get(i.id, w);
         return '<div class="perso-athlete-card"><button type="button" class="av-open" data-open="' + i.id + '" data-w="' + w + '" aria-label="Ouvrir la prog de ' + esc(i.label) + ', semaine ' + w + '">' +
           '<div class="athlete-avatar">' + esc(initials(i.label)) + '</div>' +
-          '<div class="perso-meta"><div class="perso-name">' + esc(i.label) + '</div><div class="perso-sub">' + (i.kind === 'general' ? 'Prog générale' : 'Suivi individuel') + ' · <span class="av-go">ouvrir ›</span></div></div></button>' +
+          '<div class="perso-meta"><div class="perso-name">' + esc(i.label) + '</div><div class="perso-sub">' + (i.kind === 'general' ? 'Prog générale' : 'Suivi individuel') + '</div><span class="av-go">Accès prog ›</span></div></button>' +
           '<button type="button" class="av-st' + (v === 'skip' ? ' skip' : '') + '" data-i="' + i.id + '" data-w="' + w + '" style="background:' + ST[v].color + ';color:' + ST[v].ink + '" aria-label="' + esc(i.label) + ' : ' + ST[v].label + ', toucher pour changer">' + ST[v].label + '</button></div>';
       };
       h += '<div class="perso-section"><div class="perso-sec-bar ' + (open ? '' : 'collapsed ') + (isT ? 'av-now' : '') + '" data-wk="' + key + '" role="button" tabindex="0" aria-expanded="' + (open ? 'true' : 'false') + '">' +
