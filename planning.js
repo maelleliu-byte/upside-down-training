@@ -193,7 +193,7 @@ async function buildSessionCard(s){
     scoreInputHtml=`<div class="multi-score-inputs" data-strsets="1">${strl.map((p,pi)=>`${strl.length>1||p.label?`<div class="iv-group-h">${escapeHtml(p.label||('PARTIE '+(pi+1)))}${p.n>1?' · '+p.n+' séries':''}</div>`:''}${Array.from({length:p.n},(_,j)=>{const i=idx++;
       return `<div class="multi-score-row">
         <div class="multi-score-lbl" style="min-width:30px">S${j+1}</div>
-        <input class="multi-score-input" id="sreps-${i}-${s.id}" data-stype="reps" type="text" inputmode="numeric" aria-label="Reps" placeholder="reps" value="${p.reps||''}" style="flex:0 0 58px;width:58px;min-width:0;padding:9px 4px;text-align:center">
+        <input class="multi-score-input" id="sreps-${i}-${s.id}" data-stype="reps" type="text" inputmode="numeric" aria-label="Reps" placeholder="reps" value="${(p.rs&&p.rs[j])||p.reps||''}" style="flex:0 0 58px;width:58px;min-width:0;padding:9px 4px;text-align:center">
         <input class="multi-score-input" id="score-${i}-${s.id}" data-stype="weight" data-spart="${pi}" data-sset="${j}" data-plbl="${escapeHtml(p.label||'')}" type="text" inputmode="decimal" placeholder="kg" style="flex:1 1 0;min-width:0">
         <select class="multi-score-input" id="rpe-${i}-${s.id}" data-stype="rpe" aria-label="RPE" style="flex:0 0 80px;width:80px;min-width:0;padding:9px 4px"><option value="">RPE</option>${rpeOpts}</select>
       </div>`;}).join('')}`).join('')}</div>`;
@@ -882,6 +882,14 @@ function strengthSetSlots(s){
     if(hx&&+hx[1]>=1&&+hx[1]<=12){cur={n:+hx[1],reps:hx[2],label:hx[3].replace(/\b(REPOS|REST|EVERY|START|AT|RPE)\b.*$/i,'').trim().toUpperCase().slice(0,32)};parts.push(cur);continue;}
     const h=l.replace(/^[^0-9A-Za-z]+/,'').match(/^(\d+)\s*(?:SETS?|S[EÉ]RIES?)\b/i);
     if(h){const n=+h[1];cur=(n>=1&&n<=12)?{n,reps:'',label:''}:null;if(cur)parts.push(cur);continue;}
+    // « SET 1 : 2 BACK SQUAT … » / « SET 3 & 4 : 1 BACK SQUAT … » : reps propres à chaque série
+    const ps=cur&&l.match(/^SETS?\s+(\d+)(?:\s*(?:&|ET|À|A|-|,)\s*(\d+))?\s*:\s*(\d+)\s+([A-Za-zÀ-ÿ][^%@]*)/i);
+    if(ps){
+      const a=+ps[1],b=ps[2]?+ps[2]:a;cur.rs=cur.rs||[];
+      for(let k=a;k<=b&&k<=cur.n;k++)cur.rs[k-1]=ps[3];
+      if(!cur.label)cur.label=ps[4].replace(/\b(START|AT|FROM|TO|OR|RPE|CHARGE|\d+%).*$/i,'').replace(/\d+(?:[.,]\d+)?\s*$/,'').trim().toUpperCase().slice(0,32);
+      continue;
+    }
     if(cur&&!cur.label){
       const m=l.match(/^(\d+(?:\/\d+)?)\s*(RM\b)?\s*([A-Za-zÀ-ÿ][^%@]*)/i);
       if(m){cur.reps=m[1].includes('/')?'':m[1];
