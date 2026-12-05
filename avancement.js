@@ -97,6 +97,11 @@
     '@media(min-width:900px){' + X + ' .av-list{grid-template-columns:repeat(2,minmax(0,1fr))}}',
     '@media(min-width:1300px){' + X + ' .av-list{grid-template-columns:repeat(3,minmax(0,1fr))}}',
     X + ' .perso-athlete-card{cursor:default;padding-right:14px}',
+    X + ' .av-open{display:flex;align-items:center;gap:12px;flex:1;min-width:0;background:none;border:none;padding:0;color:inherit;text-align:left;cursor:pointer;font:inherit}',
+    X + ' .av-open .perso-meta{min-width:0}',
+    X + ' .av-go{display:inline-block;margin-top:6px;padding:4px 10px;border-radius:999px;border:1px solid color-mix(in srgb,var(--accent) 55%,transparent);background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);font-size:11px;font-weight:700;letter-spacing:.3px;line-height:1.2}',
+    X + ' .av-open:hover .av-go,' + X + ' .av-open:active .av-go{background:var(--accent);color:var(--bg,#111)}',
+    X + ' .av-open:hover .perso-name{color:var(--accent)}',
     X + ' .perso-athlete-card:hover{transform:none}',
     X + ' .av-st{flex-shrink:0;min-width:92px;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid transparent;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit}',
     X + ' .av-st.skip{border-color:var(--border2)}',
@@ -196,8 +201,9 @@
       here.forEach(function (i) { var v = get(i.id, w); if (v !== 'skip') { tot++; if (v === 'done') done++; } });
       var card = function (i) {
         var v = get(i.id, w);
-        return '<div class="perso-athlete-card"><div class="athlete-avatar">' + esc(initials(i.label)) + '</div>' +
-          '<div class="perso-meta"><div class="perso-name">' + esc(i.label) + '</div><div class="perso-sub">' + (i.kind === 'general' ? 'Prog générale' : 'Suivi individuel') + '</div></div>' +
+        return '<div class="perso-athlete-card"><button type="button" class="av-open" data-open="' + i.id + '" data-w="' + w + '" aria-label="Ouvrir la prog de ' + esc(i.label) + ', semaine ' + w + '">' +
+          '<div class="athlete-avatar">' + esc(initials(i.label)) + '</div>' +
+          '<div class="perso-meta"><div class="perso-name">' + esc(i.label) + '</div><div class="perso-sub">' + (i.kind === 'general' ? 'Prog générale' : 'Suivi individuel') + '</div><span class="av-go">Accès prog ›</span></div></button>' +
           '<button type="button" class="av-st' + (v === 'skip' ? ' skip' : '') + '" data-i="' + i.id + '" data-w="' + w + '" style="background:' + ST[v].color + ';color:' + ST[v].ink + '" aria-label="' + esc(i.label) + ' : ' + ST[v].label + ', toucher pour changer">' + ST[v].label + '</button></div>';
       };
       h += '<div class="perso-section"><div class="perso-sec-bar ' + (open ? '' : 'collapsed ') + (isT ? 'av-now' : '') + '" data-wk="' + key + '" role="button" tabindex="0" aria-expanded="' + (open ? 'true' : 'false') + '">' +
@@ -215,6 +221,9 @@
 
   function bind(p) {
     p.querySelectorAll('[data-y]').forEach(function (b) { b.onclick = function () { open(+b.dataset.y); }; });
+    p.querySelectorAll('[data-open]').forEach(function (b) {
+      b.onclick = function () { var it = items.find(function (i) { return i.id === b.dataset.open; }); if (it) goToProg(it, +b.dataset.w); };
+    });
     p.querySelectorAll('[data-owner]').forEach(function (b) {
       b.onclick = function () { if (owner === b.dataset.owner) return; owner = b.dataset.owner; openWeeks = {}; mode = null; open(year); };
     });
@@ -359,6 +368,33 @@
         var q = document.getElementById('av-ath-q'); if (q) q.focus();
       }
     } catch (e) { console.error('[avancement] listes', e); }
+  }
+
+  /* ---------- ouvrir la prog depuis Avancement ---------- */
+  function tabBtn(key) { return Array.prototype.find.call(document.querySelectorAll('.admin-tab-btn'), function (b) { return (b.getAttribute('onclick') || '').indexOf("adminTab('" + key + "'") !== -1; }); }
+  function isoDate(d) { return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0'); }
+  function goToProg(it, w) {
+    var mon = mondayOf(year, w), monIso = isoDate(mon);
+    if (it.kind === 'indiv') {
+      var b = tabBtn('perso'); if (b) b.click();
+      setTimeout(function () { if (typeof openPersoFiche === 'function') openPersoFiche(it.ref_id, monIso); }, 450);
+    } else {
+      var p = tabBtn('sessions'); if (p) p.click();
+      setTimeout(function () {
+        var sel = document.getElementById('admin-filter-prog');
+        if (sel && it.ref_id && Array.prototype.some.call(sel.options, function (o) { return o.value === it.ref_id; })) sel.value = it.ref_id;
+        try {
+          var prog = typeof getProgById === 'function' ? getProgById(it.ref_id) : null;
+          if (!(typeof isOneshotProg === 'function' && isOneshotProg(prog))) {
+            var now = new Date(), nm = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+            nm.setUTCDate(nm.getUTCDate() - ((nm.getUTCDay() + 6) % 7));
+            adminWeekOffset = Math.round((mon - nm) / (7 * 86400000));
+          }
+        } catch (e) {}
+        if (typeof loadAdminCalendar === 'function') loadAdminCalendar();
+      }, 350);
+    }
+    var pg = document.getElementById('page-admin'); if (pg) pg.scrollTop = 0;
   }
 
   async function addItem(kind, refId, label) {
