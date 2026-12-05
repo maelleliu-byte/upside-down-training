@@ -74,6 +74,9 @@
     var f = _formula(d);
     return '' +
       '<div class="efs-block">' +
+        '<div class="efs-mode" style="margin:0 0 8px"><span class="efs-lbl">Durée</span>' +
+          ['30:00', '35:00', '40:00', '45:00'].map(function (t) { return '<button type="button" data-efdur="' + t + '" class="' + (d.duration === t ? 'on' : '') + '">' + parseInt(t, 10) + ' min</button>'; }).join('') +
+        '</div>' +
         '<div class="efs-grid3">' +
           '<div><label class="form-label">Modalité</label><select class="form-select" data-ef="mod">' +
             MODS.map(function (m) { return '<option value="' + m[0] + '"' + (m[0] === d.mod ? ' selected' : '') + '>' + m[1] + '</option>'; }).join('') + '</select></div>' +
@@ -139,7 +142,8 @@
       var t = e.target.closest('button');
       if (!t || !box.contains(t)) return;
       if (t.id === 'ef-toggle') { state.on = !state.on; if (state.on && !state.d) state.d = _new(); _render(); return; }
-      if (t.dataset.efmode && state.d) { state.d.mode = t.dataset.efmode; _render(); }
+      if (t.dataset.efmode && state.d) { state.d.mode = t.dataset.efmode; _render(); _auto(); }
+      if (t.dataset.efdur && state.d) { state.d.duration = t.dataset.efdur; _render(); _auto(); }
     });
     function onField(e) {
       var el = e.target, f = el.dataset && el.dataset.ef, d = state.d;
@@ -166,9 +170,45 @@
       }
       d[f] = el.value;
     }
-    box.addEventListener('input', onField);
-    box.addEventListener('change', onField);
+    box.addEventListener('input', function (e) { onField(e); _auto(); });
+    box.addEventListener('change', function (e) { onField(e); _auto(); });
   }
+
+  // ---------- séance type EF : texte de la séance généré ----------
+  // Tant que le coach n'a pas retouché le texte, il suit la durée, la cible et les relevés.
+  var MODNAME = { run: 'COURSE À PIED', bike: 'BIKE ERG', row: 'ROW', ski: 'SKI ERG', autre: 'ERGO' };
+  function efContent(d) {
+    var run = d.mod === 'run', name = MODNAME[d.mod] || 'ERGO', pct = d.unit === '%';
+    var tgt = pct ? (_num(d.pct) != null ? _formula(d) : '') : (d.target ? String(d.target).trim() + ' ' + (d.unit || '') : '');
+    var dur = (d.duration || '').trim() || '30:00', every = d.every || 5;
+    var m = _minutesOf(dur), wu = _minutesOf(d.warmup) || 0, marks = [];
+    if (d.mode === 'splits' && m) for (var t = every; wu + t <= m + 1e-6 && marks.length < 24; t += every) marks.push((wu + t) + ':00');
+    return '<b><i><font color="#2dd4bf">ENDURANCE FONDAMENTALE || ' + name + '</font></i></b><br>' +
+      (run ? 'Allure facile et constante du début à la fin.' : 'Puissance facile et constante du début à la fin.') + '<br>' +
+      '<i><font color="#2dd4bf">Ne pas dépasser RPE 3/10.</font></i><br>__________<br>' +
+      (d.warmup ? '<b>' + _esc(d.warmup) + ' ÉCHAUFFEMENT</b><br>Progressif, non compté dans la dérive.<br>_____<br>' : '') +
+      '<b>' + _esc(dur) + ' ' + name + '</b>' + (tgt ? ' <font color="#2dd4bf">' + _esc(tgt) + '</font>' : '') + '<br><br>' +
+      (d.mode === 'splits'
+        ? 'Relève ta FC toutes les ' + every + ':00' + (marks.length ? ' (à ' + marks.join(' / ') + ')' : '') + ' avec ' + (run ? 'ton allure' : 'ta puissance') + ' et ton RPE, et saisis-les directement dans l\'app.'
+        : 'Relève ta FC au début (après l\'échauffement) et à la fin, et saisis-les directement dans l\'app.') +
+      (d.note ? '<br><br><i><font color="#2dd4bf">' + _esc(d.note) + '</font></i>' : '');
+  }
+  function _minutesOf(s) {
+    var p = String(s || '').trim().split(':').map(function (x) { return parseFloat(x); });
+    if (!p.length || p.some(function (x) { return !isFinite(x); })) return null;
+    return p.length === 1 ? p[0] : p[0] + p[1] / 60;
+  }
+  window.efContent = efContent;
+  function _auto() {
+    if (!state.d || !window.__efAutoLast || typeof getEditorContent !== 'function' || typeof setEditorContent !== 'function') return;
+    var norm = function (h) { return String(h || '').replace(/\s+/g, ' ').trim(); };
+    if (norm(getEditorContent()) !== norm(window.__efAutoLast)) { window.__efAutoLast = null; return; }
+    var h = efContent(state.d); setEditorContent(h); window.__efAutoLast = getEditorContent();
+  }
+  window.efAutoContent = function () {
+    if (!state.d || typeof setEditorContent !== 'function') return;
+    setEditorContent(efContent(state.d)); window.__efAutoLast = getEditorContent();
+  };
 
   // ---------- API ----------
 
@@ -193,7 +233,7 @@
     _render();
   };
 
-  window.efFormReset = function () { state = { on: false, d: null }; _render(); };
+  window.efFormReset = function () { state = { on: false, d: null }; window.__efAutoLast = null; _render(); };
 
   // ---------- injection ----------
 
