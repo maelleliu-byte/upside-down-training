@@ -143,6 +143,22 @@
     return '<svg class="efl-chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Fréquence cardiaque à chaque relevé">' + g + '</svg>';
   }
 
+  // Détail relevé par relevé : minute, FC de fin de tranche, puissance / allure, RPE
+  function _tableHTML(sc) {
+    var hr = sc.hr || [], out = sc.out || [], rpe = sc.rpe || [];
+    var n = Math.max(hr.length, out.length, rpe.length);
+    var idx = [];
+    for (var i = 0; i < n; i++) if (_num(hr[i]) != null || (out[i] != null && out[i] !== '') || _num(rpe[i]) != null) idx.push(i);
+    if (idx.length < 2) return '';
+    var hasOut = idx.some(function (i) { return out[i] != null && out[i] !== ''; });
+    var hasRpe = idx.some(function (i) { return _num(rpe[i]) != null; });
+    var cell = function (v) { return '<td>' + (v == null || v === '' ? '–' : _esc(_show(v))) + '</td>'; };
+    return '<table class="efl-t"><thead><tr><th></th><th>FC fin</th>' + (hasOut ? '<th>' + _esc(sc.unit || 'W') + '</th>' : '') + (hasRpe ? '<th>RPE</th>' : '') + '</tr></thead><tbody>' +
+      idx.map(function (i) {
+        return '<tr><th>' + _lbl(sc, i) + '</th>' + cell(_num(hr[i])) + (hasOut ? cell(out[i]) : '') + (hasRpe ? cell(_num(rpe[i])) : '') + '</tr>';
+      }).join('') + '</tbody></table>';
+  }
+
   // Minute du relevé i : échauffement + pas × (i + 1) ; en mode 2 valeurs : Début / Fin
   function _lbl(sc, i) {
     if (sc.mode !== 'splits') return i === 0 ? 'Début' : 'Fin';
@@ -167,6 +183,7 @@
       (parts.length ? '<div class="efl-m">' + parts.join(' · ') + '</div>' : '') +
       (sc.notes ? '<div class="efl-m">« ' + _esc(sc.notes) + ' »</div>' : '') +
       _sparkSVG(sc) +
+      _tableHTML(sc) +
     '</div>';
   }
   window.efDetailHTML = efDetailHTML;
@@ -254,6 +271,10 @@
       '<div class="efx-body" id="efx-body-' + s.id + '" style="display:none">' +
         (info ? '<div class="efx-info">' + info + '</div>' : '') +
         (ef.note ? '<div class="efx-note">' + _esc(ef.note) + '</div>' : '') +
+        '<div class="efx-help">' + (d.mode === 'splits'
+          ? 'Toutes les ' + (d.every || 10) + ' min' + (ef.warmup ? ' (après l\'échauffement)' : '') + ', note ta <b>FC à la fin de la tranche</b>, ' + (_isPace(unit) || unit === 'km/h' ? 'ton <b>allure</b>' : 'ta <b>puissance moyenne</b>') + ' sur la tranche et ton <b>RPE</b> (0 à 10).'
+          : 'Note ta <b>FC au début</b> (après l\'échauffement) et <b>à la fin</b>, avec ' + (_isPace(unit) || unit === 'km/h' ? 'ton allure' : 'ta puissance') + ' et ton RPE.') +
+          ' La dérive compare ta FC de fin à ta FC du premier relevé : sous 5 %, ton endurance fondamentale est bien maîtrisée ; au-dessus de 10 %, l\'intensité était trop haute.</div>' +
         '<div class="efx-row efx-head"><div></div><div>FC' + (d.mode === 'splits' ? ' fin' : '') + '</div><div>' + _esc(unit) + '</div><div>RPE</div></div>' +
         rows +
         '<div class="efx-res" id="efx-res-' + s.id + '">' + _resultHTML(d) + '</div>' +
@@ -437,6 +458,13 @@
       '.efl-d{font-size:14px;font-weight:800}',
       '.efl-m{font-size:10.5px;color:var(--muted);margin-top:2px;line-height:1.45}',
       '.efl-chart{display:block;width:100%;height:auto;margin-top:6px}',
+      '.efl-t{width:100%;border-collapse:collapse;margin-top:6px;font-size:11px;font-variant-numeric:tabular-nums}',
+      '.efl-t th,.efl-t td{padding:3px 4px;text-align:center;border-bottom:1px solid var(--border)}',
+      '.efl-t thead th{color:var(--muted);font-weight:700;font-size:10px}',
+      '.efl-t tbody th{color:var(--muted);font-weight:600;text-align:left}',
+      '.efl-t td{color:var(--text2)}',
+      '.efx-help{font-size:11px;color:var(--muted);line-height:1.5;margin:6px 0 8px}',
+      '.efx-help b{color:var(--text2)}',
       '.perso-r-pill.ef.ok .v{color:#2dd4bf}.perso-r-pill.ef.mid .v{color:var(--orange)}.perso-r-pill.ef.bad .v{color:var(--red)}',
       '.perso-r-row .val .efl{margin:0;border:0;padding:0;background:transparent}'
     ].join('');
