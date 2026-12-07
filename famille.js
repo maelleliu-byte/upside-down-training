@@ -2,7 +2,10 @@
  * famille.js — Profils enfants rattachés à un compte parent
  * ----------------------------------------------------------------------------
  * · Page Profil : section « Ma famille » (enfants, statut, ajout, bascule).
- * · Sur le profil d'un enfant : bandeau « Profil de Léo · Revenir à … ».
+ * · Bascule rapide : un appui sur l'avatar (en haut à droite) ouvre le
+ *   sélecteur de profils. Sur le profil d'un enfant, l'avatar porte un
+ *   anneau + pastille, une étiquette avec son prénom le précède, et l'onglet « Profil » affiche son prénom (plus de
+ *   bandeau qui masquait la barre du haut).
  * · La bascule passe par /.netlify/functions/family (action switch) qui
  *   vérifie le lien de parenté puis renvoie un token de connexion.
  * Chaque enfant est un vrai compte : PR, scores, abonnement lui sont propres.
@@ -94,25 +97,74 @@ function style(){
   '.udtf-ok{flex:1;font:inherit;font-size:13px;font-weight:800;padding:11px;border-radius:10px;border:0;background:var(--accent);color:#000;cursor:pointer}'+
   '.udtf-ko{font:inherit;font-size:13px;font-weight:700;padding:11px 14px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer}'+
   '.udtf-err{font-size:12px;color:var(--red,#f85149);min-height:0}'+
-  '.udtf-ban{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:10px;padding:8px 16px;background:var(--accent);color:#000;font-size:12px;font-weight:700}'+
-  '.udtf-ban span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
-  '.udtf-ban button{font:inherit;font-size:12px;font-weight:800;padding:6px 10px;border-radius:7px;border:0;background:rgba(0,0,0,.82);color:#fff;cursor:pointer;flex:0 0 auto}';
+  '.avatar-btn.udtf-kid{position:relative;border:2px solid var(--accent);box-shadow:0 0 0 2px rgba(0,0,0,.6)}'+
+  '.avatar-btn.udtf-fam{position:relative}'+
+  '.avatar-btn.udtf-fam::after{content:"⇄";position:absolute;right:-4px;bottom:-4px;width:16px;height:16px;border-radius:50%;background:var(--accent);color:#000;font-size:10px;font-weight:900;line-height:16px;text-align:center;border:1.5px solid var(--black,#0a0a0a)}'+
+  '.udtf-tag{font:inherit;flex:0 0 auto;max-width:72px;padding:5px 8px;border-radius:999px;border:1px solid var(--accent);background:transparent;color:var(--accent);font-size:11px;font-weight:800;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}'+
+  '.nav-btn.udtf-kidnav .nav-label{color:var(--accent);font-weight:800}'+
+  '.udtf-ov{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}'+
+  '.udtf-sh{width:100%;max-width:430px;background:var(--card);border:1px solid var(--border);border-bottom:0;border-radius:16px 16px 0 0;padding:16px 18px calc(16px + var(--safe-bottom,0px))}'+
+  '.udtf-sh .udtf-row{cursor:pointer}'+
+  '.udtf-sh .udtf-row.ici{cursor:default}'+
+  '.udtf-moi{font:inherit;width:100%;margin-top:12px;font-size:13px;font-weight:700;padding:11px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--text);cursor:pointer}';
   document.head.appendChild(st);
 }
 
-/* ---------- Bandeau sur le profil d'un enfant ---------- */
-function bandeau(){
-  var me=prof(); var app=document.getElementById('main-app');
-  var vieux=document.getElementById('udtf-ban');
-  if(!me||!me.parent_id||!app){if(vieux)vieux.remove();return;}
-  if(vieux)return;
-  var parent=FAM&&FAM.parent;
-  var b=document.createElement('div');b.id='udtf-ban';b.className='udtf-ban';
-  b.innerHTML='<span>👧 Profil de '+esc(prenom(me))+'</span>'+
-    '<button type="button">Revenir à '+esc(parent?prenom(parent):'mon profil')+'</button>';
-  b.querySelector('button').addEventListener('click',function(){basculer(me.parent_id,this);});
-  app.insertBefore(b,app.firstChild);
+/* ---------- Repères visuels + sélecteur de profils ---------- */
+var AVATARS=['avatar-btn','wellness-avatar'];
+function aFamille(){return !!(FAM&&FAM.enfants&&FAM.enfants.length);}
+function reperes(){
+  var me=prof(), kid=!!(me&&me.parent_id), fam=aFamille();
+  AVATARS.forEach(function(id){
+    var el=document.getElementById(id); if(!el)return;
+    el.classList.toggle('udtf-kid',kid);
+    el.classList.toggle('udtf-fam',fam);
+    if(fam)el.title='Changer de profil';
+  });
+  /* Étiquette avec le prénom de l'enfant, juste avant l'avatar. */
+  AVATARS.forEach(function(id){
+    var el=document.getElementById(id); if(!el||!el.parentNode)return;
+    var tag=document.getElementById('udtf-tag-'+id);
+    if(!kid){if(tag)tag.remove();return;}
+    if(!tag){
+      tag=document.createElement('button');tag.type='button';tag.id='udtf-tag-'+id;tag.className='udtf-tag';
+      tag.title='Changer de profil';
+      tag.addEventListener('click',function(e){e.stopPropagation();ouvrirSelecteur();});
+      el.parentNode.insertBefore(tag,el);
+    }
+    tag.textContent=prenom(me);
+  });
+  var nb=document.querySelector('.nav-btn[data-page="profil"]');
+  if(nb){
+    var lb=nb.querySelector('.nav-label');
+    nb.classList.toggle('udtf-kidnav',kid);
+    if(lb)lb.textContent=kid?prenom(me):'Profil';
+  }
 }
+function fermerSelecteur(){var o=document.getElementById('udtf-ov');if(o)o.remove();}
+function ouvrirSelecteur(){
+  var me=prof(); if(!me||!FAM)return;
+  fermerSelecteur();
+  var membres=[FAM.parent].concat(FAM.enfants).filter(Boolean);
+  var html='<div class="udtf-sh" role="dialog" aria-label="Changer de profil"><div class="udtf-ti">Changer de profil</div>'+
+    '<div class="udtf-sub">Tu es sur le profil de '+esc(prenom(me))+'.</div><div style="margin-top:6px">';
+  for(var i=0;i<membres.length;i++){
+    var l=ligne(membres[i],me.id);
+    if(membres[i].id===me.id)l=l.replace('class="udtf-row"','class="udtf-row ici"');
+    html+=l;
+  }
+  html+='</div><button type="button" class="udtf-moi" data-udtf-profil="1">Voir le profil de '+esc(prenom(me))+'</button></div>';
+  var o=document.createElement('div');o.id='udtf-ov';o.className='udtf-ov';o.innerHTML=html;
+  o.addEventListener('click',function(e){if(e.target===o)fermerSelecteur();});
+  document.body.appendChild(o);
+}
+/* L'avatar ouvre le sélecteur dès qu'il y a une famille (sinon : page Profil, comme avant). */
+document.addEventListener('click',function(e){
+  if(!e.target.closest||!aFamille())return;
+  var av=e.target.closest('#avatar-btn,#wellness-avatar'); if(!av)return;
+  e.preventDefault();e.stopPropagation();
+  ouvrirSelecteur();
+},true);
 
 /* ---------- Section « Ma famille » ---------- */
 function ligne(p,moi){
@@ -192,6 +244,7 @@ document.addEventListener('click',function(e){
   if(!e.target.closest)return;
   var t;
   if((t=e.target.closest('[data-udtf-go]'))){basculer(t.getAttribute('data-udtf-go'),t);return;}
+  if((t=e.target.closest('.udtf-sh .udtf-row:not(.ici)'))){var g=t.querySelector('[data-udtf-go]');if(g)basculer(g.getAttribute('data-udtf-go'),g);return;}
   if(e.target.closest('[data-udtf-add]')){formulaire();return;}
   if((t=e.target.closest('[data-udtf-g]'))){
     var s=t.parentNode.querySelectorAll('[data-udtf-g]');
@@ -200,13 +253,15 @@ document.addEventListener('click',function(e){
   }
   if((t=e.target.closest('[data-udtf-ok]'))){envoyer(t);return;}
   if(e.target.closest('[data-udtf-ko]')){rendre();return;}
+  if(e.target.closest('[data-udtf-profil]')){fermerSelecteur();if(typeof goPage==='function')goPage('profil');return;}
 });
 
 /* ---------- Démarrage : attendre le profil ---------- */
 async function demarrer(){
   if(CHARGE)return; CHARGE=true;
   try{await chargerFamille();}catch(e){if(window.console)console.warn('[famille]',e);}
-  style();bandeau();rendre();
+  style();reperes();rendre();
+  var v=document.getElementById('udtf-ban');if(v)v.remove();
 }
 var n=0, iv=setInterval(function(){
   var me=prof();
