@@ -238,9 +238,10 @@ td{padding:12px;border-bottom:1px solid var(--line);vertical-align:middle;white-
 .sbtn{font-size:13px;color:var(--muted);border-bottom:1px solid var(--line2)}
 .sbtn:hover{color:var(--text)}
 .status{font-size:13px}
-.status.new{color:var(--accent)}
-.status.prep{color:var(--text)}
-.status.done{color:var(--faint)}
+.status.st-new{color:var(--accent)}
+.status.st-prep{color:var(--text)}
+.status.st-done{color:var(--faint)}
+.opt-txt.out{color:var(--faint);text-decoration:line-through;pointer-events:none;border-color:var(--line)}
 .foot-note{font-size:13px;color:var(--faint);padding:18px 0 70px}
 
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:#161616;font-size:14px;padding:10px 16px;border-radius:3px;z-index:100;opacity:0;transition:opacity .2s;pointer-events:none}
@@ -338,7 +339,7 @@ td{padding:12px;border-bottom:1px solid var(--line);vertical-align:middle;white-
 
     <div class="info-line">
       <span>Retrait gratuit à la salle, 55 rue de Dole, Besançon</span>
-      <span>Livraison en France</span>
+      <span>Livraison 6 €, offerte dès 100 € d'achat</span>
       <span>Paiement sécurisé par SumUp</span>
     </div>
   </div>
@@ -462,7 +463,7 @@ td{padding:12px;border-bottom:1px solid var(--line);vertical-align:middle;white-
       <button data-t="quotes">Devis pro</button>
     </div>
     <div class="tbl" id="tbl"></div>
-    <p class="foot-note">Aperçu : les stocks sont fictifs ; les − / + les changent réellement dans la maquette. Une commande payée sur SumUp retire le stock automatiquement ; « Vente en salle » sert aux ventes au terminal. Les produits en précommande n'ont pas de limite de stock : l'admin liste les quantités à commander au fournisseur.</p>
+    <p class="foot-note">Aperçu : les stocks sont fictifs ; les − / + les changent réellement dans la maquette. Une commande payée sur SumUp retire le stock automatiquement ; « Vente en salle » enregistre une vente encaissée au terminal et retire la pièce du stock ; elle apparaît aussi dans l'onglet Commandes. Les produits en précommande n'ont pas de limite de stock : l'admin liste les quantités à commander au fournisseur.</p>
   </div>
 </div>
 
@@ -598,6 +599,8 @@ function addToCart(id,color,size,img){
 }
 function upd(){$('#cartCount').textContent=CART.reduce(function(a,i){return a+i.q;},0);}
 function subtotal(){return CART.reduce(function(a,i){return a+byId(i.id).price*i.q;},0);}
+var SHIP=6,FREE=100;
+function shipping(){return delivery==='poste'&&subtotal()<FREE?SHIP:0;}
 function openCart(){$('#modal').classList.remove('open');renderCart();$('#ov').classList.add('open');$('#drawer').classList.add('open');}
 function desc(i){return (i.color?i.color+' · ':'')+i.size;}
 function renderCart(){
@@ -605,14 +608,15 @@ function renderCart(){
   $('#dbody').innerHTML=CART.map(function(i,k){var p=byId(i.id);
     return '<div class="line-it"><div class="th"><img src="'+src(i.img)+'" alt=""></div><div>'+p.name+'<small>'+desc(i)+(p.pre?' · précommande':'')+'</small><div class="q"><button data-k="'+k+'" data-d="-1">−</button>'+i.q+'<button data-k="'+k+'" data-d="1">+</button></div></div><div>'+eur(p.price*i.q)+'</div></div>';}).join('')+
     '<div style="margin-top:10px"><label class="radio"><input type="radio" name="dl" value="salle"'+(delivery==='salle'?' checked':'')+'><span>Retrait à la salle<small>Gratuit · 55 rue de Dole, Besançon</small></span></label>'+
-    '<label class="radio"><input type="radio" name="dl" value="poste"'+(delivery==='poste'?' checked':'')+'><span>Livraison<small>Tarif à définir (6 € dans la maquette)</small></span></label></div>';
-  var ship=delivery==='poste'?6:0;
-  $('#dfoot').innerHTML='<div class="sum"><span>Sous-total</span><span>'+eur(subtotal())+'</span></div><div class="sum"><span>'+(ship?'Livraison':'Retrait')+'</span><span>'+(ship?eur(ship):'Gratuit')+'</span></div><div class="sum t"><span>Total</span><span>'+eur(subtotal()+ship)+'</span></div><button class="btn block" onclick="checkout()">Commander</button><div class="secure">Paiement sécurisé sur la page SumUp</div>';
+    '<label class="radio"><input type="radio" name="dl" value="poste"'+(delivery==='poste'?' checked':'')+'><span>Livraison à domicile<small>'+(subtotal()>=FREE?'Offerte, votre commande atteint 100 €':'6,00 € · offerte dès 100 € d’achat')+'</small></span></label></div>'+
+    (delivery==='poste'&&subtotal()<FREE?'<p class="muted" style="font-size:13px;margin-top:12px">Plus que '+eur(FREE-subtotal())+' pour la livraison offerte.</p>':'');
+  var ship=shipping();
+  $('#dfoot').innerHTML='<div class="sum"><span>Sous-total</span><span>'+eur(subtotal())+'</span></div><div class="sum"><span>'+(delivery==='poste'?'Livraison':'Retrait à la salle')+'</span><span>'+(ship?eur(ship):(delivery==='poste'?'Offerte':'Gratuit'))+'</span></div><div class="sum t"><span>Total</span><span>'+eur(subtotal()+ship)+'</span></div><button class="btn block" onclick="checkout()">Commander</button><div class="secure">Paiement sécurisé sur la page SumUp</div>';
   $$('#dbody .q button').forEach(function(b){b.onclick=function(){var i=CART[+b.dataset.k],p=byId(i.id),d=+b.dataset.d;if(d>0&&inCart(i.id,i.size)>=p.stock[i.size]){toast('Plus de stock dans cette taille');return;}i.q+=d;if(i.q<=0)CART.splice(+b.dataset.k,1);upd();renderCart();};});
   $$('#dbody input[name=dl]').forEach(function(r){r.onchange=function(){delivery=r.value;renderCart();};});
 }
 function checkout(){
-  var tot=subtotal()+(delivery==='poste'?6:0);
+  var tot=subtotal()+shipping();
   $('#dbody').innerHTML='<div style="display:flex;flex-direction:column;gap:14px;padding-top:16px"><div class="f"><label>Nom</label><input value="Camille Exemple"></div><div class="f"><label>Email</label><input value="camille@exemple.fr"></div>'+(delivery==='poste'?'<div class="f"><label>Adresse</label><input></div>':'')+'<div class="f"><label>Téléphone</label><input></div></div>';
   $('#dfoot').innerHTML='<div class="sum t"><span>Total</span><span>'+eur(tot)+'</span></div><button class="btn block" onclick="pay('+tot+')">Payer avec SumUp</button><div class="secure">Vous allez être redirigé vers SumUp.</div>';
 }
@@ -654,14 +658,36 @@ function renderAdmin(){
       var cells=p.pre?'<span class="muted" style="font-size:13px">Précommande, sans limite de stock</span>':'<div class="stk">'+Object.keys(p.stock).map(function(s){var q=p.stock[s];return '<div class="sz'+(q===0?' zero':q<=2?' low':'')+'">'+s.replace(' ans',' a').replace('Smarter Harder','S/H').replace('Noir Upside Down','Noir')+'<div class="ctl"><button data-p="'+i+'" data-s="'+s+'" data-d="-1">−</button><span>'+q+'</span><button data-p="'+i+'" data-s="'+s+'" data-d="1">+</button></div></div>';}).join('')+'</div>';
       return '<tr><td>'+p.name+'</td><td>'+eur(p.price)+'</td><td>'+cells+'</td><td>'+(p.pre?'—':total(p))+'</td><td><button class="sw'+(p.vis?' on':'')+'" data-v="'+i+'" aria-label="En ligne"></button></td><td>'+(p.pre?'':'<button class="sbtn" data-sale="'+i+'">Vente en salle</button>')+'</td></tr>';}).join('')+'</tbody></table>';
   }else if(tab==='orders'){
-    h='<table><thead><tr><th>N°</th><th>Date</th><th>Client</th><th>Articles</th><th>Total</th><th>Réception</th><th>Statut</th></tr></thead><tbody>'+ORDERS.map(function(o){return '<tr><td>'+o.n+'</td><td>'+o.d+'</td><td>'+o.who+'</td><td style="white-space:normal;min-width:220px">'+o.items+'</td><td>'+eur(o.tot)+'</td><td>'+o.mode+'</td><td class="status '+o.st[0]+'">'+o.st[1]+'</td></tr>';}).join('')+'</tbody></table>';
+    h='<table><thead><tr><th>N°</th><th>Date</th><th>Client</th><th>Articles</th><th>Total</th><th>Réception</th><th>Statut</th></tr></thead><tbody>'+ORDERS.map(function(o){return '<tr><td>'+o.n+'</td><td>'+o.d+'</td><td>'+o.who+'</td><td style="white-space:normal;min-width:220px">'+o.items+'</td><td>'+eur(o.tot)+'</td><td>'+o.mode+'</td><td class="status st-'+o.st[0]+'">'+o.st[1]+'</td></tr>';}).join('')+'</tbody></table>';
   }else{
-    h='<table><thead><tr><th>Date</th><th>Structure</th><th>Demande</th><th>Technique</th><th>Statut</th></tr></thead><tbody>'+QUOTES.map(function(q){return '<tr><td>'+q.d+'</td><td>'+q.who+'</td><td style="white-space:normal">'+q.what+'</td><td>'+q.tech+'</td><td class="status '+q.st[0]+'">'+q.st[1]+'</td></tr>';}).join('')+'</tbody></table>';
+    h='<table><thead><tr><th>Date</th><th>Structure</th><th>Demande</th><th>Technique</th><th>Statut</th></tr></thead><tbody>'+QUOTES.map(function(q){return '<tr><td>'+q.d+'</td><td>'+q.who+'</td><td style="white-space:normal">'+q.what+'</td><td>'+q.tech+'</td><td class="status st-'+q.st[0]+'">'+q.st[1]+'</td></tr>';}).join('')+'</tbody></table>';
   }
   $('#tbl').innerHTML=h;
   $$('#tbl .ctl button').forEach(function(b){b.onclick=function(){var p=P[+b.dataset.p];p.stock[b.dataset.s]=Math.max(0,p.stock[b.dataset.s]+(+b.dataset.d));renderAdmin();renderGrid();};});
   $$('#tbl .sw').forEach(function(b){b.onclick=function(){var p=P[+b.dataset.v];p.vis=!p.vis;renderAdmin();renderGrid();};});
-  $$('#tbl [data-sale]').forEach(function(b){b.onclick=function(){toast('Maquette : choisir la taille vendue, le stock baisse de 1');};});
+  $$('#tbl [data-sale]').forEach(function(b){b.onclick=function(){openSale(+b.dataset.sale);};});
+}
+
+/* vente en salle (terminal SumUp) : on choisit la taille et la quantité, le stock baisse */
+var sale={};
+function openSale(i){sale={i:i,size:null,q:1};drawSale();$('#ov').classList.add('open');$('#modal').classList.add('open');}
+function drawSale(){
+  var p=P[sale.i],max=sale.size?p.stock[sale.size]:0;
+  $('#modal').innerHTML='<div class="pm-info" style="position:relative;max-width:520px;margin:0 auto"><button class="close" onclick="closeAll()" aria-label="Fermer">×</button>'+
+   '<div class="label">Vente en salle</div><h3>'+p.name+'</h3>'+
+   '<p class="muted" style="font-size:14px;margin-top:-8px">Pour une vente encaissée au terminal SumUp : le stock du site baisse tout de suite.</p>'+
+   '<div><div class="muted" style="font-size:13px;margin-bottom:8px">Taille vendue (stock)</div><div class="opts">'+Object.keys(p.stock).map(function(s){return '<button class="opt-txt'+(p.stock[s]===0?' out':'')+(sale.size===s?' on':'')+'" data-ss="'+s+'">'+s+' <span style="opacity:.55">'+p.stock[s]+'</span></button>';}).join('')+'</div></div>'+
+   '<div><div class="muted" style="font-size:13px;margin-bottom:8px">Quantité</div><div class="q" style="font-size:16px;color:var(--text)"><button id="qm">−</button>'+sale.q+'<button id="qp">+</button></div></div>'+
+   '<div class="f"><label>Paiement</label><select><option>Carte (terminal SumUp)</option><option>Espèces</option></select></div>'+
+   '<button class="btn block" id="saleOk"'+(sale.size?'':' disabled')+'>Enregistrer la vente'+(sale.size?' · '+eur(p.price*sale.q):'')+'</button></div>';
+  $$('#modal [data-ss]').forEach(function(b){b.onclick=function(){sale.size=b.dataset.ss;sale.q=1;drawSale();};});
+  $('#qm').onclick=function(){if(sale.q>1){sale.q--;drawSale();}};
+  $('#qp').onclick=function(){if(sale.size&&sale.q<max){sale.q++;drawSale();}};
+  $('#saleOk').onclick=function(){
+    p.stock[sale.size]-=sale.q;
+    ORDERS.unshift({n:'Salle',d:'À l’instant',who:'Vente en salle',items:p.name+' '+sale.size+(sale.q>1?' ×'+sale.q:''),tot:p.price*sale.q,mode:'En salle',st:['done','Encaissée']});
+    closeAll();renderAdmin();renderGrid();toast('Vente enregistrée : '+p.name+' '+sale.size+', stock mis à jour');
+  };
 }
 
 renderFilters();renderGrid();
