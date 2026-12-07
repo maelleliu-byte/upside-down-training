@@ -4,7 +4,7 @@
  * · Page Profil : section « Ma famille » (enfants, statut, ajout, bascule).
  * · Bascule rapide : un appui sur l'avatar (en haut à droite) ouvre le
  *   sélecteur de profils. Sur le profil d'un enfant, l'avatar porte un
- *   anneau + pastille et l'onglet « Profil » affiche son prénom (plus de
+ *   anneau + pastille, une étiquette avec son prénom le précède, et l'onglet « Profil » affiche son prénom (plus de
  *   bandeau qui masquait la barre du haut).
  * · La bascule passe par /.netlify/functions/family (action switch) qui
  *   vérifie le lien de parenté puis renvoie un token de connexion.
@@ -100,6 +100,7 @@ function style(){
   '.avatar-btn.udtf-kid{position:relative;border:2px solid var(--accent);box-shadow:0 0 0 2px rgba(0,0,0,.6)}'+
   '.avatar-btn.udtf-fam{position:relative}'+
   '.avatar-btn.udtf-fam::after{content:"⇄";position:absolute;right:-4px;bottom:-4px;width:16px;height:16px;border-radius:50%;background:var(--accent);color:#000;font-size:10px;font-weight:900;line-height:16px;text-align:center;border:1.5px solid var(--black,#0a0a0a)}'+
+  '.udtf-tag{font:inherit;flex:0 0 auto;max-width:72px;padding:5px 8px;border-radius:999px;border:1px solid var(--accent);background:transparent;color:var(--accent);font-size:11px;font-weight:800;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}'+
   '.nav-btn.udtf-kidnav .nav-label{color:var(--accent);font-weight:800}'+
   '.udtf-ov{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}'+
   '.udtf-sh{width:100%;max-width:430px;background:var(--card);border:1px solid var(--border);border-bottom:0;border-radius:16px 16px 0 0;padding:16px 18px calc(16px + var(--safe-bottom,0px))}'+
@@ -119,6 +120,19 @@ function reperes(){
     el.classList.toggle('udtf-kid',kid);
     el.classList.toggle('udtf-fam',fam);
     if(fam)el.title='Changer de profil';
+  });
+  /* Étiquette avec le prénom de l'enfant, juste avant l'avatar. */
+  AVATARS.forEach(function(id){
+    var el=document.getElementById(id); if(!el||!el.parentNode)return;
+    var tag=document.getElementById('udtf-tag-'+id);
+    if(!kid){if(tag)tag.remove();return;}
+    if(!tag){
+      tag=document.createElement('button');tag.type='button';tag.id='udtf-tag-'+id;tag.className='udtf-tag';
+      tag.title='Changer de profil';
+      tag.addEventListener('click',function(e){e.stopPropagation();ouvrirSelecteur();});
+      el.parentNode.insertBefore(tag,el);
+    }
+    tag.textContent=prenom(me);
   });
   var nb=document.querySelector('.nav-btn[data-page="profil"]');
   if(nb){
