@@ -276,6 +276,7 @@ td{padding:12px;border-bottom:1px solid var(--line);vertical-align:middle;white-
 .optgroup{font-size:12px;color:var(--faint);margin:10px 0 6px}
 .opt-txt{padding:8px 12px;border:1px solid var(--line2);border-radius:3px;font-size:14px}
 .opt-txt.on{background:var(--text);color:#161616;border-color:var(--text)}
+.opt-s.soon,.opt-txt.soon{color:var(--faint);pointer-events:none;border-color:var(--line)}
 .pre{font-size:13px;color:var(--text);border-left:2px solid var(--accent);padding-left:10px}
 .line-it .th{background:#e9e9e6;overflow:hidden}
 .line-it .th img{width:100%;height:100%;object-fit:cover}
@@ -325,9 +326,9 @@ td{padding:12px;border-bottom:1px solid var(--line);vertical-align:middle;white-
 
     <div class="winter">
       <div>
-        <div class="label">Collection hiver · édition limitée</div>
+        <div class="label">Collection hiver · bientôt en stock</div>
         <h2 style="margin-top:8px;font-size:26px">Legging, brassière, hoodie, short</h2>
-        <p>Des pièces stretch pensées pour les WODs : squat proof, coupe deep squat, coloris violet, bleu et marron.</p>
+        <p>Des pièces stretch pensées pour les WODs : squat proof, coupe deep squat, coloris violet, bleu et marron. Les précommandes sont terminées : les pièces arrivent bientôt en stock.</p>
         <button class="tlink" onclick="setFilter('hiver')">Voir la collection hiver →</button>
       </div>
       <div class="pics">
@@ -463,7 +464,7 @@ td{padding:12px;border-bottom:1px solid var(--line);vertical-align:middle;white-
       <button data-t="quotes">Devis pro</button>
     </div>
     <div class="tbl" id="tbl"></div>
-    <p class="foot-note">Aperçu : les stocks sont fictifs ; les − / + les changent réellement dans la maquette. Une commande payée sur SumUp retire le stock automatiquement ; « Vente en salle » enregistre une vente encaissée au terminal et retire la pièce du stock ; elle apparaît aussi dans l'onglet Commandes. Les produits en précommande n'ont pas de limite de stock : l'admin liste les quantités à commander au fournisseur.</p>
+    <p class="foot-note">Aperçu : les stocks sont fictifs ; les − / + les changent réellement dans la maquette. Une commande payée sur SumUp retire le stock automatiquement ; « Vente en salle » enregistre une vente encaissée au terminal et retire la pièce du stock ; elle apparaît aussi dans l'onglet Commandes. La collection hiver est en attente de réception : « Réceptionner » saisit les quantités reçues et remet les produits en vente.</p>
   </div>
 </div>
 
@@ -514,7 +515,7 @@ var P=[
    desc:['Vendus par paire','Modèles SMARTER / HARDER ou noir UPSIDE DOWN']}
 ];
 /* stocks fictifs, déterministes */
-P.forEach(function(p,i){p.vis=true;p.stock={};var all=p.sizes.concat(p.kids||[]);all.forEach(function(s,j){p.stock[s]=p.pre?99:((i*7+j*5)%9);});});
+P.forEach(function(p,i){p.vis=true;p.stock={};var all=p.sizes.concat(p.kids||[]);all.forEach(function(s,j){p.stock[s]=p.pre?0:((i*7+j*5)%9);});});
 var CATS=[['all','Tout'],['tshirt','T-shirts'],['hiver','Collection hiver'],['acc','Accessoires']];
 var ORDERS=[
   {n:'UDT-0047',d:'Aujourd’hui',who:'Camille R.',items:'T-shirt SPICY M, Poignets Smarter Harder',tot:47.9,mode:'Retrait',st:['new','Payée, à préparer']},
@@ -549,7 +550,8 @@ function renderFilters(){
   $$('#filters button').forEach(function(b){b.onclick=function(){filter=b.dataset.f;renderFilters();renderGrid();};});
 }
 function subOf(p){
-  if(!p.pre&&total(p)===0)return 'Épuisé';
+  if(p.pre)return 'Précommandes terminées';
+  if(total(p)===0)return 'Épuisé';
   if(p.colors)return p.colors.length+' coloris';
   if(p.kids)return 'Adulte et enfant';
   return p.cat==='acc'?(p.id==='poignets'?'2 modèles':'Tailles '+p.sizes.join(', ')):'Tailles '+p.sizes[0]+' à '+p.sizes[p.sizes.length-1];
@@ -557,7 +559,7 @@ function subOf(p){
 function renderGrid(){
   $('#grid').innerHTML=P.filter(function(p){return p.vis&&(filter==='all'||p.cat===filter);}).map(function(p){
     var sold=!p.pre&&total(p)===0;
-    return '<button class="item'+(sold?' sold':'')+'" data-id="'+p.id+'"><div class="img">'+(p.pre?'<span class="tagline">Précommande</span>':'')+
+    return '<button class="item'+(sold?' sold':'')+'" data-id="'+p.id+'"><div class="img">'+(p.pre?'<span class="tagline">Bientôt en stock</span>':'')+
       '<img src="'+src(p.imgs[0])+'" alt="'+p.name+'" loading="lazy">'+(p.imgs[1]?'<img class="alt" src="'+src(p.imgs[1])+'" alt="" loading="lazy">':'')+'</div>'+
       '<div class="meta"><span class="n">'+p.name+'</span><span class="p">'+eur(p.price)+'</span></div><div class="sub">'+subOf(p)+'</div></button>';
   }).join('');
@@ -566,22 +568,22 @@ function renderGrid(){
 
 var cur={};
 function openProduct(id){var p=byId(id);cur={id:id,color:p.colors?p.colors[0][0]:null,size:null,img:p.imgs[0]};drawProduct();$('#ov').classList.add('open');$('#modal').classList.add('open');}
-function sizeBtns(p,list){return list.map(function(s){return '<button class="'+(s.length>4?'opt-txt':'opt-s')+(p.stock[s]===0?' out':'')+(cur.size===s?' on':'')+'" data-s="'+s+'">'+s+'</button>';}).join('');}
+function sizeBtns(p,list){return list.map(function(s){return '<button class="'+(s.length>4?'opt-txt':'opt-s')+(p.pre?' soon':(p.stock[s]===0?' out':''))+(cur.size===s?' on':'')+'" data-s="'+s+'">'+s+'</button>';}).join('');}
 function drawProduct(){
   var p=byId(cur.id),q=cur.size?p.stock[cur.size]:null,note='';
-  if(p.pre)note=cur.size?'Précommande : expédition ou retrait dès réception de la collection.':'';
+  if(p.pre)note='';
   else if(total(p)===0)note='Épuisé pour le moment.';
   else if(cur.size)note=q<=3?'Plus que '+q+' en stock dans cette taille.':'En stock.';
   var label=p.id==='poignets'?'Modèle':'Taille';
   $('#modal').innerHTML='<div class="pm"><button class="close" onclick="closeAll()" aria-label="Fermer">×</button>'+
    '<div class="img"><img src="'+src(cur.img)+'" alt="'+p.name+'">'+(p.imgs.length>1?'<div class="thumbs">'+p.imgs.map(function(k){return '<button class="'+(k===cur.img?'on':'')+'" data-i="'+k+'" style="background-image:url('+src(k)+')" aria-label="Photo"></button>';}).join('')+'</div>':'')+'</div>'+
    '<div class="pm-info"><h3>'+p.name+'</h3><div class="pm-price">'+eur(p.price)+'</div>'+
-   (p.pre?'<div class="pre">Précommande · collection hiver en édition limitée</div>':'')+
+   (p.pre?'<div class="pre">Les précommandes sont terminées. La collection arrive bientôt en stock : elle sera disponible ici dès réception.</div>':'')+
    (p.colors?'<div><div class="muted" style="font-size:13px;margin-bottom:8px">Coloris : '+cur.color+'</div><div class="opts">'+p.colors.map(function(c){return '<button class="opt-txt'+(c[0]===cur.color?' on':'')+'" data-c="'+c[0]+'">'+c[0]+'</button>';}).join('')+'</div></div>':'')+
    '<div><div class="muted" style="font-size:13px;margin-bottom:8px">'+label+'</div>'+(p.kids?'<div class="optgroup">Adulte</div>':'')+'<div class="opts">'+sizeBtns(p,p.sizes)+'</div>'+
    (p.kids?'<div class="optgroup">Enfant</div><div class="opts">'+sizeBtns(p,p.kids)+'</div>':'')+'</div>'+
    '<div class="note">'+note+'</div>'+
-   '<button class="btn block" id="add"'+(cur.size?'':' disabled')+'>'+(p.pre?'Précommander':'Ajouter au panier')+'</button>'+
+   '<button class="btn block" id="add"'+(cur.size&&!p.pre?'':' disabled')+'>'+(p.pre?'Bientôt disponible':'Ajouter au panier')+'</button>'+
    '<div class="desc"><ul>'+p.desc.map(function(d){return '<li>'+d+'</li>';}).join('')+'</ul></div></div></div>';
   $$('#modal [data-s]').forEach(function(b){b.onclick=function(){cur.size=b.dataset.s;drawProduct();};});
   $$('#modal [data-c]').forEach(function(b){b.onclick=function(){cur.color=b.dataset.c;var c=p.colors.filter(function(x){return x[0]===cur.color;})[0];cur.img=c[1];drawProduct();};});
@@ -655,8 +657,8 @@ function renderAdmin(){
   var h;
   if(tab==='stock'){
     h='<table><thead><tr><th>Produit</th><th>Prix</th><th>Stock par taille</th><th>Total</th><th>En ligne</th><th></th></tr></thead><tbody>'+P.map(function(p,i){
-      var cells=p.pre?'<span class="muted" style="font-size:13px">Précommande, sans limite de stock</span>':'<div class="stk">'+Object.keys(p.stock).map(function(s){var q=p.stock[s];return '<div class="sz'+(q===0?' zero':q<=2?' low':'')+'">'+s.replace(' ans',' a').replace('Smarter Harder','S/H').replace('Noir Upside Down','Noir')+'<div class="ctl"><button data-p="'+i+'" data-s="'+s+'" data-d="-1">−</button><span>'+q+'</span><button data-p="'+i+'" data-s="'+s+'" data-d="1">+</button></div></div>';}).join('')+'</div>';
-      return '<tr><td>'+p.name+'</td><td>'+eur(p.price)+'</td><td>'+cells+'</td><td>'+(p.pre?'—':total(p))+'</td><td><button class="sw'+(p.vis?' on':'')+'" data-v="'+i+'" aria-label="En ligne"></button></td><td>'+(p.pre?'':'<button class="sbtn" data-sale="'+i+'">Vente en salle</button>')+'</td></tr>';}).join('')+'</tbody></table>';
+      var cells=p.pre?'<span class="muted" style="font-size:13px">Précommandes closes · en attente de réception</span>':'<div class="stk">'+Object.keys(p.stock).map(function(s){var q=p.stock[s];return '<div class="sz'+(q===0?' zero':q<=2?' low':'')+'">'+s.replace(' ans',' a').replace('Smarter Harder','S/H').replace('Noir Upside Down','Noir')+'<div class="ctl"><button data-p="'+i+'" data-s="'+s+'" data-d="-1">−</button><span>'+q+'</span><button data-p="'+i+'" data-s="'+s+'" data-d="1">+</button></div></div>';}).join('')+'</div>';
+      return '<tr><td>'+p.name+'</td><td>'+eur(p.price)+'</td><td>'+cells+'</td><td>'+(p.pre?'—':total(p))+'</td><td><button class="sw'+(p.vis?' on':'')+'" data-v="'+i+'" aria-label="En ligne"></button></td><td>'+(p.pre?'<button class="sbtn" data-recv="'+i+'">Réceptionner</button>':'<button class="sbtn" data-sale="'+i+'">Vente en salle</button>')+'</td></tr>';}).join('')+'</tbody></table>';
   }else if(tab==='orders'){
     h='<table><thead><tr><th>N°</th><th>Date</th><th>Client</th><th>Articles</th><th>Total</th><th>Réception</th><th>Statut</th></tr></thead><tbody>'+ORDERS.map(function(o){return '<tr><td>'+o.n+'</td><td>'+o.d+'</td><td>'+o.who+'</td><td style="white-space:normal;min-width:220px">'+o.items+'</td><td>'+eur(o.tot)+'</td><td>'+o.mode+'</td><td class="status st-'+o.st[0]+'">'+o.st[1]+'</td></tr>';}).join('')+'</tbody></table>';
   }else{
@@ -666,6 +668,7 @@ function renderAdmin(){
   $$('#tbl .ctl button').forEach(function(b){b.onclick=function(){var p=P[+b.dataset.p];p.stock[b.dataset.s]=Math.max(0,p.stock[b.dataset.s]+(+b.dataset.d));renderAdmin();renderGrid();};});
   $$('#tbl .sw').forEach(function(b){b.onclick=function(){var p=P[+b.dataset.v];p.vis=!p.vis;renderAdmin();renderGrid();};});
   $$('#tbl [data-sale]').forEach(function(b){b.onclick=function(){openSale(+b.dataset.sale);};});
+  $$('#tbl [data-recv]').forEach(function(b){b.onclick=function(){openRecv(+b.dataset.recv);};});
 }
 
 /* vente en salle (terminal SumUp) : on choisit la taille et la quantité, le stock baisse */
@@ -687,6 +690,22 @@ function drawSale(){
     p.stock[sale.size]-=sale.q;
     ORDERS.unshift({n:'Salle',d:'À l’instant',who:'Vente en salle',items:p.name+' '+sale.size+(sale.q>1?' ×'+sale.q:''),tot:p.price*sale.q,mode:'En salle',st:['done','Encaissée']});
     closeAll();renderAdmin();renderGrid();toast('Vente enregistrée : '+p.name+' '+sale.size+', stock mis à jour');
+  };
+}
+
+/* réception d'une commande fournisseur : on saisit les quantités reçues, le produit passe en stock et redevient commandable */
+function openRecv(i){
+  var p=P[i];
+  $('#modal').innerHTML='<div class="pm-info" style="position:relative;max-width:560px;margin:0 auto"><button class="close" onclick="closeAll()" aria-label="Fermer">×</button>'+
+   '<div class="label">Réception</div><h3>'+p.name+'</h3>'+
+   '<p class="muted" style="font-size:14px;margin-top:-8px">Saisis les quantités reçues. Le produit passe en stock et redevient commandable sur le site.</p>'+
+   (p.colors?'<p class="muted" style="font-size:13px;margin-top:-8px">Dans la vraie version : une ligne par coloris ('+p.colors.map(function(c){return c[0];}).join(', ')+').</p>':'')+
+   '<div style="display:flex;flex-direction:column">'+Object.keys(p.stock).map(function(s){return '<label style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px">'+s+'<input type="number" min="0" value="'+(5+s.length%3)+'" data-rs="'+s+'" style="font:inherit;width:90px;background:#F6F4E8;color:#161616;border:none;border-radius:3px;padding:7px 8px;text-align:right"></label>';}).join('')+'</div>'+
+   '<button class="btn block" id="recvOk">Passer en stock et remettre en vente</button></div>';
+  $('#ov').classList.add('open');$('#modal').classList.add('open');
+  $('#recvOk').onclick=function(){
+    $$('#modal [data-rs]').forEach(function(n){p.stock[n.dataset.rs]=Math.max(0,parseInt(n.value,10)||0);});
+    p.pre=false;closeAll();renderAdmin();renderGrid();toast(p.name+' : '+total(p)+' pièces en stock, en vente sur le site');
   };
 }
 
