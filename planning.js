@@ -891,8 +891,9 @@ function strengthSetSlots(s){
       continue;
     }
     if(cur&&!cur.label){
-      const m=l.match(/^(\d+(?:\/\d+)?)\s*(RM\b)?\s*([A-Za-zÀ-ÿ][^%@]*)/i);
-      if(m){cur.reps=m[1].includes('/')?'':m[1];
+      // « 3 BACK SQUAT », « 1.1 BENCH PRESS » (cluster), « 2+1 CLEAN », « 8/8 … »
+      const m=l.match(/^(\d+(?:\s*[.+\/]\s*\d+)*)\s*(RM\b)?\s*([A-Za-zÀ-ÿ][^%@]*)/i);
+      if(m){cur.reps=m[1].includes('/')?'':m[1].replace(/\s+/g,'');
         cur.label=m[3].replace(/\b(START|AT|FROM|TO|OR|RPE|\d+%).*$/i,'').replace(/\d+(?:[.,]\d+)?\s*$/,'').trim().toUpperCase().slice(0,32);}
     }
   }
@@ -985,7 +986,9 @@ async function submitScore(sessionId,scoreType,isStrength,sets,isMulti,isText,sc
       const raw=String(el.value||'').trim().replace(/\s*kg$/i,'');
       const kg=raw?parseFloat(raw.replace(',','.')):null;
       const rpe=parseFloat(document.getElementById(`rpe-${i}-${sessionId}`)?.value)||null;
-      const reps=parseInt(document.getElementById(`sreps-${i}-${sessionId}`)?.value,10)||null;
+      // reps : nombre, ou cluster / complexe gardé tel quel (« 1.1 », « 2+1 »)
+      const rr=String(document.getElementById(`sreps-${i}-${sessionId}`)?.value||'').trim().replace(/\s+/g,'');
+      const reps=/^\d+$/.test(rr)?parseInt(rr,10):(/^\d+(?:[.+]\d+)+$/.test(rr)?rr:null);
       if((kg==null||isNaN(kg))&&!rpe)return;
       const p=el.dataset.spart,lbl=el.dataset.plbl||('Partie '+(+p+1));
       if(!groups[p]){groups[p]={lbl,items:[]};order.push(p);}

@@ -140,7 +140,9 @@
     var dW = fv != null && lv != null ? lv - fv : null, dR = fR != null && lR != null ? lR - fR : null;
     if (str) {
       var mx = vv.length ? Math.max.apply(null, vv) : null, ton = 0;
-      sd.forEach(function (x) { if (x.value != null) ton += (+x.reps || 0) * +x.value; });
+      // reps « 1.1 » / « 2+1 » (cluster, complexe) : on additionne les répétitions
+      var nr = function (r) { return String(r == null ? '' : r).split(/[.+]/).reduce(function (a, b) { return a + (parseInt(b, 10) || 0); }, 0); };
+      sd.forEach(function (x) { if (x.value != null) ton += nr(x.reps) * +x.value; });
       var kS = '<div class="k">' +
         '<div><small>Charge max</small><b style="color:var(--accent)">' + (mx == null ? '–' : fr(mx) + ' kg') + '</b></div>' +
         '<div><small>Tonnage</small><b>' + (ton ? Math.round(ton) + ' kg' : '–') + '</b></div>' +
