@@ -1,0 +1,431 @@
+/* ============================================================
+   ADMIN → BOUTIQUE (merch du site upsidedown-training.fr/shop)
+   - Visible uniquement pour les admins Upside Down (role admin, sans studio).
+     La base le vérifie aussi (RLS + fonctions shop_*), le menu n'est qu'un confort.
+   - Stock : −/+ par taille, Vente en salle, Réceptionner (commande fournisseur),
+     statut En vente / Bientôt en stock / Masqué, fiche produit (textes, prix, photos, tailles).
+   - Commandes du site (payées sur SumUp) et ventes en salle, avec leur statut.
+   - Devis pro reçus depuis /pro, avec le logo joint.
+   ============================================================ */
+(function () {
+  if (window.__boutiqueAdmin) return;
+  window.__boutiqueAdmin = true;
+
+  var BTN_ID = 'bq-admin-tab-btn', PANEL_ID = 'bq-admin-panel';
+  var SITE = 'https://upsidedown-training.fr';
+  var CATS = [['tshirt', 'T-shirts'], ['hiver', 'Collection hiver'], ['acc', 'Accessoires'], ['autre', 'Autre']];
+  var STATUS = [['active', 'En vente'], ['coming_soon', 'Bientôt en stock'], ['hidden', 'Masqué']];
+  var OST = {
+    pending: ['Paiement en cours', 'wait'], paid: ['Payée · à préparer', 'new'], preparing: ['En préparation', 'prep'],
+    shipped: ['Envoyée', 'done'], ready: ['Prête au retrait', 'prep'], done: ['Remise', 'done'],
+    cancelled: ['Annulée', 'off'], failed: ['Paiement échoué', 'off'], expired: ['Paiement expiré', 'off']
+  };
+  var QST = { new: 'Nouveau', sent: 'Devis envoyé', accepted: 'Accepté', declined: 'Refusé' };
+
+  var tab = 'stock', P = [], O = [], Q = [], oFilter = 'todo', loading = false;
+
+  function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function eur(c) { return ((c || 0) / 100).toFixed(2).replace('.', ',') + ' €'; }
+  function prof() { try { return typeof currentProfile !== 'undefined' ? currentProfile : null; } catch (e) { return null; } }
+  function allowed() { var p = prof(); return !!(p && p.role === 'admin' && !p.studio_id); }
+  function client() { try { return typeof sb !== 'undefined' ? sb : null; } catch (e) { return null; } }
+  function panel() { return document.getElementById(PANEL_ID); }
+  function total(p) { return p.variants.reduce(function (a, v) { return a + v.stock; }, 0); }
+  function d8(s) { var d = new Date(s); return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); }
+  function short(s) { return String(s).replace(' ans', ' a').replace('Smarter Harder', 'S/H').replace('Noir Upside Down', 'Noir'); }
+  function toast(m, bad) {
+    var t = $('#bq-toast'); if (!t) { t = document.createElement('div'); t.id = 'bq-toast'; document.body.appendChild(t); }
+    t.textContent = m; t.className = 'on' + (bad ? ' bad' : ''); clearTimeout(t._t); t._t = setTimeout(function () { t.className = ''; }, 2800);
+  }
+  function fail(e) { console.error('[boutique]', e); toast((e && (e.message || e.error_description)) || 'Erreur, réessaie.', true); }
+
+  /* ---------- styles (charte v2 : fond gris, crème, teal) ---------- */
+  var css = [
+    '#' + PANEL_ID + '{color:#F6F4E8;font-family:Inter,system-ui,sans-serif;font-size:14px;padding-bottom:60px}',
+    '#' + PANEL_ID + ' .bq-head{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:10px;margin:6px 0 4px}',
+    '#' + PANEL_ID + ' .bq-head a{font-size:13px;color:rgba(246,244,232,.62)}',
+    '#' + PANEL_ID + ' .bq-stats{display:flex;gap:28px;flex-wrap:wrap;margin:12px 0 18px;color:rgba(246,244,232,.62);font-size:13px}',
+    '#' + PANEL_ID + ' .bq-stats b{display:block;font-family:"Space Grotesk",system-ui;font-size:24px;color:#F6F4E8}',
+    '#' + PANEL_ID + ' .bq-tabs{display:flex;gap:22px;border-bottom:1px solid rgba(246,244,232,.12);margin-bottom:16px;overflow-x:auto}',
+    '#' + PANEL_ID + ' .bq-tabs button{background:none;border:none;color:rgba(246,244,232,.62);font:600 14px "Space Grotesk",system-ui;padding:10px 0;border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer;white-space:nowrap}',
+    '#' + PANEL_ID + ' .bq-tabs button.on{color:#F6F4E8;border-bottom-color:#14A595}',
+    '#' + PANEL_ID + ' .bq-card{background:rgba(0,0,0,.34);border:1px solid rgba(246,244,232,.10);border-radius:10px;padding:14px 16px;margin-bottom:10px}',
+    '#' + PANEL_ID + ' .bq-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}',
+    '#' + PANEL_ID + ' .bq-th{width:46px;height:56px;border-radius:6px;background:#e9e9e6 center/cover;flex:none}',
+    '#' + PANEL_ID + ' .bq-name{font-weight:600;font-size:15px}',
+    '#' + PANEL_ID + ' .bq-sub{color:rgba(246,244,232,.55);font-size:12.5px}',
+    '#' + PANEL_ID + ' .bq-grow{flex:1;min-width:140px}',
+    '#' + PANEL_ID + ' .bq-stk{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}',
+    '#' + PANEL_ID + ' .bq-sz{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:62px;padding:6px 4px;border:1px solid rgba(246,244,232,.10);border-radius:8px;font-size:11.5px;color:rgba(246,244,232,.55)}',
+    '#' + PANEL_ID + ' .bq-sz .c{display:flex;align-items:center;gap:6px;font-size:15px;color:#F6F4E8;font-weight:600}',
+    '#' + PANEL_ID + ' .bq-sz button{background:none;border:none;color:rgba(246,244,232,.55);font-size:17px;width:22px;height:26px;cursor:pointer;border-radius:4px}',
+    '#' + PANEL_ID + ' .bq-sz button:hover{background:rgba(246,244,232,.08);color:#F6F4E8}',
+    '#' + PANEL_ID + ' .bq-sz.low .c span{color:#F58A1F}#' + PANEL_ID + ' .bq-sz.zero .c span{color:rgba(246,244,232,.35)}',
+    '#' + PANEL_ID + ' .bq-col{font-size:12px;color:rgba(246,244,232,.55);margin:12px 0 -4px}',
+    '#' + PANEL_ID + ' .bq-btn{background:#0F8F80;color:#fff;border:none;border-radius:6px;padding:9px 14px;font:700 13px "Space Grotesk",system-ui;cursor:pointer}',
+    '#' + PANEL_ID + ' .bq-btn:hover{background:#14A595}#' + PANEL_ID + ' .bq-btn[disabled]{opacity:.4;pointer-events:none}',
+    '#' + PANEL_ID + ' .bq-ln{background:none;border:1px solid rgba(246,244,232,.2);color:#F6F4E8;border-radius:6px;padding:8px 12px;font:600 13px "Space Grotesk",system-ui;cursor:pointer}',
+    '#' + PANEL_ID + ' .bq-ln:hover{border-color:#F6F4E8}',
+    '#' + PANEL_ID + ' select,#bq-modal select,#bq-modal input,#bq-modal textarea,#' + PANEL_ID + ' input{font:inherit;font-size:14px;background:#F6F4E8;color:#161616;border:1px solid transparent;border-radius:6px;padding:8px 10px}',
+    '#' + PANEL_ID + ' .bq-pill{font-size:12px;font-weight:600;padding:3px 8px;border-radius:20px;background:rgba(246,244,232,.08)}',
+    '#' + PANEL_ID + ' .bq-pill.new{background:#14A595;color:#fff}#' + PANEL_ID + ' .bq-pill.prep{background:rgba(246,244,232,.85);color:#161616}',
+    '#' + PANEL_ID + ' .bq-pill.off{opacity:.5}#' + PANEL_ID + ' .bq-pill.warn{background:#F58A1F;color:#161616}',
+    '#' + PANEL_ID + ' .bq-chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}',
+    '#' + PANEL_ID + ' .bq-chips button{background:rgba(246,244,232,.07);border:none;color:rgba(246,244,232,.7);border-radius:20px;padding:6px 12px;font-size:13px;cursor:pointer}',
+    '#' + PANEL_ID + ' .bq-chips button.on{background:#F6F4E8;color:#161616}',
+    '#' + PANEL_ID + ' .bq-items{margin:8px 0;color:rgba(246,244,232,.85)}',
+    '#' + PANEL_ID + ' .bq-empty{color:rgba(246,244,232,.55);padding:30px 0;text-align:center}',
+    '#' + PANEL_ID + ' a{color:#F6F4E8}',
+    '#bq-ov{position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:9998;display:none}#bq-ov.on{display:block}',
+    '#bq-modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,94vw);max-height:90vh;overflow:auto;background:#1a1a1a;color:#F6F4E8;border-radius:12px;z-index:9999;padding:24px 22px;display:none;font-family:Inter,system-ui,sans-serif;font-size:14px}',
+    '#bq-modal.on{display:block}',
+    '#bq-modal h3{font:700 20px "Space Grotesk",system-ui;margin:2px 0 6px;padding-right:30px}',
+    '#bq-modal .lbl{font:500 11px "Space Grotesk",system-ui;letter-spacing:.14em;text-transform:uppercase;color:rgba(246,244,232,.55)}',
+    '#bq-modal .x{position:absolute;top:12px;right:12px;background:none;border:none;color:rgba(246,244,232,.6);font-size:24px;cursor:pointer;width:36px;height:36px}',
+    '#bq-modal .f{display:flex;flex-direction:column;gap:5px;margin-top:12px}#bq-modal .f label{font-size:12.5px;color:rgba(246,244,232,.62)}',
+    '#bq-modal .f2{display:grid;grid-template-columns:1fr 1fr;gap:10px}',
+    '#bq-modal .opts{display:flex;gap:6px;flex-wrap:wrap}',
+    '#bq-modal .opt{background:none;border:1px solid rgba(246,244,232,.2);color:#F6F4E8;border-radius:6px;padding:8px 11px;font-size:14px;cursor:pointer}',
+    '#bq-modal .opt.on{background:#F6F4E8;color:#161616}#bq-modal .opt.out{opacity:.35;pointer-events:none}',
+    '#bq-modal .opt small{opacity:.6;margin-left:4px}',
+    '#bq-modal .rl{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid rgba(246,244,232,.1)}',
+    '#bq-modal .rl input{width:84px;text-align:right}',
+    '#bq-modal .act{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}',
+    '#bq-modal .bq-btn{background:#0F8F80;color:#fff;border:none;border-radius:6px;padding:11px 16px;font:700 14px "Space Grotesk",system-ui;cursor:pointer}',
+    '#bq-modal .bq-btn[disabled]{opacity:.4;pointer-events:none}',
+    '#bq-modal .bq-ln{background:none;border:1px solid rgba(246,244,232,.2);color:#F6F4E8;border-radius:6px;padding:10px 14px;font:600 13px "Space Grotesk",system-ui;cursor:pointer}',
+    '#bq-modal .imgs{display:flex;gap:8px;flex-wrap:wrap}',
+    '#bq-modal .imgs div{position:relative;width:64px;height:80px;border-radius:6px;background:#e9e9e6 center/cover}',
+    '#bq-modal .imgs button{position:absolute;top:2px;right:2px;background:#161616;color:#F6F4E8;border:none;border-radius:50%;width:20px;height:20px;font-size:13px;line-height:1;cursor:pointer}',
+    '#bq-modal .hint{font-size:12.5px;color:rgba(246,244,232,.55);margin-top:4px}',
+    '#bq-modal .err{color:#F58A1F;font-size:13px;min-height:18px;margin-top:8px}',
+    '#bq-toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#F6F4E8;color:#161616;font-size:14px;padding:10px 16px;border-radius:8px;z-index:10000;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}',
+    '#bq-toast.on{opacity:1}#bq-toast.bad{background:#F58A1F}',
+    '@media(max-width:560px){#bq-modal{top:auto;bottom:0;left:0;transform:none;width:100%;border-radius:14px 14px 0 0;max-height:92vh}#bq-modal .f2{grid-template-columns:1fr}}'
+  ].join('\n');
+  function injectCss() { if ($('#bq-css')) return; var s = document.createElement('style'); s.id = 'bq-css'; s.textContent = css; document.head.appendChild(s); }
+
+  /* ---------- données ---------- */
+  function loadAll() {
+    var c = client(); if (!c) return Promise.resolve();
+    loading = true; draw();
+    return Promise.all([
+      c.from('shop_products').select('*, variants:shop_variants(*)').order('sort'),
+      c.from('shop_orders').select('*, items:shop_order_items(*)').neq('status', 'pending').order('created_at', { ascending: false }).limit(300),
+      c.from('shop_quotes').select('*').order('created_at', { ascending: false }).limit(200)
+    ]).then(function (r) {
+      loading = false;
+      r.forEach(function (x) { if (x.error) throw x.error; });
+      P = r[0].data.map(function (p) { p.variants.sort(function (a, b) { return a.sort - b.sort; }); return p; });
+      O = r[1].data; Q = r[2].data;
+      draw();
+    }).catch(function (e) { loading = false; draw(); fail(e); });
+  }
+
+  /* ---------- rendu ---------- */
+  function draw() {
+    var p = panel(); if (!p) return;
+    if (loading && !P.length) { p.innerHTML = '<div class="spinner"></div>'; return; }
+    var units = P.filter(function (x) { return x.status === 'active'; }).reduce(function (a, x) { return a + total(x); }, 0);
+    var low = P.filter(function (x) { return x.status === 'active' && x.variants.some(function (v) { return v.stock <= 2; }); }).length;
+    var todo = O.filter(function (o) { return o.status === 'paid' || o.status === 'preparing' || o.status === 'ready'; }).length;
+    var newQ = Q.filter(function (q) { return q.status === 'new'; }).length;
+    var h = '<div class="bq-head"><h2>Boutique</h2><a href="' + SITE + '/shop" target="_blank" rel="noopener">Voir le shop ↗</a></div>' +
+      '<div class="bq-stats"><div><b>' + units + '</b>pièces en vente</div><div><b>' + low + '</b>produits avec une taille presque épuisée</div>' +
+      '<div><b>' + todo + '</b>commandes à traiter</div><div><b>' + newQ + '</b>nouveaux devis</div></div>' +
+      '<div class="bq-tabs">' + [['stock', 'Stock'], ['orders', 'Commandes' + (todo ? ' (' + todo + ')' : '')], ['quotes', 'Devis pro' + (newQ ? ' (' + newQ + ')' : '')]].map(function (t) {
+        return '<button type="button" data-tab="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>';
+      }).join('') + '</div>';
+    h += tab === 'stock' ? drawStock() : tab === 'orders' ? drawOrders() : drawQuotes();
+    p.innerHTML = h;
+    $$('[data-tab]', p).forEach(function (b) { b.onclick = function () { tab = b.dataset.tab; draw(); }; });
+    bind(p);
+  }
+
+  function drawStock() {
+    var h = '<div class="bq-row" style="justify-content:space-between;margin-bottom:12px"><span class="bq-sub">Le stock baisse tout seul quand une commande est payée sur SumUp. « Vente en salle » enregistre une vente faite au terminal ou en espèces.</span>' +
+      '<button type="button" class="bq-ln" data-new>+ Nouveau produit</button></div>';
+    if (!P.length) return h + '<div class="bq-empty">Aucun produit.</div>';
+    return h + P.map(function (p) {
+      var colors = []; p.variants.forEach(function (v) { if (colors.indexOf(v.color) < 0) colors.push(v.color); });
+      var stk = colors.map(function (c) {
+        return (c ? '<div class="bq-col">' + esc(c) + '</div>' : '') + '<div class="bq-stk">' + p.variants.filter(function (v) { return v.color === c; }).map(function (v) {
+          return '<div class="bq-sz' + (v.stock === 0 ? ' zero' : v.stock <= 2 ? ' low' : '') + '">' + esc(short(v.size)) +
+            '<div class="c"><button type="button" data-adj="' + v.id + '" data-d="-1" aria-label="Retirer un ' + esc(v.size) + '">−</button><span>' + v.stock + '</span><button type="button" data-adj="' + v.id + '" data-d="1" aria-label="Ajouter un ' + esc(v.size) + '">+</button></div></div>';
+        }).join('') + '</div>';
+      }).join('');
+      return '<div class="bq-card"><div class="bq-row">' +
+        '<div class="bq-th" style="background-image:url(\'' + esc(p.images[0] || '') + '\')"></div>' +
+        '<div class="bq-grow"><div class="bq-name">' + esc(p.name) + '</div><div class="bq-sub">' + eur(p.price_cents) + ' · ' + total(p) + ' en stock</div></div>' +
+        '<select data-status="' + p.id + '" aria-label="Statut de ' + esc(p.name) + '">' + STATUS.map(function (s) { return '<option value="' + s[0] + '"' + (p.status === s[0] ? ' selected' : '') + '>' + s[1] + '</option>'; }).join('') + '</select>' +
+        '<button type="button" class="bq-btn" data-sale="' + p.id + '"' + (total(p) ? '' : ' disabled') + '>Vente en salle</button>' +
+        '<button type="button" class="bq-ln" data-recv="' + p.id + '">Réceptionner</button>' +
+        '<button type="button" class="bq-ln" data-edit="' + p.id + '">Modifier</button>' +
+        '</div>' + stk + '</div>';
+    }).join('');
+  }
+
+  function drawOrders() {
+    var F = [['todo', 'À traiter'], ['web', 'Site'], ['salle', 'En salle'], ['all', 'Toutes']];
+    var list = O.filter(function (o) {
+      if (oFilter === 'todo') return o.status === 'paid' || o.status === 'preparing' || o.status === 'ready';
+      if (oFilter === 'web') return o.channel === 'web';
+      if (oFilter === 'salle') return o.channel === 'salle';
+      return true;
+    });
+    var h = '<div class="bq-chips">' + F.map(function (f) { return '<button type="button" data-of="' + f[0] + '" class="' + (oFilter === f[0] ? 'on' : '') + '">' + f[1] + '</button>'; }).join('') + '</div>';
+    if (!list.length) return h + '<div class="bq-empty">Aucune commande ici.</div>';
+    return h + list.map(function (o) {
+      var st = OST[o.status] || [o.status, ''];
+      var its = (o.items || []).map(function (i) { return i.qty + ' × ' + esc(i.product_name) + (i.color ? ' ' + esc(i.color) : '') + ' · ' + esc(i.size); }).join('<br>');
+      var addr = o.address ? [o.address.line1, o.address.line2, (o.address.zip || '') + ' ' + (o.address.city || '')].filter(function (x) { return x && x.trim(); }).map(esc).join(', ') : '';
+      var opts = o.channel === 'salle' ? ['done', 'cancelled'] : ['paid', 'preparing', o.delivery === 'poste' ? 'shipped' : 'ready', 'done', 'cancelled'];
+      if (opts.indexOf(o.status) < 0) opts.unshift(o.status);
+      return '<div class="bq-card"><div class="bq-row">' +
+        '<div class="bq-grow"><div class="bq-name">' + esc(o.number) + ' · ' + eur(o.total_cents) + '</div><div class="bq-sub">' + d8(o.paid_at || o.created_at) + ' · ' +
+        (o.channel === 'salle' ? 'Vente en salle · ' + (o.payment_method === 'cash' ? 'espèces' : 'terminal SumUp') : esc(o.customer_name) + (o.email ? ' · <a href="mailto:' + esc(o.email) + '">' + esc(o.email) + '</a>' : '') + (o.phone ? ' · <a href="tel:' + esc(o.phone) + '">' + esc(o.phone) + '</a>' : '')) + '</div></div>' +
+        (o.stock_issue ? '<span class="bq-pill warn" title="Une taille s’est épuisée pendant le paiement">Stock à vérifier</span>' : '') +
+        '<span class="bq-pill ' + st[1] + '">' + st[0] + '</span>' +
+        '<select data-ost="' + o.id + '" aria-label="Statut de ' + esc(o.number) + '">' + opts.map(function (k) { return '<option value="' + k + '"' + (o.status === k ? ' selected' : '') + '>' + (OST[k] ? OST[k][0] : k) + '</option>'; }).join('') + '</select>' +
+        '</div><div class="bq-items">' + its + '</div>' +
+        (o.channel === 'web' ? '<div class="bq-sub">' + (o.delivery === 'poste' ? 'Livraison : ' + addr + (o.shipping_cents ? ' · port ' + eur(o.shipping_cents) : ' · port offert') : 'Retrait à la salle') + (o.sumup_transaction_code ? ' · SumUp ' + esc(o.sumup_transaction_code) : '') + '</div>' : '') +
+        (o.admin_note ? '<div class="bq-sub" style="color:#F58A1F">' + esc(o.admin_note) + '</div>' : '') +
+        '</div>';
+    }).join('');
+  }
+
+  function drawQuotes() {
+    if (!Q.length) return '<div class="bq-empty">Aucune demande de devis pour l’instant. Le formulaire est sur ' + SITE.replace('https://', '') + '/pro.</div>';
+    return Q.map(function (q) {
+      var what = (q.items || []).map(function (i) { return esc(i.support) + ' ×' + (i.qty || '?'); }).join(', ');
+      return '<div class="bq-card"><div class="bq-row"><div class="bq-grow"><div class="bq-name">' + esc(q.structure) + '</div>' +
+        '<div class="bq-sub">' + d8(q.created_at) + ' · ' + esc(q.contact) + ' · <a href="mailto:' + esc(q.email) + '">' + esc(q.email) + '</a>' + (q.phone ? ' · <a href="tel:' + esc(q.phone) + '">' + esc(q.phone) + '</a>' : '') + '</div></div>' +
+        '<select data-qst="' + q.id + '" aria-label="Statut du devis">' + Object.keys(QST).map(function (k) { return '<option value="' + k + '"' + (q.status === k ? ' selected' : '') + '>' + QST[k] + '</option>'; }).join('') + '</select></div>' +
+        '<div class="bq-items">' + what + '</div>' +
+        '<div class="bq-sub">Technique : ' + esc((q.techniques || []).join(', ') || 'à conseiller') + (q.placement ? ' · Emplacement : ' + esc(q.placement) : '') + (q.wanted_date ? ' · Pour le ' + esc(q.wanted_date.split('-').reverse().join('/')) : '') + '</div>' +
+        (q.message ? '<div style="margin-top:8px;white-space:pre-wrap">' + esc(q.message) + '</div>' : '') +
+        (q.logo_path ? '<div style="margin-top:10px"><button type="button" class="bq-ln" data-logo="' + esc(q.logo_path) + '">Voir le logo</button></div>' : '') +
+        '</div>';
+    }).join('');
+  }
+
+  function byP(id) { return P.filter(function (p) { return p.id === id; })[0]; }
+  function bind(root) {
+    var c = client();
+    $$('[data-adj]', root).forEach(function (b) {
+      b.onclick = function () {
+        b.disabled = true;
+        c.rpc('shop_adjust_stock', { p_variant: b.dataset.adj, p_delta: +b.dataset.d }).then(function (r) {
+          b.disabled = false; if (r.error) return fail(r.error);
+          P.forEach(function (p) { p.variants.forEach(function (v) { if (v.id === b.dataset.adj) v.stock = r.data; }); }); draw();
+        });
+      };
+    });
+    $$('[data-status]', root).forEach(function (s) {
+      s.onchange = function () {
+        c.from('shop_products').update({ status: s.value, updated_at: new Date().toISOString() }).eq('id', s.dataset.status).then(function (r) {
+          if (r.error) return fail(r.error); byP(s.dataset.status).status = s.value; draw();
+          toast(s.value === 'active' ? 'En vente sur le site' : s.value === 'hidden' ? 'Masqué du site' : 'Affiché « Bientôt en stock »');
+        });
+      };
+    });
+    $$('[data-sale]', root).forEach(function (b) { b.onclick = function () { openSale(byP(b.dataset.sale)); }; });
+    $$('[data-recv]', root).forEach(function (b) { b.onclick = function () { openRecv(byP(b.dataset.recv)); }; });
+    $$('[data-edit]', root).forEach(function (b) { b.onclick = function () { openEdit(byP(b.dataset.edit)); }; });
+    $$('[data-new]', root).forEach(function (b) { b.onclick = function () { openEdit(null); }; });
+    $$('[data-of]', root).forEach(function (b) { b.onclick = function () { oFilter = b.dataset.of; draw(); }; });
+    $$('[data-ost]', root).forEach(function (s) {
+      s.onchange = function () {
+        c.from('shop_orders').update({ status: s.value }).eq('id', s.dataset.ost).then(function (r) {
+          if (r.error) return fail(r.error); O.forEach(function (o) { if (o.id === s.dataset.ost) o.status = s.value; }); draw(); toast('Statut mis à jour');
+        });
+      };
+    });
+    $$('[data-qst]', root).forEach(function (s) {
+      s.onchange = function () {
+        c.from('shop_quotes').update({ status: s.value }).eq('id', s.dataset.qst).then(function (r) {
+          if (r.error) return fail(r.error); Q.forEach(function (q) { if (q.id === s.dataset.qst) q.status = s.value; }); draw();
+        });
+      };
+    });
+    $$('[data-logo]', root).forEach(function (b) {
+      b.onclick = function () {
+        var w = window.open('', '_blank');
+        c.storage.from('shop-quotes').createSignedUrl(b.dataset.logo, 600).then(function (r) {
+          if (r.error) { if (w) w.close(); return fail(r.error); }
+          if (w) w.location = r.data.signedUrl; else location.href = r.data.signedUrl;
+        });
+      };
+    });
+  }
+
+  /* ---------- fenêtres ---------- */
+  function modal(html) {
+    var ov = $('#bq-ov'), m = $('#bq-modal');
+    if (!ov) { ov = document.createElement('div'); ov.id = 'bq-ov'; ov.onclick = closeModal; document.body.appendChild(ov); }
+    if (!m) { m = document.createElement('div'); m.id = 'bq-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); document.body.appendChild(m); }
+    m.innerHTML = '<button type="button" class="x" aria-label="Fermer">×</button>' + html;
+    $('.x', m).onclick = closeModal;
+    ov.className = 'on'; m.className = 'on';
+    return m;
+  }
+  function closeModal() { var o = $('#bq-ov'), m = $('#bq-modal'); if (o) o.className = ''; if (m) m.className = ''; }
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeModal(); });
+
+  // Vente en salle : choisir la taille (et le coloris), la quantité et le moyen de paiement
+  function openSale(p) {
+    var s = { v: null, q: 1, m: 'sumup_terminal' };
+    function vv() { return p.variants.filter(function (x) { return x.id === s.v; })[0]; }
+    function render() {
+      var v = vv();
+      var m = modal('<div class="lbl">Vente en salle</div><h3>' + esc(p.name) + '</h3><p class="hint">Pour une pièce vendue à la salle : le stock du site baisse tout de suite.</p>' +
+        '<div class="f"><label>Taille vendue (stock)</label><div class="opts">' + p.variants.map(function (x) {
+          return '<button type="button" class="opt' + (x.stock <= 0 ? ' out' : '') + (s.v === x.id ? ' on' : '') + '" data-v="' + x.id + '">' + esc((x.color ? x.color + ' · ' : '') + x.size) + '<small>' + x.stock + '</small></button>';
+        }).join('') + '</div></div>' +
+        '<div class="f2"><div class="f"><label>Quantité</label><input type="number" id="bq-sq" min="1" max="' + (v ? v.stock : 1) + '" value="' + s.q + '"></div>' +
+        '<div class="f"><label>Paiement</label><select id="bq-sm"><option value="sumup_terminal"' + (s.m === 'sumup_terminal' ? ' selected' : '') + '>Carte (terminal SumUp)</option><option value="cash"' + (s.m === 'cash' ? ' selected' : '') + '>Espèces</option></select></div></div>' +
+        '<div class="err" id="bq-err"></div><div class="act"><button type="button" class="bq-btn" id="bq-ok"' + (v ? '' : ' disabled') + '>Enregistrer la vente' + (v ? ' · ' + eur(p.price_cents * s.q) : '') + '</button></div>');
+      $$('[data-v]', m).forEach(function (b) { b.onclick = function () { s.v = b.dataset.v; s.q = 1; render(); }; });
+      $('#bq-sq', m).onchange = function () { s.q = Math.max(1, Math.min(v ? v.stock : 1, parseInt(this.value, 10) || 1)); render(); };
+      $('#bq-sm', m).onchange = function () { s.m = this.value; };
+      $('#bq-ok', m).onclick = function () {
+        var btn = this; btn.disabled = true;
+        client().rpc('shop_sale_in_store', { p_variant: s.v, p_qty: s.q, p_method: s.m }).then(function (r) {
+          if (r.error) { btn.disabled = false; $('#bq-err').textContent = r.error.message; return; }
+          closeModal(); toast('Vente ' + r.data + ' enregistrée : ' + p.name + ' ' + vv().size + (s.q > 1 ? ' ×' + s.q : '') + ', stock mis à jour'); loadAll();
+        });
+      };
+    }
+    render();
+  }
+
+  // Réception d'une commande fournisseur : quantités reçues par taille, puis remise en vente
+  function openRecv(p) {
+    var m = modal('<div class="lbl">Réception</div><h3>' + esc(p.name) + '</h3><p class="hint">Saisis les quantités reçues : elles s’ajoutent au stock et le produit repasse « En vente » sur le site.</p>' +
+      '<div style="margin-top:10px">' + p.variants.map(function (v) {
+        return '<label class="rl"><span>' + esc((v.color ? v.color + ' · ' : '') + v.size) + ' <span class="hint">(' + v.stock + ' en stock)</span></span><input type="number" min="0" value="0" data-rv="' + v.id + '" aria-label="Reçus ' + esc(v.size) + '"></label>';
+      }).join('') + '</div><div class="err" id="bq-err"></div>' +
+      '<div class="act"><button type="button" class="bq-btn" id="bq-ok">Ajouter au stock et mettre en vente</button></div>');
+    $('#bq-ok', m).onclick = function () {
+      var q = {}, n = 0;
+      $$('[data-rv]', m).forEach(function (i) { var x = Math.max(0, parseInt(i.value, 10) || 0); if (x) { q[i.dataset.rv] = x; n += x; } });
+      if (!n) { $('#bq-err').textContent = 'Indique au moins une quantité reçue.'; return; }
+      var btn = this; btn.disabled = true;
+      client().rpc('shop_receive', { p_product: p.id, p_qty: q }).then(function (r) {
+        if (r.error) { btn.disabled = false; $('#bq-err').textContent = r.error.message; return; }
+        closeModal(); toast(p.name + ' : ' + r.data + ' pièces ajoutées, en vente sur le site'); loadAll();
+      });
+    };
+  }
+
+  // Fiche produit : textes, prix, catégorie, photos, coloris et tailles
+  function slugify(t) { return String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'produit'; }
+  function openEdit(p) {
+    var isNew = !p;
+    var d = p ? JSON.parse(JSON.stringify(p)) : { name: '', price_cents: 3500, category: 'tshirt', description: [], images: [], colors: [], status: 'hidden', variants: [], sort: (P.length ? P[P.length - 1].sort + 10 : 10) };
+    var adultes = [], enfants = [], modeles = [];
+    d.variants.forEach(function (v) { var l = v.size_group === 'enfant' ? enfants : v.size_group === 'modele' ? modeles : adultes; if (l.indexOf(v.size) < 0) l.push(v.size); });
+    var colorNames = (d.colors || []).map(function (c) { return c.name; });
+    function render() {
+      var m = modal('<div class="lbl">' + (isNew ? 'Nouveau produit' : 'Modifier') + '</div><h3>' + esc(d.name || 'Nouveau produit') + '</h3>' +
+        '<div class="f"><label>Nom</label><input id="e-name" value="' + esc(d.name) + '" maxlength="80"></div>' +
+        '<div class="f2"><div class="f"><label>Prix (€)</label><input id="e-price" type="number" min="0" step="0.01" value="' + (d.price_cents / 100).toFixed(2) + '"></div>' +
+        '<div class="f"><label>Catégorie</label><select id="e-cat">' + CATS.map(function (c) { return '<option value="' + c[0] + '"' + (d.category === c[0] ? ' selected' : '') + '>' + c[1] + '</option>'; }).join('') + '</select></div></div>' +
+        '<div class="f"><label>Description (une ligne par point)</label><textarea id="e-desc" rows="4">' + esc((d.description || []).join('\n')) + '</textarea></div>' +
+        '<div class="f"><label>Photos (la première sert de vignette)</label><div class="imgs">' + d.images.map(function (u, i) {
+          return '<div style="background-image:url(\'' + esc(u) + '\')"><button type="button" data-rmimg="' + i + '" aria-label="Retirer la photo">×</button></div>';
+        }).join('') + '</div><input type="file" id="e-img" accept="image/jpeg,image/png,image/webp" multiple style="background:none;color:#F6F4E8;padding:6px 0"><div class="hint">JPG ou PNG, idéalement 1200 px de large, format portrait 4:5.</div></div>' +
+        '<div class="f"><label>Coloris, séparés par des virgules (vide si un seul)</label><input id="e-colors" value="' + esc(colorNames.join(', ')) + '"></div>' +
+        '<div class="f"><label>Tailles adulte, séparées par des virgules</label><input id="e-ad" value="' + esc(adultes.join(', ')) + '"></div>' +
+        '<div class="f2"><div class="f"><label>Tailles enfant</label><input id="e-kid" value="' + esc(enfants.join(', ')) + '" placeholder="4 ans, 6 ans…"></div>' +
+        '<div class="f"><label>Modèles (au lieu de tailles)</label><input id="e-mod" value="' + esc(modeles.join(', ')) + '"></div></div>' +
+        '<div class="hint">Retirer une taille ou un coloris n’est possible que si son stock est à 0.</div>' +
+        '<div class="err" id="bq-err"></div><div class="act"><button type="button" class="bq-btn" id="bq-ok">Enregistrer</button></div>');
+      $$('[data-rmimg]', m).forEach(function (b) { b.onclick = function () { keep(); d.images.splice(+b.dataset.rmimg, 1); render(); }; });
+      $('#e-img', m).onchange = function () {
+        var files = Array.prototype.slice.call(this.files || []); if (!files.length) return;
+        keep(); $('#bq-err').textContent = 'Envoi des photos…';
+        Promise.all(files.map(function (f) {
+          if (f.size > 5 * 1024 * 1024) return Promise.reject(new Error(f.name + ' dépasse 5 Mo'));
+          var path = slugify(d.name || 'produit') + '/' + Date.now() + '-' + slugify(f.name.replace(/\.[^.]+$/, '')) + '.' + (f.type === 'image/png' ? 'png' : f.type === 'image/webp' ? 'webp' : 'jpg');
+          return client().storage.from('shop').upload(path, f, { contentType: f.type, upsert: false }).then(function (r) {
+            if (r.error) throw r.error; return client().storage.from('shop').getPublicUrl(path).data.publicUrl;
+          });
+        })).then(function (urls) { d.images = d.images.concat(urls); render(); }).catch(function (e) { render(); $('#bq-err').textContent = e.message; });
+      };
+      $('#bq-ok', m).onclick = function () { keep(); save(this); };
+    }
+    function list(id) { return ($('#' + id).value || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean); }
+    function keep() {
+      if (!$('#e-name')) return;
+      d.name = $('#e-name').value.trim(); d.price_cents = Math.round((parseFloat(String($('#e-price').value).replace(',', '.')) || 0) * 100);
+      d.category = $('#e-cat').value; d.description = $('#e-desc').value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+      colorNames = list('e-colors'); adultes = list('e-ad'); enfants = list('e-kid'); modeles = list('e-mod');
+    }
+    function save(btn) {
+      var err = $('#bq-err');
+      if (!d.name) { err.textContent = 'Le nom est obligatoire.'; return; }
+      if (!adultes.length && !enfants.length && !modeles.length) { err.textContent = 'Indique au moins une taille ou un modèle.'; return; }
+      var cols = colorNames.length ? colorNames : [''];
+      var want = [], sort = 0;
+      cols.forEach(function (c) {
+        adultes.forEach(function (s) { want.push({ color: c, size: s, size_group: 'adulte', sort: ++sort }); });
+        modeles.forEach(function (s) { want.push({ color: c, size: s, size_group: 'modele', sort: ++sort }); });
+        enfants.forEach(function (s) { want.push({ color: c, size: s, size_group: 'enfant', sort: ++sort }); });
+      });
+      function key(v) { return v.color + '|' + v.size; }
+      var wantKeys = want.map(key);
+      var gone = d.variants.filter(function (v) { return wantKeys.indexOf(key(v)) < 0; });
+      var blocked = gone.filter(function (v) { return v.stock > 0; });
+      if (blocked.length) { err.textContent = 'Impossible de retirer ' + blocked.map(function (v) { return (v.color ? v.color + ' ' : '') + v.size; }).join(', ') + ' : il en reste en stock.'; return; }
+      var oldColors = {}; (d.colors || []).forEach(function (c) { oldColors[c.name] = c.image; });
+      var row = {
+        name: d.name, price_cents: d.price_cents, category: d.category, description: d.description, images: d.images,
+        colors: colorNames.map(function (n) { return { name: n, image: oldColors[n] || d.images[0] || '' }; }), updated_at: new Date().toISOString()
+      };
+      var c = client(); btn.disabled = true; err.textContent = '';
+      var step = isNew
+        ? c.from('shop_products').insert(Object.assign(row, { slug: slugify(d.name) + '-' + Date.now().toString(36), status: 'hidden', sort: d.sort })).select('id').single()
+        : c.from('shop_products').update(row).eq('id', d.id).select('id').single();
+      step.then(function (r) {
+        if (r.error) throw r.error;
+        var pid = r.data.id;
+        var ups = want.map(function (w) { return { product_id: pid, color: w.color, size: w.size, size_group: w.size_group, sort: w.sort }; });
+        return c.from('shop_variants').upsert(ups, { onConflict: 'product_id,color,size' }).then(function (u) {
+          if (u.error) throw u.error;
+          if (!gone.length) return;
+          return c.from('shop_variants').delete().in('id', gone.map(function (v) { return v.id; })).eq('stock', 0).then(function (x) { if (x.error) throw x.error; });
+        });
+      }).then(function () {
+        closeModal(); toast(isNew ? 'Produit créé (masqué) : passe-le « En vente » quand le stock est saisi' : 'Produit enregistré'); loadAll();
+      }).catch(function (e) { btn.disabled = false; err.textContent = e.message || 'Erreur'; });
+    }
+    render();
+  }
+
+  /* ---------- onglet admin (même principe que les autres modules) ---------- */
+  function ensureTab() {
+    var page = document.getElementById('page-admin'), bar = page && page.querySelector('.admin-tabs');
+    if (!bar) return;
+    var b = document.getElementById(BTN_ID);
+    if (!b) {
+      b = document.createElement('button');
+      b.type = 'button'; b.className = 'admin-tab-btn'; b.id = BTN_ID; b.textContent = 'Boutique';
+      b.addEventListener('click', function () {
+        document.querySelectorAll('.admin-tab-btn').forEach(function (x) { x.classList.remove('active'); });
+        document.querySelectorAll('#page-admin .admin-panel').forEach(function (x) { x.classList.remove('active'); });
+        b.classList.add('active'); panel().classList.add('active');
+        injectCss(); loadAll();
+      });
+      bar.appendChild(b);
+    }
+    var show = allowed();
+    if ((b.style.display === 'none') === show) b.style.display = show ? '' : 'none';
+    if (!panel()) { var p = document.createElement('div'); p.className = 'admin-panel'; p.id = PANEL_ID; page.appendChild(p); }
+  }
+
+  function init() { ensureTab(); setInterval(ensureTab, 1500); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();

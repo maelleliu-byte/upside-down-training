@@ -214,4 +214,4 @@ async function notifyPaymentFailed(supabase, { email, name, programme, amount, p
   });
 }
 
-module.exports = { send, template, notifySignup, notifyPurchase, notifyPaymentFailed };
+module.exports = { send, template, notifySignup, notifyPurchase, notifyPaymentFailed, ADMINS };

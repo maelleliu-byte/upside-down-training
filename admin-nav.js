@@ -36,7 +36,9 @@
     { id: 'recomp', label: 'Récompenses', items: [
       { key: '#admin-badges-tab-btn', label: 'Badges' }] },
     { id: 'studios', label: 'Studios', items: [
-      { key: 'studios', label: 'Mes studios' }] }
+      { key: 'studios', label: 'Mes studios' }] },
+    { id: 'boutique', label: 'Boutique', items: [
+      { key: '#bq-admin-tab-btn', label: 'Stock, commandes et devis' }] }
   ];
   var SETTINGS_KEY = '#admin-colors-tab-btn';
   // Disposition du menu : 'bandeau' = onglets + sous-onglets en haut (actif)
