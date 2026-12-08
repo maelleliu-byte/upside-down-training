@@ -313,6 +313,7 @@ form{display:flex;flex-direction:column;gap:18px}
       <span>Retrait gratuit à la salle, 55 rue de Dole, Besançon</span>
       <span>Livraison 6 €, offerte dès 100 € d'achat</span>
       <span>Paiement sécurisé par SumUp</span>
+      <span>Retour possible sous 14 jours · <a href="/cgv" style="color:inherit">conditions de vente</a></span>
     </div>
   </div>
 
@@ -428,7 +429,7 @@ form{display:flex;flex-direction:column;gap:18px}
 
 <footer><div class="wrap">
   <img src="/shop-assets/logo-creme.png" alt="Upside Down Training">
-  <span>SARL UPSIDE DOWN · 55 rue de Dole, 25000 Besançon · <a href="/mentions-legales">Mentions légales</a></span>
+  <span>SARL UPSIDE DOWN · 55 rue de Dole, 25000 Besançon · <a href="/mentions-legales">Mentions légales</a> · <a href="/cgv">Conditions de vente</a></span>
 </div></footer>
 
 <div class="overlay" id="ov"></div>
@@ -446,7 +447,7 @@ var SB_URL='https://tltqtpbaaxiwwpvuzszt.supabase.co';
 var SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRsdHF0cGJhYXhpd3dwdnV6c3p0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc5NDA5NTQsImV4cCI6MjA5MzUxNjk1NH0.5LVedQ-ktLcTC6z2X0XIoqY-mqP9_tw-gzrt-KNfuuY'; /* clé publique « anon » (la même que l'app) : lecture du catalogue seulement */
 var FN='https://app.upsidedown-training.fr/.netlify/functions/';
 var SHIP=600,FREE=10000; /* en centimes : livraison 6 €, offerte dès 100 € (recalculé côté serveur) */
-var CGV_URL='/mentions-legales';
+var CGV_URL='/cgv';
 
 var CATS=[['all','Tout'],['tshirt','T-shirts'],['hiver','Collection hiver'],['acc','Accessoires']];
 var P=[],CART=[],delivery='salle',filter='all',cur={};
