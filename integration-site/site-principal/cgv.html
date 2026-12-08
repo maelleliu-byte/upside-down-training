@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Conditions de vente · Shop Upside Down Training</title>
+<meta name="description" content="Conditions générales de vente du shop Upside Down : commande, paiement SumUp, retrait à la salle, livraison, rétractation, garanties.">
+<link rel="icon" href="/logo.png">
+<style>
+@font-face{font-family:"Anton";src:url(/shop-assets/fonts/anton-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Space Grotesk";src:url(/shop-assets/fonts/space-grotesk-latin-500-normal.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"Space Grotesk";src:url(/shop-assets/fonts/space-grotesk-latin-700-normal.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Inter";src:url(/shop-assets/fonts/inter-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Inter";src:url(/shop-assets/fonts/inter-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
+
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#161616;--tile:#222;--tile2:#2a2a2a;--line:rgba(246,244,232,.10);--line2:rgba(246,244,232,.18);
+  --text:#F6F4E8;--muted:rgba(246,244,232,.62);--faint:rgba(246,244,232,.40);
+  --accent:#14A595;--accent-d:#0F8F80;
+  --anton:"Anton","Space Grotesk",system-ui,sans-serif;
+  --sg:"Space Grotesk",system-ui,sans-serif;
+  --inter:"Inter",system-ui,sans-serif;
+}
+html{scroll-behavior:smooth}
+body{font-family:var(--inter);font-size:15px;color:var(--text);background:#161616;line-height:1.6;min-height:100vh}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:#161616 url(/shop-assets/fond-gris.jpg) center/cover no-repeat;opacity:.55}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:none}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.wrap{max-width:1200px;margin:0 auto;padding:0 32px}
+@media(max-width:700px){.wrap{padding:0 18px}}
+
+
+/* titres */
+.big{font-family:var(--anton);font-weight:400;text-transform:uppercase;line-height:1;letter-spacing:.005em;transform:skewX(-9deg);transform-origin:left bottom}
+h2{font-family:var(--sg);font-weight:700;font-size:22px;letter-spacing:-.01em}
+.label{font-family:var(--sg);font-weight:500;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+p.muted,.muted{color:var(--muted)}
+
+/* nav */
+nav{position:sticky;top:0;z-index:50;background:rgba(22,22,22,.94);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
+nav img{height:36px}
+.links{display:flex;align-items:center;gap:26px;font-family:var(--sg);font-weight:500;font-size:14px}
+.links a{text-decoration:none;color:var(--muted);padding:6px 0;border-bottom:1.5px solid transparent}
+.links a:hover{color:var(--text)}
+.links a.on{color:var(--text);border-bottom-color:var(--text)}
+.links a.off{opacity:.45;pointer-events:none}
+.cart-link{display:flex;align-items:center;gap:6px}
+@media(max-width:760px){.links{gap:16px}.links a.off{display:none}}
+
+.page{display:none}.page.active{display:block}
+
+/* boutons */
+.btn{display:inline-flex;align-items:center;justify-content:center;font-family:var(--sg);font-weight:700;font-size:14px;padding:13px 22px;border-radius:4px;background:var(--accent-d);color:#fff;text-decoration:none;transition:background .15s}
+.btn:hover{background:var(--accent)}
+.btn.line{background:none;border:1px solid var(--line2);color:var(--text)}
+.btn.line:hover{border-color:var(--text)}
+.btn.block{width:100%}
+.btn[disabled]{opacity:.35;pointer-events:none}
+.tlink{font-family:var(--sg);font-weight:500;font-size:14px;text-decoration:none;border-bottom:1px solid var(--line2);padding-bottom:2px}
+.tlink:hover{border-color:var(--text)}
+
+
+/* shop */
+.shop-top{display:flex;justify-content:space-between;align-items:baseline;gap:20px;flex-wrap:wrap;padding:56px 0 22px}
+.filters{display:flex;gap:22px;flex-wrap:wrap;font-family:var(--sg);font-size:14px}
+.filters button{color:var(--muted);padding:2px 0;border-bottom:1.5px solid transparent}
+.filters button:hover{color:var(--text)}
+.filters button.on{color:var(--text);border-bottom-color:var(--text)}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:36px 20px}
+@media(max-width:1000px){.grid{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:700px){.grid{grid-template-columns:1fr 1fr;gap:28px 12px}}
+.item{text-align:left;display:flex;flex-direction:column;gap:10px}
+.img{aspect-ratio:4/5;background:var(--tile);display:flex;align-items:center;justify-content:center;transition:background .2s}
+.item:hover .img{background:var(--tile2)}
+.img svg{width:64%;height:64%}
+.meta{display:flex;justify-content:space-between;gap:10px;font-size:14px;line-height:1.4}
+.meta .n{font-weight:600}
+.meta .p{white-space:nowrap}
+.sub{font-size:13px;color:var(--faint);margin-top:-6px}
+.item.sold .img svg{opacity:.3}
+.info-line{border-top:1px solid var(--line);margin-top:64px;padding:22px 0;display:flex;gap:10px 36px;flex-wrap:wrap;font-size:13.5px;color:var(--muted)}
+
+.pro-band{border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-top:24px}
+.pro-band .wrap{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center;padding-top:56px;padding-bottom:56px}
+.pro-band p{color:var(--muted);margin:10px 0 20px;max-width:440px}
+.pro-band .row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.pro-band .row div{aspect-ratio:1;background:var(--tile);display:flex;align-items:center;justify-content:center}
+.pro-band .row svg{width:60%;height:60%}
+@media(max-width:760px){.pro-band .wrap{grid-template-columns:1fr}}
+
+footer{padding:40px 0 50px;color:var(--faint);font-size:13px}
+footer .wrap{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
+footer img{height:40px;opacity:.8}
+
+/* fiche produit */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:80;opacity:0;pointer-events:none;transition:opacity .2s}
+.overlay.open{opacity:1;pointer-events:auto}
+.modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(900px,94vw);max-height:90vh;overflow:auto;background:#1a1a1a;z-index:90;display:none;border-radius:4px}
+.modal.open{display:block}
+.pm{display:grid;grid-template-columns:1fr 1fr;position:relative}
+.pm .img{aspect-ratio:auto;min-height:440px}
+.pm-info{padding:36px 32px;display:flex;flex-direction:column;gap:20px}
+.pm-info h3{font-family:var(--sg);font-weight:700;font-size:24px;line-height:1.2;padding-right:30px}
+.pm-price{font-size:18px;margin-top:-12px}
+.close{position:absolute;top:14px;right:14px;width:34px;height:34px;font-size:22px;line-height:1;color:var(--muted);z-index:2}
+.close:hover{color:var(--text)}
+.opts{display:flex;gap:8px;flex-wrap:wrap}
+.opt-s{min-width:48px;padding:9px 10px;border:1px solid var(--line2);border-radius:3px;font-size:14px}
+.opt-s:hover{border-color:var(--text)}
+.opt-s.on{background:var(--text);color:#161616;border-color:var(--text)}
+.opt-s.out{color:var(--faint);text-decoration:line-through;pointer-events:none;border-color:var(--line)}
+.opt-c{width:28px;height:28px;border-radius:50%;border:1px solid var(--line2)}
+.opt-c.on{box-shadow:0 0 0 2px #1a1a1a,0 0 0 3.5px var(--text)}
+.note{font-size:13px;color:var(--muted);min-height:20px}
+.desc{font-size:14px;color:var(--muted);border-top:1px solid var(--line);padding-top:16px}
+.desc li{margin-left:18px}
+@media(max-width:700px){
+  .modal{top:auto;bottom:0;left:0;transform:none;width:100%;max-height:92vh;border-radius:8px 8px 0 0}
+  .pm{grid-template-columns:1fr}.pm .img{min-height:260px}
+  .pm-info{padding:24px 20px}
+}
+
+/* panier */
+.drawer{position:fixed;top:0;right:0;height:100%;width:min(420px,100%);background:#1a1a1a;z-index:90;transform:translateX(100%);transition:transform .25s;display:flex;flex-direction:column}
+.drawer.open{transform:none}
+.d-head{display:flex;justify-content:space-between;align-items:center;padding:20px 24px;border-bottom:1px solid var(--line)}
+.d-head .close{position:static}
+.d-body{flex:1;overflow:auto;padding:8px 24px 20px}
+.d-foot{padding:18px 24px 24px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+.line-it{display:grid;grid-template-columns:60px 1fr auto;gap:14px;padding:16px 0;border-bottom:1px solid var(--line);font-size:14px}
+.line-it .th{width:60px;height:75px;background:var(--tile);display:flex;align-items:center;justify-content:center}
+.line-it .th svg{width:80%;height:80%}
+.line-it small{display:block;color:var(--faint);font-size:12.5px}
+.q{display:flex;align-items:center;gap:12px;margin-top:8px;color:var(--muted)}
+.q button{color:var(--muted);font-size:16px;width:18px}
+.q button:hover{color:var(--text)}
+.radio{display:flex;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);font-size:14px;cursor:pointer}
+.radio input{accent-color:var(--accent);margin-top:4px}
+.radio small{display:block;color:var(--faint);font-size:12.5px}
+.sum{display:flex;justify-content:space-between;font-size:14px;color:var(--muted)}
+.sum.t{color:var(--text);font-weight:600;font-size:16px}
+.secure{font-size:12px;color:var(--faint);text-align:center}
+.empty{color:var(--muted);padding:50px 0;text-align:center}
+.done{padding:40px 0;display:flex;flex-direction:column;gap:14px;font-size:14px;color:var(--muted)}
+.done h3{font-family:var(--sg);font-size:20px;color:var(--text)}
+
+/* champs : fond crème (charte) */
+.f{display:flex;flex-direction:column;gap:6px}
+.f label{font-size:13px;color:var(--muted)}
+.f input,.f select,.f textarea{font:inherit;font-size:15px;background:#F6F4E8;color:#161616;border:1px solid transparent;border-radius:3px;padding:11px 12px;width:100%}
+.f input:focus,.f select:focus,.f textarea:focus{outline:none;border-color:var(--accent)}
+.f textarea{min-height:100px;resize:vertical}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:600px){.f2{grid-template-columns:1fr}}
+
+/* pro */
+.pro-head{display:grid;grid-template-columns:1.1fr 1fr;gap:48px;padding:72px 0 64px;align-items:end;border-bottom:1px solid var(--line)}
+.pro-head .big{font-size:clamp(44px,6vw,76px)}
+.pro-head p{color:var(--muted);max-width:460px}
+@media(max-width:800px){.pro-head{grid-template-columns:1fr;gap:20px}}
+.sect{padding:56px 0;border-bottom:1px solid var(--line)}
+.sect h2{margin-bottom:26px}
+.sup{display:grid;grid-template-columns:repeat(6,1fr);gap:16px}
+@media(max-width:900px){.sup{grid-template-columns:repeat(3,1fr)}}
+.sup .img{aspect-ratio:1}
+.sup b{display:block;font-size:14px;margin-top:10px}
+.sup span{font-size:12.5px;color:var(--faint)}
+.techs{display:grid;grid-template-columns:repeat(3,1fr)}
+.techs > div{padding:0 28px;border-left:1px solid var(--line)}
+.techs > div:first-child{padding-left:0;border-left:none}
+.techs h3{font-family:var(--sg);font-size:18px;margin-bottom:8px}
+.techs p{font-size:14px;color:var(--muted)}
+.techs dl{margin-top:16px;font-size:13.5px;display:grid;grid-template-columns:88px 1fr;gap:6px 12px}
+.techs dt{color:var(--faint)}
+@media(max-width:800px){.techs{grid-template-columns:1fr;gap:28px}.techs > div{padding:0;border:none}}
+.steps{display:grid;grid-template-columns:repeat(5,1fr);gap:20px;counter-reset:s;font-size:14px}
+.steps li{list-style:none;border-top:1px solid var(--line2);padding-top:14px;color:var(--muted)}
+.steps li::before{counter-increment:s;content:counter(s);display:block;font-family:var(--sg);font-weight:700;color:var(--text);margin-bottom:4px}
+.steps b{color:var(--text);font-weight:600;display:block}
+@media(max-width:800px){.steps{grid-template-columns:1fr 1fr}}
+.quote{display:grid;grid-template-columns:1fr 1.4fr;gap:56px;padding:56px 0 80px}
+@media(max-width:860px){.quote{grid-template-columns:1fr;gap:24px}}
+.quote aside p{color:var(--muted);margin-top:10px;max-width:360px}
+form{display:flex;flex-direction:column;gap:18px}
+.qt{width:100%;border-collapse:collapse;font-size:14px}
+.qt td{padding:9px 0;border-bottom:1px solid var(--line)}
+.qt td:last-child{width:96px}
+.qt input[type=number]{font:inherit;width:96px;background:#F6F4E8;color:#161616;border:none;border-radius:3px;padding:7px 8px;text-align:right}
+.qt label{display:flex;gap:10px;align-items:center;cursor:pointer}
+.qt input[type=checkbox],.chk input{accent-color:var(--accent);width:16px;height:16px}
+.chks{display:flex;flex-wrap:wrap;gap:10px 22px;font-size:14px}
+.chk{display:flex;gap:8px;align-items:center;cursor:pointer}
+.file{border:1px dashed var(--line2);padding:18px;text-align:center;font-size:13.5px;color:var(--muted);cursor:pointer;border-radius:3px}
+.file:hover{border-color:var(--text)}
+.sent{display:none;flex-direction:column;gap:12px;padding:20px 0}
+.sent.on{display:flex}
+.sent h3{font-family:var(--sg);font-size:20px}
+
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:#161616;font-size:14px;padding:10px 16px;border-radius:3px;z-index:100;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+/* v3 : vraies photos */
+.img{position:relative;overflow:hidden;background:#e9e9e6}
+.img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .25s}
+.img img.alt{opacity:0}
+.item:hover .img img.alt{opacity:1}
+.item:hover .img{background:#e9e9e6}
+.tagline{position:absolute;top:10px;left:10px;z-index:2;font-size:11.5px;font-weight:600;background:#161616;color:var(--text);padding:3px 8px;border-radius:2px}
+.item.sold .img img{opacity:.45}
+.hero2{display:grid;grid-template-columns:1fr 1fr;gap:0;min-height:560px;border-bottom:1px solid var(--line)}
+.hero2 .txt{display:flex;flex-direction:column;justify-content:flex-end;padding:56px 48px 56px max(32px,calc((100vw - 1200px)/2 + 32px))}
+.hero2 .big{font-size:clamp(56px,7vw,96px)}
+.hero2 p{margin:16px 0 26px;color:rgba(246,244,232,.8);max-width:420px}
+.hero2 .ph{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+.hero2 .ph div{background-size:cover;background-position:50% 30%;filter:grayscale(1)}
+@media(max-width:800px){.hero2{grid-template-columns:1fr}.hero2 .ph{height:360px;order:-1}.hero2 .txt{padding:32px 18px 36px}}
+.winter{display:grid;grid-template-columns:1.1fr 1fr;gap:40px;align-items:center;padding:64px 0;border-top:1px solid var(--line)}
+.winter .pics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.winter .pics div{aspect-ratio:2/3;background-size:cover;background-position:center}
+.winter p{color:var(--muted);margin:10px 0 18px;max-width:420px}
+@media(max-width:800px){.winter{grid-template-columns:1fr}}
+.pm .img{min-height:520px;background:#e9e9e6}
+.pm .img img{object-fit:cover}
+.thumbs{position:absolute;left:12px;bottom:12px;display:flex;gap:6px;z-index:2}
+.thumbs button{width:46px;height:58px;background-size:cover;background-position:center;border:2px solid transparent;opacity:.8}
+.thumbs button.on{border-color:#fff;opacity:1}
+.optgroup{font-size:12px;color:var(--faint);margin:10px 0 6px}
+.opt-txt{padding:8px 12px;border:1px solid var(--line2);border-radius:3px;font-size:14px}
+.opt-txt.on{background:var(--text);color:#161616;border-color:var(--text)}
+.opt-s.soon,.opt-txt.soon{color:var(--faint);pointer-events:none;border-color:var(--line)}
+.pre{font-size:13px;color:var(--text);border-left:2px solid var(--accent);padding-left:10px}
+.line-it .th{background:#e9e9e6;overflow:hidden}
+.line-it .th img{width:100%;height:100%;object-fit:cover}
+.sup .img img{object-fit:cover}
+.sup .img.ph{background:var(--tile);color:var(--faint);font-size:13px}
+.pro-band .row div{background-size:cover;background-position:center}
+@media(max-width:700px){.pm .img{min-height:380px}}
+
+/* page réelle */
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.err{font-size:13.5px;color:#F58A1F}
+.loading{color:var(--muted);padding:40px 0}
+.chk a{color:var(--text)}
+.status-line{font-size:13px;color:var(--muted);border-left:2px solid var(--accent);padding-left:10px}
+.links a.cur{color:var(--text);border-bottom-color:var(--text)}
+@media(max-width:760px){.links .hide-m{display:none}}
+/* page CGV */
+.legal{max-width:820px;padding-top:56px;padding-bottom:40px}
+.legal .big{font-size:clamp(42px,6vw,72px);margin:10px 0 14px}
+.legal .upd{color:var(--faint);font-size:13.5px;margin-bottom:28px}
+.legal h2{margin:42px 0 12px;font-size:20px}
+.legal p{color:rgba(246,244,232,.82);margin-bottom:12px}
+.legal b{color:var(--text)}
+.legal a{color:var(--text)}
+.toc{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13.5px;padding:16px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.toc a{color:var(--muted);text-decoration:none}.toc a:hover{color:var(--text)}
+.form-box{border-left:2px solid var(--accent);padding:4px 0 4px 16px;margin:16px 0;font-size:14px}
+.form-box p{color:var(--muted)}
+.back{margin-top:40px}
+section{scroll-margin-top:80px}
+</style>
+</head>
+<body>
+
+<nav><div class="wrap">
+  <a href="/" aria-label="Accueil Upside Down Training"><img src="/shop-assets/logo-creme.png" alt="Upside Down Training"></a>
+  <div class="links">
+    <a class="hide-m" href="/">Accueil</a>
+    <a class="hide-m" href="/coach">Coach</a>
+    <a class="hide-m" href="/athlete">Athlète</a>
+    <a href="/shop">Shop</a>
+    <a href="/pro">Pro</a>
+    
+  </div>
+</div></nav>
+
+<main class="legal wrap">
+  <div class="label">Shop Upside Down</div>
+  <h1 class="big">Conditions de vente</h1>
+  <p class="upd">Conditions générales de vente des articles du shop · Dernière mise à jour : 8 décembre 2026</p>
+
+  <div class="toc" role="navigation" aria-label="Sommaire">
+    <a href="#vendeur">Vendeur</a><a href="#champ">Champ d'application</a><a href="#produits">Produits et stock</a><a href="#prix">Prix</a>
+    <a href="#commande">Commande</a><a href="#paiement">Paiement</a><a href="#livraison">Retrait et livraison</a><a href="#retractation">Rétractation</a>
+    <a href="#garanties">Garanties légales</a><a href="#pro">Personnalisation pro</a><a href="#donnees">Données personnelles</a><a href="#litiges">Litiges</a>
+  </div>
+
+  <section id="vendeur">
+    <h2>1. Vendeur</h2>
+    <p>Les articles du shop sont vendus par <b>UPSIDE DOWN</b>, SARL au capital de 1 330 €, 55 rue de Dole, 25000 Besançon. SIREN 983 640 517, RCS de Besançon. N° TVA intracommunautaire FR76983640517.</p>
+    <p>Contact : <a href="mailto:upsidedowntraining0@gmail.com">upsidedowntraining0@gmail.com</a> · WhatsApp <a href="https://wa.me/33756822269">+33 7 56 82 22 69</a> · à l'accueil de la salle.</p>
+  </section>
+
+  <section id="champ">
+    <h2>2. Champ d'application</h2>
+    <p>Ces conditions s'appliquent aux achats effectués sur <b>upsidedown-training.fr/shop</b> (vêtements, accessoires de gym) par des particuliers. Elles sont acceptées en cochant la case prévue avant le paiement. La version applicable est celle en ligne au jour de la commande.</p>
+    <p>Les abonnements et programmations de l'application relèvent des conditions présentées dans les <a href="/mentions-legales">mentions légales</a>. Les demandes de personnalisation pour les professionnels relèvent de l'article 10.</p>
+  </section>
+
+  <section id="produits">
+    <h2>3. Produits et stock</h2>
+    <p>Les caractéristiques essentielles de chaque article (matière, coupe, tailles, coloris) figurent sur sa fiche. Les photos sont aussi fidèles que possible ; un léger écart de teinte peut exister selon l'écran.</p>
+    <p>Les articles sont proposés dans la limite du stock affiché. Une taille épuisée ne peut pas être ajoutée au panier. Les articles marqués « Bientôt en stock » ne peuvent pas être commandés.</p>
+  </section>
+
+  <section id="prix">
+    <h2>4. Prix</h2>
+    <p>Les prix sont indiqués en euros, toutes taxes comprises. Le prix applicable est celui affiché au moment de la commande.</p>
+    <p>Frais de livraison à domicile : <b>6,00 €</b> par commande, <b>offerts dès 100 € d'achat</b>. Le retrait à la salle est gratuit. Le montant total, frais compris, est indiqué avant le paiement.</p>
+  </section>
+
+  <section id="commande">
+    <h2>5. Commande</h2>
+    <p>Pour commander : choisir les articles et les tailles, choisir le retrait à la salle ou la livraison, renseigner ses coordonnées, accepter les présentes conditions, puis payer sur la page sécurisée SumUp. La vente est conclue à la confirmation du paiement. Un email de confirmation récapitulant la commande est alors envoyé.</p>
+    <p><b>Dernière pièce.</b> Le stock n'est retiré qu'au paiement confirmé. Si deux personnes paient au même moment la dernière pièce d'une taille, la commande payée en premier est servie. L'autre commande est annulée et intégralement remboursée sur la carte utilisée ; l'acheteur en est informé immédiatement à l'écran et par email.</p>
+  </section>
+
+  <section id="paiement">
+    <h2>6. Paiement</h2>
+    <p>Le paiement se fait en ligne par carte bancaire (et, selon votre appareil, Apple Pay ou Google Pay) sur la page sécurisée de notre prestataire <b>SumUp</b>. Upside Down n'a jamais accès à vos données bancaires et ne les conserve pas.</p>
+  </section>
+
+  <section id="livraison">
+    <h2>7. Retrait et livraison</h2>
+    <p><b>Retrait à la salle</b> : gratuit, à l'accueil de la salle, 55 rue de Dole à Besançon. Un email vous prévient dès que la commande est prête.</p>
+    <p><b>Livraison à domicile</b> : à l'adresse indiquée lors de la commande, en France. Un email vous prévient de l'envoi, avec le numéro de suivi lorsqu'il existe. Sauf indication contraire lors de la commande, la commande est expédiée ou mise à disposition au plus tard 30 jours après la confirmation du paiement. En cas de retard au-delà de ce délai, vous pouvez annuler la commande dans les conditions des articles L216-6 et suivants du Code de la consommation et être remboursé.</p>
+    <p>Les risques de perte ou d'endommagement vous sont transférés lorsque vous ou la personne que vous désignez prenez physiquement possession des articles. En cas de colis abîmé, nous vous conseillons d'émettre des réserves auprès du transporteur et de nous prévenir rapidement.</p>
+  </section>
+
+  <section id="retractation">
+    <h2>8. Droit de rétractation</h2>
+    <p>Vous disposez de <b>14 jours</b> à compter de la réception (ou du retrait) de votre commande pour vous rétracter, sans avoir à vous justifier (article L221-18 du Code de la consommation).</p>
+    <p>Pour l'exercer, informez-nous de votre décision par email à <a href="mailto:upsidedowntraining0@gmail.com">upsidedowntraining0@gmail.com</a> avant la fin de ce délai, en utilisant le formulaire ci-dessous ou toute déclaration sans ambiguïté. Retournez ensuite les articles au plus tard 14 jours après nous avoir informés : en les déposant à l'accueil de la salle (gratuit), ou par voie postale à l'adresse de la salle, <b>les frais de retour restant alors à votre charge</b>.</p>
+    <p>Les articles doivent être retournés complets. Votre responsabilité peut être engagée en cas de dépréciation résultant de manipulations autres que celles nécessaires pour établir leur nature, leurs caractéristiques et leur bon fonctionnement (par exemple un vêtement porté pour s'entraîner ou lavé).</p>
+    <p>Nous vous remboursons la totalité des sommes versées, y compris les frais de livraison initiaux (dans la limite du tarif standard), au plus tard 14 jours après avoir été informés de votre rétractation, avec le même moyen de paiement. Ce remboursement peut être différé jusqu'à la réception des articles retournés.</p>
+    <p>Le droit de rétractation ne s'applique pas aux articles confectionnés selon vos spécifications ou nettement personnalisés (article L221-28, 3° du Code de la consommation).</p>
+    <div class="form-box">
+      <b>Formulaire de rétractation</b>
+      <p>À l'attention de UPSIDE DOWN, 55 rue de Dole, 25000 Besançon, upsidedowntraining0@gmail.com :<br>
+      Je vous notifie par la présente ma rétractation du contrat portant sur la vente du bien ci-dessous :<br>
+      Commandé le / reçu le : …<br>
+      Numéro de commande (UDT-…) : …<br>
+      Article(s) : …<br>
+      Nom : …<br>
+      Adresse : …<br>
+      Date et signature (en cas d'envoi papier) : …</p>
+    </div>
+  </section>
+
+  <section id="garanties">
+    <h2>9. Garanties légales</h2>
+    <p>Tous les articles bénéficient de la garantie légale de conformité et de la garantie des vices cachés, indépendamment du droit de rétractation.</p>
+    <div class="form-box">
+      <p>Le consommateur dispose d'un délai de <b>deux ans</b> à compter de la délivrance du bien pour obtenir la mise en œuvre de la garantie légale de conformité en cas d'apparition d'un défaut de conformité. Durant ce délai, le consommateur n'est tenu d'établir que l'existence du défaut de conformité et non la date d'apparition de celui-ci.</p>
+      <p>La garantie légale de conformité emporte obligation pour le professionnel, le cas échéant, de fournir toutes les mises à jour nécessaires au maintien de la conformité du bien.</p>
+      <p>La garantie légale de conformité donne au consommateur droit à la réparation ou au remplacement du bien dans un délai de trente jours suivant sa demande, sans frais et sans inconvénient majeur pour lui. Si le bien est réparé dans le cadre de la garantie légale de conformité, le consommateur bénéficie d'une extension de six mois de la garantie initiale.</p>
+      <p>Le consommateur peut obtenir une réduction du prix d'achat en conservant le bien ou mettre fin au contrat en se faisant rembourser intégralement contre restitution du bien, si : le professionnel refuse de réparer ou de remplacer le bien ; la réparation ou le remplacement du bien intervient après un délai de trente jours ; la réparation ou le remplacement du bien occasionne un inconvénient majeur pour le consommateur, notamment lorsque le consommateur supporte définitivement les frais de reprise ou d'enlèvement du bien non conforme, ou s'il supporte les frais d'installation du bien réparé ou de remplacement ; la non-conformité du bien persiste en dépit de la tentative de mise en conformité du professionnel restée infructueuse.</p>
+      <p>Le consommateur a également droit à une réduction du prix du bien ou à la résolution du contrat lorsque le défaut de conformité est si grave qu'il justifie que la réduction du prix ou la résolution du contrat soit immédiate. Le consommateur n'est alors pas tenu de demander la réparation ou le remplacement du bien au préalable. Le consommateur n'a pas droit à la résolution de la vente si le défaut de conformité est mineur.</p>
+      <p>Toute période d'immobilisation du bien en vue de sa réparation ou de son remplacement suspend la garantie qui restait à courir jusqu'à la délivrance du bien remis en état.</p>
+      <p>Les droits mentionnés ci-dessus résultent de l'application des articles L217-1 à L217-32 du Code de la consommation.</p>
+      <p>Le vendeur qui fait obstacle de mauvaise foi à la mise en œuvre de la garantie légale de conformité encourt une amende civile d'un montant maximal de 300 000 euros, qui peut être porté jusqu'à 10 % du chiffre d'affaires moyen annuel (article L241-5 du Code de la consommation).</p>
+      <p>Le consommateur bénéficie également de la garantie légale des vices cachés en application des articles 1641 à 1649 du Code civil, pendant une durée de deux ans à compter de la découverte du défaut. Cette garantie donne droit à une réduction de prix si le bien est conservé ou à un remboursement intégral contre restitution du bien.</p>
+    </div>
+    <p>Pour toute demande, écrivez-nous à <a href="mailto:upsidedowntraining0@gmail.com">upsidedowntraining0@gmail.com</a> avec votre numéro de commande et, si possible, une photo du défaut.</p>
+  </section>
+
+  <section id="pro">
+    <h2>10. Personnalisation pour les professionnels</h2>
+    <p>Les demandes faites depuis <a href="/pro">upsidedown-training.fr/pro</a> (flocage, transfert, sérigraphie, broderie) ne constituent pas une commande. Elles donnent lieu à un devis gratuit et sans engagement. La commande est formée à l'acceptation écrite du devis et à la validation de la maquette (BAT). Le prix, l'acompte éventuel, les délais et les conditions de paiement sont ceux indiqués sur le devis.</p>
+    <p>Les articles personnalisés étant fabriqués à la demande, ils ne peuvent être ni repris ni échangés, sauf défaut de fabrication. Le client garantit disposer des droits sur les logos et visuels qu'il fournit.</p>
+    <p>Entre professionnels, tout retard de paiement entraîne des pénalités au taux légal en vigueur ainsi qu'une indemnité forfaitaire de 40 € pour frais de recouvrement. Tout litige entre professionnels relève des tribunaux compétents de Besançon.</p>
+  </section>
+
+  <section id="donnees">
+    <h2>11. Données personnelles</h2>
+    <p>Pour traiter votre commande, nous utilisons vos nom, email, téléphone et, en cas de livraison, votre adresse. Pour une demande de devis, nous utilisons les informations du formulaire et le logo transmis. Ces données servent uniquement à exécuter la commande ou à établir le devis, à vous en informer et à respecter nos obligations comptables. Elles ne sont ni vendues ni utilisées à des fins publicitaires.</p>
+    <p>Prestataires : SumUp (paiement), Supabase (hébergement des données, région Paris), Resend (envoi des emails), Netlify (hébergement du site). Les données de commande sont conservées 10 ans au titre des obligations comptables ; les demandes de devis non suivies d'une commande, 3 ans.</p>
+    <p>Vous disposez d'un droit d'accès, de rectification, d'effacement, d'opposition, de limitation et de portabilité : écrivez à <a href="mailto:upsidedowntraining0@gmail.com">upsidedowntraining0@gmail.com</a>. Vous pouvez aussi saisir la CNIL (cnil.fr).</p>
+  </section>
+
+  <section id="litiges">
+    <h2>12. Réclamations, médiation et droit applicable</h2>
+    <p>Pour toute réclamation, contactez-nous d'abord : nous cherchons toujours une solution amiable.</p>
+    <p>Si le litige n'est pas résolu, vous pouvez recourir gratuitement à un médiateur de la consommation (article L612-1 du Code de la consommation) : [À COMPLÉTER : nom, adresse et site internet du médiateur choisi].</p>
+    <p>Ces conditions sont soumises au droit français. À défaut d'accord amiable, le litige est porté devant la juridiction compétente selon les règles de droit commun.</p>
+  </section>
+
+  <p class="back"><a class="tlink" href="/shop">← Retour au shop</a></p>
+</main>
+
+<footer><div class="wrap">
+  <img src="/shop-assets/logo-creme.png" alt="Upside Down Training">
+  <span>SARL UPSIDE DOWN · 55 rue de Dole, 25000 Besançon · <a href="/mentions-legales">Mentions légales</a> · <a href="/cgv">Conditions de vente</a></span>
+</div></footer>
+</body>
+</html>
