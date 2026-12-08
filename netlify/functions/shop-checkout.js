@@ -116,7 +116,7 @@ exports.handler = async (event) => {
 
   // ── Paiement SumUp (page hébergée, 30 min) ──────────────────
   try {
-    const co = await sumup('/checkouts', {
+    const co = await sumup('/v0.1/checkouts', {
       method: 'POST',
       body: JSON.stringify({
         checkout_reference: order.id,

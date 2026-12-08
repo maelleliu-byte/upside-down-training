@@ -16,7 +16,7 @@ const supabaseAdmin = createClient(process.env.SUPABASE_URL, process.env.SUPABAS
 
 const SITE_URL = (process.env.SHOP_SITE_URL || 'https://upsidedown-training.fr').replace(/\/$/, '');
 const FUNCTIONS_URL = (process.env.SHOP_FUNCTIONS_URL || process.env.URL || 'https://app.upsidedown-training.fr').replace(/\/$/, '');
-const SUMUP_API = 'https://api.sumup.com/v0.1';
+const SUMUP_API = 'https://api.sumup.com';
 
 const SHIPPING_CENTS = 600;        // livraison à domicile : 6 €
 const FREE_SHIPPING_CENTS = 10000; // offerte dès 100 € d'achat
@@ -81,11 +81,22 @@ async function sumup(path, options = {}) {
 
 // Relit le paiement chez SumUp (jamais sur la seule foi du webhook ou du navigateur)
 // et met la commande à jour. Renvoie le statut de la commande après vérification.
-async function syncOrderWithSumup(order) {
+// Premier payé, premier servi : si la dernière pièce a été prise entre-temps, la commande
+// est annulée par la base (shop_mark_paid → 'sold_out') et le client est remboursé ici.
+async function syncOrderWithSumup(orderRef) {
+  const { data: order } = await supabaseAdmin.from('shop_orders').select('*').eq('id', orderRef.id).maybeSingle();
+  if (!order) return orderRef.status;
+
+  // Remboursement resté « en attente » (coupure entre l'annulation et l'appel SumUp) : on le termine.
+  // Un remboursement « failed » ne se retente pas tout seul : l'équipe a été prévenue de le faire à la main.
+  if (order.status === 'cancelled' && order.cancel_reason && order.refund_status === 'pending') {
+    await refundSoldOut(order);
+    return 'cancelled';
+  }
   if (!order.sumup_checkout_id || !['pending', 'failed', 'expired'].includes(order.status)) return order.status;
   if (!sumupReady()) return order.status;
 
-  const co = await sumup(`/checkouts/${encodeURIComponent(order.sumup_checkout_id)}`);
+  const co = await sumup(`/v0.1/checkouts/${encodeURIComponent(order.sumup_checkout_id)}`);
   const status = String(co.status || '').toUpperCase();
 
   if (status === 'PAID') {
@@ -100,11 +111,20 @@ async function syncOrderWithSumup(order) {
         .eq('id', order.id);
       return order.status;
     }
-    const tx = co.transaction_code || (co.transactions || []).find((t) => t.status === 'SUCCESSFUL')?.transaction_code || null;
-    const { data: changed, error } = await supabaseAdmin.rpc('shop_mark_paid', { p_order: order.id, p_tx: tx });
+    const txs = co.transactions || [];
+    const ok = txs.find((t) => t.status === 'SUCCESSFUL') || txs[0] || {};
+    const txCode = co.transaction_code || ok.transaction_code || null;
+    const txId = co.transaction_id || ok.id || null;
+    const { data: result, error } = await supabaseAdmin.rpc('shop_mark_paid', { p_order: order.id, p_tx: txCode, p_tx_id: txId });
     if (error) throw error;
-    if (changed) await notifyPaid(order.id);
-    return 'paid';
+    if (result === 'paid') { await notifyPaid(order.id); return 'paid'; }
+    if (result === 'sold_out') {
+      const { data: fresh } = await supabaseAdmin.from('shop_orders').select('*').eq('id', order.id).single();
+      await refundSoldOut(fresh);
+      return 'cancelled';
+    }
+    const { data: now } = await supabaseAdmin.from('shop_orders').select('status').eq('id', order.id).single();
+    return now ? now.status : order.status;
   }
 
   if ((status === 'FAILED' || status === 'EXPIRED') && order.status === 'pending') {
@@ -113,6 +133,52 @@ async function syncOrderWithSumup(order) {
     return next;
   }
   return order.status;
+}
+
+// Remboursement intégral d'une commande annulée faute de stock, puis email au client.
+async function refundSoldOut(order) {
+  let ok = false;
+  if (order.sumup_transaction_id && sumupReady()) {
+    try {
+      await sumup(`/v1.0/merchants/${encodeURIComponent(process.env.SUMUP_MERCHANT_CODE)}/payments/${encodeURIComponent(order.sumup_transaction_id)}/refunds`, {
+        method: 'POST', body: '{}',
+      });
+      ok = true;
+    } catch (e) {
+      console.error('[shop] remboursement', order.number, e.status, JSON.stringify(e.data || e.message));
+    }
+  }
+  await supabaseAdmin.from('shop_orders').update({ refund_status: ok ? 'done' : 'failed' }).eq('id', order.id);
+
+  if (ok && order.email) {
+    await send({
+      to: [order.email],
+      subject: `Commande ${order.number} annulée et remboursée · Upside Down`,
+      html: template('La dernière pièce vient de partir', 'Commande annulée', [
+        ['Commande', order.number],
+        ['Pièce épuisée', order.cancel_reason],
+        ['Remboursement', `${eur(order.total_cents)}, intégral`],
+      ], {
+        href: `${SITE_URL}/shop`,
+        label: 'Revoir la collection',
+        text:
+          "Désolé : la dernière pièce a été achetée par un autre client quelques instants avant ton paiement. " +
+          "Ta commande est annulée et tu es remboursé intégralement sur ta carte (comptez quelques jours selon ta banque).",
+      }),
+    });
+  }
+  if (!ok) {
+    await send({
+      to: ADMINS,
+      subject: `⚠ Remboursement à faire à la main · ${order.number}`,
+      html: template(order.number, 'Remboursement à faire', [
+        ['Client', `${order.customer_name || ''} · ${order.email || ''}`],
+        ['Montant', eur(order.total_cents)],
+        ['Pièce épuisée', order.cancel_reason],
+        ['Transaction SumUp', order.sumup_transaction_code],
+      ], { href: 'https://me.sumup.com/', label: 'Ouvrir SumUp', text: "La pièce était épuisée au moment du paiement et le remboursement automatique n'a pas abouti : rembourser cette transaction depuis le tableau de bord SumUp." }),
+    });
+  }
 }
 
 function itemsText(items) {
@@ -156,11 +222,10 @@ async function notifyPaid(orderId) {
 
   await send({
     to: ADMINS,
-    subject: `${o.stock_issue ? '⚠ Stock à vérifier · ' : ''}Nouvelle commande ${o.number} · ${eur(o.total_cents)}`,
-    html: template(`${o.number} · ${o.customer_name || ''}`, o.stock_issue ? 'Commande · stock à vérifier' : 'Nouvelle commande boutique', [
+    subject: `Nouvelle commande ${o.number} · ${eur(o.total_cents)}`,
+    html: template(`${o.number} · ${o.customer_name || ''}`, 'Nouvelle commande boutique', [
       ...rows,
       ['Client', `${o.customer_name || ''} · ${o.email || ''} · ${o.phone || ''}`],
-      ...(o.stock_issue ? [['Attention', "Une taille s'est épuisée pendant le paiement : contacter le client."]] : []),
     ], { href: 'https://app.upsidedown-training.fr/', label: 'Ouvrir Admin → Boutique' }),
   });
 }

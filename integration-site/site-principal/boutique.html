@@ -618,7 +618,7 @@ function pay(){
 }
 
 /* ── Retour de SumUp : /shop?commande=<lien de suivi> ─────── */
-var ST={paid:'Payée · en préparation',preparing:'En préparation',shipped:'Envoyée',ready:'Prête au retrait à la salle',done:'Remise',cancelled:'Annulée'};
+var ST={paid:'Payée · en préparation',preparing:'En préparation',shipped:'Envoyée',ready:'Prête à récupérer à l’accueil de la salle',done:'Remise'};
 function orderReturn(token){
   $('#dtitle').textContent='Commande';$('#dfoot').innerHTML='';
   $('#dbody').innerHTML='<div class="done"><h3>Vérification du paiement…</h3><p>Un instant, on confirme ton paiement auprès de SumUp.</p></div>';
@@ -630,9 +630,14 @@ function orderReturn(token){
       if(!res.ok){$('#dbody').innerHTML='<div class="done"><h3>Commande introuvable</h3><p>Ce lien de suivi ne correspond à aucune commande.</p></div>';return;}
       var lines='<div style="border-top:1px solid var(--line);padding-top:12px">'+o.items.map(function(i){return '<div class="sum"><span>'+i.qty+' × '+esc(i.product_name)+(i.color?' '+esc(i.color):'')+' · '+esc(i.size)+'</span><span>'+eur(i.unit_price_cents*i.qty)+'</span></div>';}).join('')+
         (o.shipping_cents?'<div class="sum"><span>Livraison</span><span>'+eur(o.shipping_cents)+'</span></div>':'')+'<div class="sum t" style="margin-top:6px"><span>Total</span><span>'+eur(o.total_cents)+'</span></div></div>';
-      if(ST[o.status]){
+      if(o.status==='cancelled'&&o.sold_out){
+        $('#dbody').innerHTML='<div class="done"><h3>La dernière pièce vient de partir</h3><p>Désolé : <b style="color:var(--text)">'+esc(o.sold_out)+'</b> a été acheté par un autre client quelques instants avant ton paiement. Ta commande '+esc(o.number)+' est annulée et '+(o.refunded?'tu es remboursé intégralement ('+eur(o.total_cents)+') : le montant revient sur ta carte sous quelques jours selon ta banque.':'tu vas être remboursé intégralement ('+eur(o.total_cents)+') : on s’en occupe et tu reçois un email de confirmation.')+'</p><div><button class="btn" onclick="closeAll()">Revoir la collection</button></div></div>';
+        load();
+      }else if(o.status==='cancelled'){
+        $('#dbody').innerHTML='<div class="done"><h3>Commande '+esc(o.number)+' annulée</h3><p>Pour toute question, écris-nous ou passe à la salle.</p></div>';
+      }else if(ST[o.status]){
         if(o.status==='paid'){CART=[];saveCart();}
-        $('#dbody').innerHTML='<div class="done"><h3>Merci'+(o.first_name?' '+esc(o.first_name):'')+', commande '+esc(o.number)+' confirmée</h3><div class="status-line">'+ST[o.status]+'</div><p>Un email de confirmation t’a été envoyé. '+(o.delivery==='poste'?'On te prévient dès l’envoi.':'On te prévient dès qu’elle est prête à la salle.')+'</p>'+lines+'</div>';
+        $('#dbody').innerHTML='<div class="done"><h3>Merci'+(o.first_name?' '+esc(o.first_name):'')+', commande '+esc(o.number)+' confirmée</h3><div class="status-line">'+ST[o.status]+(o.status==='shipped'&&o.tracking?' · suivi '+esc(o.tracking):'')+'</div><p>Un email de confirmation t’a été envoyé. '+(o.delivery==='poste'?'On te prévient dès l’envoi.':'On te prévient dès qu’elle est prête à la salle.')+'</p>'+lines+'</div>';
       }else if(o.status==='failed'||o.status==='expired'){
         $('#dbody').innerHTML='<div class="done"><h3>Le paiement n’a pas abouti</h3><p>Aucun montant n’a été débité. Ton panier est toujours là : tu peux réessayer.</p><div><button class="btn" onclick="openCart()">Revenir au panier</button></div></div>';
       }else if(++tries<8){setTimeout(poll,2500);}

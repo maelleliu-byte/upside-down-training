@@ -71,7 +71,11 @@ create table if not exists public.shop_orders (
   sumup_checkout_id text unique,
   sumup_transaction_code text,
   paid_at         timestamptz,
-  stock_issue     boolean not null default false,         -- payée alors qu'une taille venait de s'épuiser
+  sumup_transaction_id text,                              -- id de la transaction SumUp (pour le remboursement)
+  cancel_reason   text,                                   -- ex. pièce épuisée pendant le paiement : « T-shirt SPICY · M »
+  refund_status   text check (refund_status in ('pending','done','failed')),
+  tracking        text,                                   -- numéro de suivi (envoi postal)
+  notified_at     timestamptz,                            -- dernier email de suivi envoyé au client
   admin_note      text
 );
 create index if not exists shop_orders_created_idx on public.shop_orders(created_at desc);
@@ -143,30 +147,46 @@ grant select, insert, update, delete on public.shop_products, public.shop_varian
   public.shop_orders, public.shop_order_items, public.shop_quotes to authenticated;
 
 -- ---------- Fonctions ----------
--- Paiement confirmé (appelée par la fonction serveur après vérification auprès de SumUp)
-create or replace function public.shop_mark_paid(p_order uuid, p_tx text)
-returns boolean language plpgsql security definer set search_path = public as $$
-declare o shop_orders; it record; n int; issue boolean := false;
+-- Paiement confirmé (appelée par la fonction serveur après vérification auprès de SumUp).
+-- Premier payé, premier servi : tout ou rien. Si une pièce de la commande n'est plus en stock
+-- (prise par un autre client qui a payé avant), rien n'est retiré, la commande est annulée
+-- et la fonction serveur rembourse le client.
+-- Renvoie 'paid', 'sold_out' (annulée, à rembourser) ou 'already' (déjà traitée).
+drop function if exists public.shop_mark_paid(uuid, text);
+create or replace function public.shop_mark_paid(p_order uuid, p_tx text, p_tx_id text default null)
+returns text language plpgsql security definer set search_path = public as $$
+declare o shop_orders; it record; missing text[] := '{}';
 begin
   select * into o from shop_orders where id = p_order for update;
-  if not found then return false; end if;
-  if o.status <> 'pending' and o.status <> 'failed' and o.status <> 'expired' then return false; end if; -- déjà traitée
-  for it in select variant_id, qty from shop_order_items where order_id = p_order loop
-    if it.variant_id is null then issue := true; continue; end if;
-    update shop_variants set stock = stock - it.qty where id = it.variant_id and stock >= it.qty;
-    get diagnostics n = row_count;
-    if n = 0 then
-      update shop_variants set stock = 0 where id = it.variant_id;
-      issue := true;
+  if not found then return 'already'; end if;
+  if o.status not in ('pending','failed','expired') then return 'already'; end if;
+  -- verrouille les tailles concernées, toujours dans le même ordre (évite les blocages croisés)
+  perform 1 from shop_variants where id in (select variant_id from shop_order_items where order_id = p_order) order by id for update;
+  for it in
+    select i.product_name, i.color, i.size, i.qty, v.stock
+      from shop_order_items i left join shop_variants v on v.id = i.variant_id
+     where i.order_id = p_order
+  loop
+    if it.stock is null or it.stock < it.qty then
+      missing := missing || (it.product_name || case when it.color <> '' then ' ' || it.color else '' end || ' · ' || it.size);
     end if;
   end loop;
+  if array_length(missing, 1) > 0 then
+    update shop_orders set status = 'cancelled', paid_at = now(), payment_method = 'sumup_online',
+           sumup_transaction_code = p_tx, sumup_transaction_id = p_tx_id,
+           cancel_reason = array_to_string(missing, ', '), refund_status = 'pending'
+     where id = p_order;
+    return 'sold_out';
+  end if;
+  update shop_variants v set stock = v.stock - i.qty
+    from shop_order_items i where i.order_id = p_order and v.id = i.variant_id;
   update shop_orders set status = 'paid', paid_at = now(), payment_method = 'sumup_online',
-         sumup_transaction_code = p_tx, stock_issue = issue
+         sumup_transaction_code = p_tx, sumup_transaction_id = p_tx_id
    where id = p_order;
-  return true;
+  return 'paid';
 end $$;
-revoke all on function public.shop_mark_paid(uuid, text) from public, anon, authenticated;
-grant execute on function public.shop_mark_paid(uuid, text) to service_role;
+revoke all on function public.shop_mark_paid(uuid, text, text) from public, anon, authenticated;
+grant execute on function public.shop_mark_paid(uuid, text, text) to service_role;
 
 -- Vente en salle (terminal SumUp ou espèces) : crée la vente et retire du stock
 create or replace function public.shop_sale_in_store(p_variant uuid, p_qty int, p_method text)

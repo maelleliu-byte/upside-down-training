@@ -14,13 +14,14 @@ exports.handler = async (event) => {
 
   const { data: order } = await supabaseAdmin
     .from('shop_orders')
-    .select('id, number, status, delivery, subtotal_cents, shipping_cents, total_cents, sumup_checkout_id, customer_name, created_at')
+    .select('id, number, status, delivery, subtotal_cents, shipping_cents, total_cents, sumup_checkout_id, customer_name, created_at, cancel_reason, refund_status, tracking')
     .eq('public_token', token)
     .maybeSingle();
   if (!order) return json(event, 404, { error: 'Commande introuvable' });
 
   let status = order.status;
   try { status = await syncOrderWithSumup(order); } catch (e) { console.error('[shop-order-status]', e.status, e.message); }
+  const { data: after } = await supabaseAdmin.from('shop_orders').select('cancel_reason, refund_status, tracking').eq('id', order.id).single();
 
   const { data: items } = await supabaseAdmin
     .from('shop_order_items')
@@ -35,6 +36,9 @@ exports.handler = async (event) => {
     subtotal_cents: order.subtotal_cents,
     shipping_cents: order.shipping_cents,
     total_cents: order.total_cents,
+    sold_out: after && after.cancel_reason ? after.cancel_reason : null,
+    refunded: !!(after && after.refund_status === 'done'),
+    tracking: after ? after.tracking : null,
     items: items || [],
   });
 };

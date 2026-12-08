@@ -17,7 +17,7 @@
   var STATUS = [['active', 'En vente'], ['coming_soon', 'Bientôt en stock'], ['hidden', 'Masqué']];
   var OST = {
     pending: ['Paiement en cours', 'wait'], paid: ['Payée · à préparer', 'new'], preparing: ['En préparation', 'prep'],
-    shipped: ['Envoyée', 'done'], ready: ['Prête au retrait', 'prep'], done: ['Remise', 'done'],
+    shipped: ['Envoyée', 'done'], ready: ['Prête à récupérer', 'prep'], done: ['Remise', 'done'],
     cancelled: ['Annulée', 'off'], failed: ['Paiement échoué', 'off'], expired: ['Paiement expiré', 'off']
   };
   var QST = { new: 'Nouveau', sent: 'Devis envoyé', accepted: 'Accepté', declined: 'Refusé' };
@@ -130,7 +130,7 @@
     if (loading && !P.length) { p.innerHTML = '<div class="spinner"></div>'; return; }
     var units = P.filter(function (x) { return x.status === 'active'; }).reduce(function (a, x) { return a + total(x); }, 0);
     var low = P.filter(function (x) { return x.status === 'active' && x.variants.some(function (v) { return v.stock <= 2; }); }).length;
-    var todo = O.filter(function (o) { return o.status === 'paid' || o.status === 'preparing' || o.status === 'ready'; }).length;
+    var todo = O.filter(function (o) { return o.status === 'paid' || o.status === 'preparing' || o.status === 'ready' || o.refund_status === 'failed'; }).length;
     var newQ = Q.filter(function (q) { return q.status === 'new'; }).length;
     var h = '<div class="bq-head"><h2>Boutique</h2><a href="' + SITE + '/shop" target="_blank" rel="noopener">Voir le shop ↗</a></div>' +
       '<div class="bq-stats"><div><b>' + units + '</b>pièces en vente</div><div><b>' + low + '</b>produits avec une taille presque épuisée</div>' +
@@ -170,7 +170,7 @@
   function drawOrders() {
     var F = [['todo', 'À traiter'], ['web', 'Site'], ['salle', 'En salle'], ['all', 'Toutes']];
     var list = O.filter(function (o) {
-      if (oFilter === 'todo') return o.status === 'paid' || o.status === 'preparing' || o.status === 'ready';
+      if (oFilter === 'todo') return o.status === 'paid' || o.status === 'preparing' || o.status === 'ready' || o.refund_status === 'failed';
       if (oFilter === 'web') return o.channel === 'web';
       if (oFilter === 'salle') return o.channel === 'salle';
       return true;
@@ -182,15 +182,19 @@
       var its = (o.items || []).map(function (i) { return i.qty + ' × ' + esc(i.product_name) + (i.color ? ' ' + esc(i.color) : '') + ' · ' + esc(i.size); }).join('<br>');
       var addr = o.address ? [o.address.line1, o.address.line2, (o.address.zip || '') + ' ' + (o.address.city || '')].filter(function (x) { return x && x.trim(); }).map(esc).join(', ') : '';
       var opts = o.channel === 'salle' ? ['done', 'cancelled'] : ['paid', 'preparing', o.delivery === 'poste' ? 'shipped' : 'ready', 'done', 'cancelled'];
+      if (o.cancel_reason) opts = ['cancelled'];
       if (opts.indexOf(o.status) < 0) opts.unshift(o.status);
       return '<div class="bq-card"><div class="bq-row">' +
         '<div class="bq-grow"><div class="bq-name">' + esc(o.number) + ' · ' + eur(o.total_cents) + '</div><div class="bq-sub">' + d8(o.paid_at || o.created_at) + ' · ' +
         (o.channel === 'salle' ? 'Vente en salle · ' + (o.payment_method === 'cash' ? 'espèces' : 'terminal SumUp') : esc(o.customer_name) + (o.email ? ' · <a href="mailto:' + esc(o.email) + '">' + esc(o.email) + '</a>' : '') + (o.phone ? ' · <a href="tel:' + esc(o.phone) + '">' + esc(o.phone) + '</a>' : '')) + '</div></div>' +
-        (o.stock_issue ? '<span class="bq-pill warn" title="Une taille s’est épuisée pendant le paiement">Stock à vérifier</span>' : '') +
+        (o.refund_status === 'failed' ? '<span class="bq-pill warn">Remboursement à faire</span>' : o.refund_status === 'done' ? '<span class="bq-pill off">Remboursée</span>' : o.refund_status === 'pending' ? '<span class="bq-pill warn">Remboursement en cours</span>' : '') +
         '<span class="bq-pill ' + st[1] + '">' + st[0] + '</span>' +
         '<select data-ost="' + o.id + '" aria-label="Statut de ' + esc(o.number) + '">' + opts.map(function (k) { return '<option value="' + k + '"' + (o.status === k ? ' selected' : '') + '>' + (OST[k] ? OST[k][0] : k) + '</option>'; }).join('') + '</select>' +
         '</div><div class="bq-items">' + its + '</div>' +
         (o.channel === 'web' ? '<div class="bq-sub">' + (o.delivery === 'poste' ? 'Livraison : ' + addr + (o.shipping_cents ? ' · port ' + eur(o.shipping_cents) : ' · port offert') : 'Retrait à la salle') + (o.sumup_transaction_code ? ' · SumUp ' + esc(o.sumup_transaction_code) : '') + '</div>' : '') +
+        (o.cancel_reason ? '<div class="bq-sub" style="color:#F58A1F">Annulée : dernière pièce prise par un autre client (' + esc(o.cancel_reason) + ')' + (o.refund_status === 'failed' ? ' · rembourser ' + eur(o.total_cents) + ' depuis SumUp (transaction ' + esc(o.sumup_transaction_code || '?') + '), puis <button type="button" class="bq-ln" style="padding:3px 8px" data-refunded="' + o.id + '">Marquer remboursée</button>' : '') + '</div>' : '') +
+        (o.tracking ? '<div class="bq-sub">Suivi : ' + esc(o.tracking) + '</div>' : '') +
+        (o.notified_at ? '<div class="bq-sub">Client prévenu le ' + d8(o.notified_at) + '</div>' : '') +
         (o.admin_note ? '<div class="bq-sub" style="color:#F58A1F">' + esc(o.admin_note) + '</div>' : '') +
         '</div>';
     }).join('');
@@ -236,8 +240,17 @@
     $$('[data-edit]', root).forEach(function (b) { b.onclick = function () { openEdit(byP(b.dataset.edit)); }; });
     $$('[data-new]', root).forEach(function (b) { b.onclick = function () { openEdit(null); }; });
     $$('[data-of]', root).forEach(function (b) { b.onclick = function () { oFilter = b.dataset.of; draw(); }; });
+    $$('[data-refunded]', root).forEach(function (b) {
+      b.onclick = function () {
+        c.from('shop_orders').update({ refund_status: 'done' }).eq('id', b.dataset.refunded).then(function (r) {
+          if (r.error) return fail(r.error); O.forEach(function (o) { if (o.id === b.dataset.refunded) o.refund_status = 'done'; }); draw(); toast('Remboursement noté');
+        });
+      };
+    });
     $$('[data-ost]', root).forEach(function (s) {
       s.onchange = function () {
+        var ord = O.filter(function (o) { return o.id === s.dataset.ost; })[0];
+        if (ord && ord.channel === 'web' && (s.value === 'ready' || s.value === 'shipped')) { var nv = s.value; s.value = ord.status; return openNotify(ord, nv); }
         c.from('shop_orders').update({ status: s.value }).eq('id', s.dataset.ost).then(function (r) {
           if (r.error) return fail(r.error); O.forEach(function (o) { if (o.id === s.dataset.ost) o.status = s.value; }); draw(); toast('Statut mis à jour');
         });
@@ -273,6 +286,29 @@
   }
   function closeModal() { var o = $('#bq-ov'), m = $('#bq-modal'); if (o) o.className = ''; if (m) m.className = ''; }
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeModal(); });
+
+  // Commande prête / envoyée : prévenir le client par email (fonction serveur shop-order-notify)
+  function openNotify(o, status) {
+    var ship = status === 'shipped';
+    var m = modal('<div class="lbl">' + esc(o.number) + '</div><h3>' + (ship ? 'Commande envoyée' : 'Prête à récupérer à l’accueil') + '</h3>' +
+      '<p class="hint">' + esc(o.customer_name || '') + (o.email ? ' · ' + esc(o.email) : '') + '</p>' +
+      (ship ? '<div class="f"><label>Numéro de suivi (facultatif)</label><input id="bq-track" maxlength="80" value="' + esc(o.tracking || '') + '"></div>' : '') +
+      '<label style="display:flex;gap:8px;align-items:center;margin-top:14px;cursor:pointer"><input type="checkbox" id="bq-notify" checked style="width:16px;height:16px;accent-color:#14A595">Prévenir le client par email</label>' +
+      '<p class="hint">' + (ship ? 'Email « Ta commande est en route », avec le numéro de suivi s’il est rempli.' : 'Email « Ta commande est prête » : à récupérer à l’accueil de la salle, 55 rue de Dole.') + '</p>' +
+      '<div class="err" id="bq-err"></div><div class="act"><button type="button" class="bq-btn" id="bq-ok">' + (ship ? 'Marquer envoyée' : 'Marquer prête') + '</button></div>');
+    $('#bq-ok', m).onclick = function () {
+      var btn = this; btn.disabled = true;
+      var body = { order_id: o.id, status: status, notify: $('#bq-notify', m).checked, tracking: ship ? $('#bq-track', m).value : null };
+      client().auth.getSession().then(function (r) {
+        var tok = r && r.data && r.data.session ? r.data.session.access_token : '';
+        return fetch('/.netlify/functions/shop-order-notify', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify(body) });
+      }).then(function (res) { return res.json().catch(function () { return {}; }).then(function (d) { return { ok: res.ok, d: d }; }); })
+        .then(function (x) {
+          if (!x.ok) { btn.disabled = false; $('#bq-err').textContent = x.d.error || 'Erreur, réessaie.'; return; }
+          closeModal(); toast(x.d.mailed ? 'Statut mis à jour, client prévenu par email' : 'Statut mis à jour'); loadAll();
+        }).catch(function () { btn.disabled = false; $('#bq-err').textContent = 'Connexion impossible, réessaie.'; });
+    };
+  }
 
   // Vente en salle : choisir la taille (et le coloris), la quantité et le moyen de paiement
   function openSale(p) {
