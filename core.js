@@ -788,8 +788,10 @@ function renderProgTabs(){
     const locked=!hasAccess(p);
     return`<button class="prog-tab ${locked?'prog-tab-locked':''}" data-id="${p.id}" onclick="selectProg('${p.id}')">${p.name}${locked?' 🔒':''}</button>`;
   }).join('');
-  sel.innerHTML=programmes.map(p=>`<option value="${p.id}">${p.name}</option>`).join('');
-  sel2.innerHTML='<option value="">Tous</option>'+programmes.map(p=>`<option value="${p.id}">${p.name}</option>`).join('');
+  // Listes déroulantes (Créer une séance, Planning) : même ordre, Training en premier
+  const ordered=[...programmes].sort((a,b)=>(ord(a)-ord(b))||a.name.localeCompare(b.name));
+  sel.innerHTML=ordered.map(p=>`<option value="${p.id}">${p.name}</option>`).join('');
+  sel2.innerHTML='<option value="">Tous</option>'+ordered.map(p=>`<option value="${p.id}">${p.name}</option>`).join('');
   if(sorted.length>0)activateProgTab(sorted[0].id);
 }
 function selectProg(id){currentProg=programmes.find(p=>p.id===id);activateProgTab(id);renderDayStrip();renderSessions();}

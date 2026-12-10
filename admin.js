@@ -559,7 +559,9 @@ async function loadAdminCalendar(){
   let progId=document.getElementById('admin-filter-prog').value;
   // Forcer un programme si "Tous" sélectionné
   if(!progId&&programmes.length>0){
-    progId=programmes[0].id;
+    // Par défaut : la première de la liste triée (Training)
+    const first=[...document.getElementById('admin-filter-prog').options].find(o=>o.value);
+    progId=first?first.value:programmes[0].id;
     document.getElementById('admin-filter-prog').value=progId;
   }
   if(!progId)return;
