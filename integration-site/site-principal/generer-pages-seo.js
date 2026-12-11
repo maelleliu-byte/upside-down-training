@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 /*
- * SEO : génère coach.html, athlete.html et mentions-legales.html à partir de index.html.
+ * SEO : génère coach.html, athlete.html et mentions-legales.html à partir de index.html,
+ * et pro.html à partir de boutique.html.
  * Chaque fichier a ses propres <title>, description, canonical et balises Open Graph,
  * et affiche directement la bonne section, sans attendre le JavaScript.
- * Google voit ainsi /coach, /athlete et /mentions-legales comme de vraies pages, pas comme des copies de l'accueil.
+ * Google voit ainsi /coach, /athlete, /mentions-legales et /pro comme de vraies pages, pas comme des copies de l'accueil.
  *
- * À relancer après chaque modification de index.html, avant le déploiement :
+ * À relancer après chaque modification de index.html ou boutique.html, avant le déploiement :
  *   node generer-pages-seo.js
  */
 const fs = require('fs');
@@ -64,4 +65,27 @@ for (const p of PAGES) {
   h = h.replace('<!DOCTYPE html>', '<!DOCTYPE html>\n<!-- Fichier généré par generer-pages-seo.js depuis index.html : ne pas modifier à la main. -->');
   fs.writeFileSync(path.join(dir, p.file), h);
   console.log('Écrit :', p.file);
+}
+
+/* ── /pro : même fichier que /shop (boutique.html), avec la vue Pro affichée ── */
+{
+  const shop = fs.readFileSync(path.join(dir, 'boutique.html'), 'utf8');
+  const m = shop.match(/window\.__SHOP_META=(\{.*?\});\n/);
+  if (!m) throw new Error('window.__SHOP_META introuvable dans boutique.html');
+  const [title, desc, url] = JSON.parse(m[1]).pro;
+  let h = shop;
+  h = replaceOnce(h, /<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`, 'pro title');
+  h = replaceOnce(h, /<meta name="description" content="[^"]*">/, `<meta name="description" content="${esc(desc)}">`, 'pro description');
+  h = replaceOnce(h, /<link rel="canonical" href="[^"]*">/, `<link rel="canonical" href="${url}">`, 'pro canonical');
+  h = replaceOnce(h, /<meta property="og:title" content="[^"]*">/, `<meta property="og:title" content="${esc(title)}">`, 'pro og:title');
+  h = replaceOnce(h, /<meta property="og:description" content="[^"]*">/, `<meta property="og:description" content="${esc(desc)}">`, 'pro og:description');
+  h = replaceOnce(h, /<meta property="og:url" content="[^"]*">/, `<meta property="og:url" content="${url}">`, 'pro og:url');
+  h = replaceOnce(h, '<main class="page active" id="page-shop">', '<main class="page" id="page-shop">', 'page-shop active');
+  h = replaceOnce(h, '<main class="page" id="page-pro">', '<main class="page active" id="page-pro">', 'page-pro');
+  h = replaceOnce(h, '<h1 class="big">Shop</h1>', '<h2 class="big" data-h1>Shop</h2>', 'h1 shop');
+  h = replaceOnce(h, /<h2 class="big" data-h1>(Personnali&shy;sation)<\/h2>/, '<h1 class="big">$1</h1>', 'h1 pro');
+  if ((h.match(/<h1[\s>]/g) || []).length !== 1) throw new Error('Il doit rester exactement un <h1> dans pro.html');
+  h = h.replace('<!DOCTYPE html>', '<!DOCTYPE html>\n<!-- Fichier généré par generer-pages-seo.js depuis boutique.html : ne pas modifier à la main. -->');
+  fs.writeFileSync(path.join(dir, 'pro.html'), h);
+  console.log('Écrit : pro.html');
 }

@@ -6,8 +6,19 @@
 <title>Shop · Upside Down Training</title>
 <meta name="description" content="Le merch Upside Down : t-shirts, collection hiver et maniques de gym, pensés à la salle à Besançon. Personnalisation textile pour les pros : flocage, sérigraphie, broderie.">
 <link rel="icon" href="/logo.png">
+<link rel="canonical" href="https://upsidedown-training.fr/shop">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:site_name" content="Upside Down Training">
 <meta property="og:title" content="Shop · Upside Down Training">
+<meta property="og:description" content="Le merch Upside Down : t-shirts, collection hiver et maniques de gym, pensés à la salle à Besançon. Personnalisation textile pour les pros : flocage, sérigraphie, broderie.">
+<meta property="og:url" content="https://upsidedown-training.fr/shop">
 <meta property="og:image" content="https://upsidedown-training.fr/img/shop/spicy-4.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<script>
+/* SEO : /shop et /pro ont chacune leurs balises (pro.html est généré par generer-pages-seo.js) */
+window.__SHOP_META={"shop": ["Shop · Upside Down Training", "Le merch Upside Down : t-shirts, collection hiver et maniques de gym, pensés à la salle à Besançon. Personnalisation textile pour les pros : flocage, sérigraphie, broderie.", "https://upsidedown-training.fr/shop"], "pro": ["Personnalisation textile pour box, clubs et entreprises · Upside Down", "Vos textiles à votre logo : flocage, sérigraphie ou broderie pour box, clubs, associations et entreprises. Devis gratuit, retrait à Corcelles-Ferrières ou envoi.", "https://upsidedown-training.fr/pro"]};
+</script>
 <link rel="preload" href="/shop-assets/fonts/space-grotesk-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <!--
   BOUTIQUE MERCH (/shop) + PERSONNALISATION PRO (/pro)
@@ -291,7 +302,7 @@ form{display:flex;flex-direction:column;gap:18px}
 </div></nav>
 
 <!-- ═══════════ SHOP ═══════════ -->
-<main class="page" id="page-shop">
+<main class="page active" id="page-shop">
   <header class="hero2">
     <div class="txt">
       <h1 class="big">Shop</h1>
@@ -352,7 +363,7 @@ form{display:flex;flex-direction:column;gap:18px}
 <main class="page" id="page-pro">
   <div class="wrap">
     <div class="pro-head">
-      <h1 class="big">Personnali&shy;sation</h1>
+      <h2 class="big" data-h1>Personnali&shy;sation</h2>
       <div>
         <p>Pour les box, clubs, associations et entreprises. Choisissez les supports et la technique de marquage : on vous répond avec un devis.</p>
         <div style="margin-top:20px"><a class="btn" href="#devis">Demander un devis</a></div>
@@ -483,7 +494,9 @@ function soon(p){return p.status==='coming_soon';}
 function show(id,push){
   $$('.page').forEach(function(p){p.classList.toggle('active',p.id==='page-'+id);});
   $$('.links a[data-page]').forEach(function(a){a.classList.toggle('cur',a.dataset.page===id);});
-  document.title=(id==='pro'?'Personnalisation pro':'Shop')+' · Upside Down Training';
+  var m=window.__SHOP_META[id]||window.__SHOP_META.shop,s=function(q,a,v){var e=document.querySelector(q);if(e)e.setAttribute(a,v);};
+  document.title=m[0];s('meta[name="description"]','content',m[1]);s('link[rel="canonical"]','href',m[2]);
+  s('meta[property="og:title"]','content',m[0]);s('meta[property="og:description"]','content',m[1]);s('meta[property="og:url"]','content',m[2]);
   if(push)history.pushState({p:id},'','/'+id);
   closeAll();window.scrollTo(0,0);
 }
