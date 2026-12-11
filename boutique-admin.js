@@ -8,6 +8,8 @@
      Réceptionner (commande fournisseur), filtres ruptures / à réapprovisionner, export CSV,
      statut En vente / Bientôt en stock / Masqué, fiche produit (textes, prix, photos, tailles).
    - Commandes du site (payées sur SumUp) et ventes en salle, avec leur statut ; annulation avec remise en stock.
+   - Codes promo (site uniquement) : % ou montant fixe sur les produits, limitables à certains produits,
+     avec dates, utilisations max et panier minimum.
    - Mouvements : journal de chaque entrée / sortie de stock (motif, commande, qui, stock après).
    - Devis pro reçus depuis /pro, avec le logo joint.
    ============================================================ */
@@ -28,7 +30,7 @@
   var MV = { vente_web: 'Vente site', vente_salle: 'Vente en salle', reception: 'Réception', inventaire: 'Inventaire', correction: 'Correction', annulation: 'Annulation' };
   var LOW = 2; // seuil « presque épuisé » par taille
 
-  var tab = 'stock', P = [], O = [], Q = [], M = [], oFilter = 'todo', sFilter = 'all', mFilter = 'all', loading = false;
+  var tab = 'stock', P = [], O = [], Q = [], M = [], R = [], oFilter = 'todo', sFilter = 'all', mFilter = 'all', loading = false;
 
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
@@ -137,12 +139,13 @@
       c.from('shop_products').select('*, variants:shop_variants(*)').order('sort'),
       c.from('shop_orders').select('*, items:shop_order_items(*)').neq('status', 'pending').order('created_at', { ascending: false }).limit(300),
       c.from('shop_quotes').select('*').order('created_at', { ascending: false }).limit(200),
-      c.from('shop_stock_moves').select('*').order('created_at', { ascending: false }).limit(400)
+      c.from('shop_stock_moves').select('*').order('created_at', { ascending: false }).limit(400),
+      c.from('shop_promos').select('*').order('created_at', { ascending: false })
     ]).then(function (r) {
       loading = false;
       r.slice(0, 3).forEach(function (x) { if (x.error) throw x.error; });
       P = r[0].data.map(function (p) { p.variants.sort(function (a, b) { return a.sort - b.sort; }); return p; });
-      O = r[1].data; Q = r[2].data; M = r[3].error ? [] : r[3].data;
+      O = r[1].data; Q = r[2].data; M = r[3].error ? [] : r[3].data; R = r[4].error ? [] : r[4].data;
       draw();
     }).catch(function (e) { loading = false; draw(); fail(e); });
   }
@@ -159,10 +162,10 @@
     var h = '<div class="bq-head"><h2>Boutique</h2><a href="' + SITE + '/shop" target="_blank" rel="noopener">Voir le shop ↗</a></div>' +
       '<div class="bq-stats"><div><b>' + units + '</b>pièces en vente</div><div><b>' + eur(value).replace(',00', '') + '</b>valeur du stock (prix public)</div><div><b>' + low + '</b>produits à réapprovisionner</div>' +
       '<div><b>' + todo + '</b>commandes à traiter</div><div><b>' + newQ + '</b>nouveaux devis</div></div>' +
-      '<div class="bq-tabs">' + [['stock', 'Stock'], ['moves', 'Mouvements'], ['orders', 'Commandes' + (todo ? ' (' + todo + ')' : '')], ['quotes', 'Devis pro' + (newQ ? ' (' + newQ + ')' : '')]].map(function (t) {
+      '<div class="bq-tabs">' + [['stock', 'Stock'], ['moves', 'Mouvements'], ['promos', 'Codes promo'], ['orders', 'Commandes' + (todo ? ' (' + todo + ')' : '')], ['quotes', 'Devis pro' + (newQ ? ' (' + newQ + ')' : '')]].map(function (t) {
         return '<button type="button" data-tab="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>';
       }).join('') + '</div>';
-    h += tab === 'stock' ? drawStock() : tab === 'moves' ? drawMoves() : tab === 'orders' ? drawOrders() : drawQuotes();
+    h += tab === 'stock' ? drawStock() : tab === 'moves' ? drawMoves() : tab === 'promos' ? drawPromos() : tab === 'orders' ? drawOrders() : drawQuotes();
     p.innerHTML = h;
     $$('[data-tab]', p).forEach(function (b) { b.onclick = function () { tab = b.dataset.tab; draw(); }; });
     bind(p);
@@ -230,6 +233,7 @@
         '<span class="bq-pill ' + st[1] + '">' + st[0] + '</span>' +
         '<select data-ost="' + o.id + '" aria-label="Statut de ' + esc(o.number) + '">' + opts.map(function (k) { return '<option value="' + k + '"' + (o.status === k ? ' selected' : '') + '>' + (OST[k] ? OST[k][0] : k) + '</option>'; }).join('') + '</select>' +
         '</div><div class="bq-items">' + its + '</div>' +
+        (o.discount_cents ? '<div class="bq-sub">Code promo ' + esc(o.promo_code) + ' · −' + eur(o.discount_cents) + ' sur ' + eur(o.subtotal_cents) + '</div>' : '') +
         (o.channel === 'web' ? '<div class="bq-sub">' + (o.delivery === 'poste' ? 'Livraison : ' + addr + (o.shipping_cents ? ' · port ' + eur(o.shipping_cents) : ' · port offert') : 'Retrait à la salle') + (o.sumup_transaction_code ? ' · SumUp ' + esc(o.sumup_transaction_code) : '') + '</div>' : '') +
         (o.cancel_reason ? '<div class="bq-sub" style="color:#F58A1F">Annulée : dernière pièce prise par un autre client (' + esc(o.cancel_reason) + ')' + (o.refund_status === 'failed' ? ' · rembourser ' + eur(o.total_cents) + ' depuis SumUp (transaction ' + esc(o.sumup_transaction_code || '?') + '), puis <button type="button" class="bq-ln" style="padding:3px 8px" data-refunded="' + o.id + '">Marquer remboursée</button>' : '') + '</div>' : '') +
         (o.tracking ? '<div class="bq-sub">Suivi : ' + esc(o.tracking) + '</div>' : '') +
@@ -252,6 +256,89 @@
         '<span class="q ' + (m.delta > 0 ? 'in' : 'out') + '">' + (m.delta > 0 ? '+' : '−') + Math.abs(m.delta) + '</span>' +
         '<span class="a">→ ' + m.stock_after + '</span></div>';
     }).join('') + '</div>';
+  }
+
+  /* ---------- codes promo ---------- */
+  function promoLabel(r) { return r.kind === 'percent' ? '−' + r.value + ' %' : '−' + eur(r.value); }
+  function dfr(s) { return s ? new Date(s).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''; }
+  function promoState(r) {
+    var now = Date.now();
+    if (!r.active) return ['Désactivé', 'off'];
+    if (r.ends_at && new Date(r.ends_at).getTime() < now) return ['Expiré', 'off'];
+    if (r.max_uses && r.uses >= r.max_uses) return ['Épuisé', 'off'];
+    if (r.starts_at && new Date(r.starts_at).getTime() > now) return ['Programmé', 'prep'];
+    return ['Actif', 'new'];
+  }
+  function drawPromos() {
+    var h = '<div class="bq-row" style="justify-content:space-between;margin-bottom:12px"><span class="bq-sub">Un code par commande, sur le site uniquement. La remise porte sur les articles, jamais sur la livraison. Une utilisation est comptée au paiement confirmé.</span>' +
+      '<button type="button" class="bq-btn" data-pnew>+ Nouveau code</button></div>';
+    if (!R.length) return h + '<div class="bq-empty">Aucun code promo pour l’instant.</div>';
+    var names = {}; P.forEach(function (p) { names[p.id] = p.name; });
+    var sales = {}; O.forEach(function (o) { if (o.promo_code && ['paid', 'preparing', 'ready', 'shipped', 'done'].indexOf(o.status) >= 0) { var x = sales[o.promo_code] || (sales[o.promo_code] = { n: 0, d: 0, t: 0 }); x.n++; x.d += o.discount_cents || 0; x.t += o.total_cents || 0; } });
+    return h + R.map(function (r) {
+      var st = promoState(r), sc = sales[r.code];
+      var scope = (r.product_ids || []).length ? (r.product_ids || []).map(function (id) { return esc(names[id] || 'produit supprimé'); }).join(', ') : 'Tous les produits';
+      var lim = [];
+      if (r.starts_at || r.ends_at) lim.push(r.starts_at && r.ends_at ? 'du ' + dfr(r.starts_at) + ' au ' + dfr(r.ends_at) : r.starts_at ? 'à partir du ' + dfr(r.starts_at) : 'jusqu’au ' + dfr(r.ends_at));
+      if (r.min_cents) lim.push('dès ' + eur(r.min_cents) + ' d’achat');
+      return '<div class="bq-card"><div class="bq-row">' +
+        '<div class="bq-grow"><div class="bq-name" style="font-family:\'Space Grotesk\',system-ui;letter-spacing:.04em">' + esc(r.code) + ' <span style="font-family:Inter,system-ui;letter-spacing:0;color:#14A595">' + promoLabel(r) + '</span></div>' +
+        '<div class="bq-sub">' + scope + (lim.length ? ' · ' + lim.join(' · ') : '') + '</div>' +
+        '<div class="bq-sub">' + r.uses + (r.max_uses ? ' / ' + r.max_uses : '') + ' utilisation' + (r.uses > 1 ? 's' : '') + (sc ? ' · ' + eur(sc.d) + ' de remise · ' + eur(sc.t) + ' encaissés' : '') + (r.note ? ' · ' + esc(r.note) : '') + '</div></div>' +
+        '<span class="bq-pill ' + st[1] + '">' + st[0] + '</span>' +
+        '<button type="button" class="bq-ln" data-ptog="' + r.id + '">' + (r.active ? 'Désactiver' : 'Activer') + '</button>' +
+        '<button type="button" class="bq-ln" data-pedit="' + r.id + '">Modifier</button>' +
+        (r.uses ? '' : '<button type="button" class="bq-ln" data-pdel="' + r.id + '" aria-label="Supprimer ' + esc(r.code) + '">Supprimer</button>') +
+        '</div></div>';
+    }).join('');
+  }
+  function byR(id) { return R.filter(function (r) { return r.id === id; })[0]; }
+  function dayIso(d, end) { if (!d) return null; var x = new Date(d + 'T00:00:00'); if (end) x.setHours(23, 59, 59, 999); return x.toISOString(); }
+  function isoDay(s) { if (!s) return ''; var d = new Date(s); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function openPromo(r) {
+    var isNew = !r;
+    var d = r ? JSON.parse(JSON.stringify(r)) : { code: '', kind: 'percent', value: 10, product_ids: [], min_cents: 0, starts_at: null, ends_at: null, max_uses: null, active: true, note: '' };
+    var groups = CATS.map(function (c) { return [c, P.filter(function (p) { return p.category === c[0]; })]; }).filter(function (g) { return g[1].length; });
+    var m = modal('<div class="lbl">' + (isNew ? 'Nouveau code promo' : 'Modifier le code') + '</div><h3>' + esc(d.code || 'Code promo') + '</h3>' +
+      '<div class="f"><label>Code (lettres, chiffres, - ou _)</label><input id="pr-code" maxlength="30" value="' + esc(d.code) + '" style="text-transform:uppercase" placeholder="NOEL15"></div>' +
+      '<div class="f2"><div class="f"><label>Type de remise</label><select id="pr-kind"><option value="percent"' + (d.kind === 'percent' ? ' selected' : '') + '>Pourcentage (%)</option><option value="amount"' + (d.kind === 'amount' ? ' selected' : '') + '>Montant fixe (€)</option></select></div>' +
+      '<div class="f"><label id="pr-vl">' + (d.kind === 'percent' ? 'Remise (%)' : 'Remise (€)') + '</label><input id="pr-val" type="number" min="0" step="' + (d.kind === 'percent' ? '1' : '0.01') + '" value="' + (d.kind === 'percent' ? d.value : (d.value / 100).toFixed(2)) + '"></div></div>' +
+      '<div class="f"><label>Produits concernés</label><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="pr-all"' + (d.product_ids.length ? '' : ' checked') + ' style="width:16px;height:16px;accent-color:#14A595">Tous les produits</label>' +
+      '<div id="pr-prods" style="' + (d.product_ids.length ? '' : 'display:none;') + 'margin-top:6px">' + groups.map(function (g) {
+        return '<div class="hint" style="margin-top:8px">' + esc(g[0][1]) + '</div>' + g[1].map(function (p) {
+          return '<label style="display:flex;gap:8px;align-items:center;padding:4px 0;cursor:pointer"><input type="checkbox" data-pp="' + p.id + '"' + (d.product_ids.indexOf(p.id) >= 0 ? ' checked' : '') + ' style="width:16px;height:16px;accent-color:#14A595">' + esc(p.name) + (p.status === 'hidden' ? ' <span class="hint">(masqué)</span>' : '') + '</label>';
+        }).join('');
+      }).join('') + '</div></div>' +
+      '<div class="f2"><div class="f"><label>Valable à partir du (facultatif)</label><input id="pr-start" type="date" value="' + isoDay(d.starts_at) + '"></div>' +
+      '<div class="f"><label>Jusqu’au (inclus, facultatif)</label><input id="pr-end" type="date" value="' + isoDay(d.ends_at) + '"></div></div>' +
+      '<div class="f2"><div class="f"><label>Utilisations max (facultatif)</label><input id="pr-max" type="number" min="1" step="1" value="' + (d.max_uses || '') + '" placeholder="Illimité"></div>' +
+      '<div class="f"><label>Panier minimum en € (facultatif)</label><input id="pr-min" type="number" min="0" step="0.01" value="' + (d.min_cents ? (d.min_cents / 100).toFixed(2) : '') + '" placeholder="Aucun"></div></div>' +
+      '<div class="f"><label>Note interne (facultatif)</label><input id="pr-note" maxlength="120" value="' + esc(d.note || '') + '" placeholder="Ex. offre Noël Instagram"></div>' +
+      (isNew ? '' : '<div class="hint" style="margin-top:10px">Déjà utilisé ' + d.uses + ' fois.</div>') +
+      '<div class="err" id="bq-err"></div><div class="act"><button type="button" class="bq-btn" id="bq-ok">' + (isNew ? 'Créer le code' : 'Enregistrer') + '</button></div>');
+    $('#pr-kind', m).onchange = function () {
+      var pct = this.value === 'percent'; $('#pr-vl', m).textContent = pct ? 'Remise (%)' : 'Remise (€)'; $('#pr-val', m).step = pct ? '1' : '0.01';
+    };
+    $('#pr-all', m).onchange = function () { $('#pr-prods', m).style.display = this.checked ? 'none' : ''; };
+    $('#bq-ok', m).onclick = function () {
+      var err = $('#bq-err'), code = $('#pr-code', m).value.trim().toUpperCase().replace(/\s+/g, ''), kind = $('#pr-kind', m).value;
+      var raw = parseFloat(String($('#pr-val', m).value).replace(',', '.')) || 0;
+      var value = kind === 'percent' ? Math.round(raw) : Math.round(raw * 100);
+      var prods = $('#pr-all', m).checked ? [] : $$('[data-pp]', m).filter(function (i) { return i.checked; }).map(function (i) { return i.dataset.pp; });
+      var start = $('#pr-start', m).value, end = $('#pr-end', m).value, max = parseInt($('#pr-max', m).value, 10);
+      var min = Math.round((parseFloat(String($('#pr-min', m).value).replace(',', '.')) || 0) * 100);
+      if (!/^[A-Z0-9_-]{3,30}$/.test(code)) { err.textContent = 'Le code doit faire 3 à 30 caractères : lettres sans accent, chiffres, - ou _.'; return; }
+      if (!(value > 0) || (kind === 'percent' && value > 100)) { err.textContent = kind === 'percent' ? 'La remise doit être entre 1 et 100 %.' : 'Indique un montant de remise.'; return; }
+      if (!$('#pr-all', m).checked && !prods.length) { err.textContent = 'Coche au moins un produit, ou « Tous les produits ».'; return; }
+      if (start && end && end < start) { err.textContent = 'La date de fin est avant la date de début.'; return; }
+      var row = { code: code, kind: kind, value: value, product_ids: prods, min_cents: min, starts_at: dayIso(start), ends_at: dayIso(end, true), max_uses: max > 0 ? max : null, note: $('#pr-note', m).value.trim() || null };
+      var btn = this; btn.disabled = true; err.textContent = '';
+      var c = client(), q = isNew ? c.from('shop_promos').insert(row) : c.from('shop_promos').update(row).eq('id', d.id);
+      q.then(function (x) {
+        if (x.error) { btn.disabled = false; err.textContent = /duplicate|unique/i.test(x.error.message) ? 'Ce code existe déjà.' : x.error.message; return; }
+        closeModal(); toast(isNew ? 'Code ' + code + ' créé' : 'Code ' + code + ' enregistré'); loadAll();
+      });
+    };
   }
 
   function exportCsv() {
@@ -306,6 +393,24 @@
     $$('[data-sf]', root).forEach(function (b) { b.onclick = function () { sFilter = b.dataset.sf; draw(); }; });
     $$('[data-mf]', root).forEach(function (b) { b.onclick = function () { mFilter = b.dataset.mf; draw(); }; });
     $$('[data-csv]', root).forEach(function (b) { b.onclick = exportCsv; });
+    $$('[data-pnew]', root).forEach(function (b) { b.onclick = function () { openPromo(null); }; });
+    $$('[data-pedit]', root).forEach(function (b) { b.onclick = function () { openPromo(byR(b.dataset.pedit)); }; });
+    $$('[data-ptog]', root).forEach(function (b) {
+      b.onclick = function () {
+        var r = byR(b.dataset.ptog); b.disabled = true;
+        c.from('shop_promos').update({ active: !r.active }).eq('id', r.id).then(function (x) {
+          b.disabled = false; if (x.error) return fail(x.error); r.active = !r.active; draw(); toast('Code ' + r.code + (r.active ? ' activé' : ' désactivé'));
+        });
+      };
+    });
+    $$('[data-pdel]', root).forEach(function (b) {
+      b.onclick = function () {
+        var r = byR(b.dataset.pdel); if (!confirm('Supprimer le code ' + r.code + ' ?')) return;
+        c.from('shop_promos').delete().eq('id', r.id).eq('uses', 0).then(function (x) {
+          if (x.error) return fail(x.error); R = R.filter(function (y) { return y.id !== r.id; }); draw(); toast('Code supprimé');
+        });
+      };
+    });
     $$('[data-edit]', root).forEach(function (b) { b.onclick = function () { openEdit(byP(b.dataset.edit)); }; });
     $$('[data-new]', root).forEach(function (b) { b.onclick = function () { openEdit(null); }; });
     $$('[data-of]', root).forEach(function (b) { b.onclick = function () { oFilter = b.dataset.of; draw(); }; });

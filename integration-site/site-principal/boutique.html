@@ -123,7 +123,7 @@ footer img{height:40px;opacity:.8}
 .opt-s{min-width:48px;padding:9px 10px;border:1px solid var(--line2);border-radius:3px;font-size:14px}
 .opt-s:hover{border-color:var(--text)}
 .opt-s.on{background:var(--text);color:#161616;border-color:var(--text)}
-.opt-s.out{color:var(--faint);text-decoration:line-through;pointer-events:none;border-color:var(--line)}
+.opt-s.out,.opt-txt.out{color:var(--faint);text-decoration:line-through;pointer-events:none;border-color:var(--line)}
 .opt-c{width:28px;height:28px;border-radius:50%;border:1px solid var(--line2)}
 .opt-c.on{box-shadow:0 0 0 2px #1a1a1a,0 0 0 3.5px var(--text)}
 .note{font-size:13px;color:var(--muted);min-height:20px}
@@ -216,8 +216,6 @@ form{display:flex;flex-direction:column;gap:18px}
 /* v3 : vraies photos */
 .img{position:relative;overflow:hidden;background:#e9e9e6}
 .img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .25s}
-.img img.alt{opacity:0}
-.item:hover .img img.alt{opacity:1}
 .item:hover .img{background:#e9e9e6}
 .tagline{position:absolute;top:10px;left:10px;z-index:2;font-size:11.5px;font-weight:600;background:#161616;color:var(--text);padding:3px 8px;border-radius:2px}
 .item.sold .img img{opacity:.45}
@@ -235,9 +233,18 @@ form{display:flex;flex-direction:column;gap:18px}
 @media(max-width:800px){.winter{grid-template-columns:1fr}}
 .pm .img{min-height:520px;background:#e9e9e6}
 .pm .img img{object-fit:cover}
-.thumbs{position:absolute;left:12px;bottom:12px;display:flex;gap:6px;z-index:2}
-.thumbs button{width:46px;height:58px;background-size:cover;background-position:center;border:2px solid transparent;opacity:.8}
-.thumbs button.on{border-color:#fff;opacity:1}
+/* galerie de la fiche : on fait défiler les photos (glisser au doigt, flèches, points) */
+.gal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;position:absolute;inset:0}
+.gal::-webkit-scrollbar{display:none}
+.gal img{position:relative;inset:auto;flex:0 0 100%;width:100%;height:100%;object-fit:cover;scroll-snap-align:start}
+.gal-arr{position:absolute;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:50%;background:rgba(22,22,22,.72);color:var(--text);font-size:20px;line-height:1;z-index:2;display:flex;align-items:center;justify-content:center}
+.gal-arr:hover{background:#161616}
+.gal-arr.prev{left:12px}.gal-arr.next{right:12px}
+.gal-arr[disabled]{opacity:0;pointer-events:none}
+.dots{position:absolute;left:0;right:0;bottom:12px;display:flex;justify-content:center;gap:7px;z-index:2}
+.dots button{width:8px;height:8px;border-radius:50%;background:rgba(246,244,232,.55);box-shadow:0 0 0 1px rgba(22,22,22,.35);padding:0}
+.dots button.on{background:#F6F4E8;width:18px;border-radius:4px;box-shadow:0 0 0 1px rgba(22,22,22,.6)}
+.pm>.close{background:rgba(22,22,22,.72);border-radius:50%;color:var(--text);display:flex;align-items:center;justify-content:center;z-index:3}
 .optgroup{font-size:12px;color:var(--faint);margin:10px 0 6px}
 .opt-txt{padding:8px 12px;border:1px solid var(--line2);border-radius:3px;font-size:14px}
 .opt-txt.on{background:var(--text);color:#161616;border-color:var(--text)}
@@ -253,6 +260,15 @@ form{display:flex;flex-direction:column;gap:18px}
 /* page réelle */
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .err{font-size:13.5px;color:#F58A1F}
+.promo{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
+.promo .row{display:flex;gap:8px}
+.promo input{flex:1;min-width:0;font:inherit;font-size:15px;background:#F6F4E8;color:#161616;border:1px solid transparent;border-radius:3px;padding:10px 12px;text-transform:uppercase}
+.promo input:focus{outline:none;border-color:var(--accent)}
+.promo .btn{padding:10px 16px}
+.promo .on{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px}
+.promo .on b{font-family:var(--sg);letter-spacing:.04em}
+.promo .note{font-size:13px;margin-top:6px}
+.sum.disc{color:var(--accent)}
 .loading{color:var(--muted);padding:40px 0}
 .chk a{color:var(--text)}
 .status-line{font-size:13px;color:var(--muted);border-left:2px solid var(--accent);padding-left:10px}
@@ -506,7 +522,7 @@ function renderGrid(){
   $('#grid').innerHTML=list.length?list.map(function(p){
     var sold=!soon(p)&&total(p)===0;
     return '<button class="item'+(sold?' sold':'')+'" data-id="'+p.id+'"><div class="img">'+(soon(p)?'<span class="tagline">Bientôt en stock</span>':'')+
-      (p.images[0]?'<img src="'+esc(p.images[0])+'" alt="'+esc(p.name)+'" loading="lazy">':'')+(p.images[1]?'<img class="alt" src="'+esc(p.images[1])+'" alt="" loading="lazy">':'')+'</div>'+
+      (p.images[0]?'<img src="'+esc(p.images[0])+'" alt="'+esc(p.name)+'" loading="lazy">':'')+'</div>'+
       '<div class="meta"><span class="n">'+esc(p.name)+'</span><span class="p">'+eur(p.price_cents)+'</span></div><div class="sub">'+subOf(p)+'</div></button>';
   }).join(''):'<div class="loading">Aucun produit dans cette catégorie pour le moment.</div>';
   $$('#grid .item').forEach(function(b){b.onclick=function(){openProduct(b.dataset.id);};});
@@ -527,9 +543,11 @@ function drawProduct(){
   if(soon(p))note='';
   else if(total(p)===0)note='Épuisé pour le moment.';
   else if(v){var left=v.stock-inCart(v.id);note=v.stock<=3?'Plus que '+v.stock+' en stock'+(models.length?'.':' dans cette taille.'):'En stock.';if(left<=0)note='Tout le stock de cette taille est déjà dans ton panier.';}
-  var imgs=p.images.length?p.images:[];
+  var imgs=galleryOf(p),at=Math.max(0,imgs.indexOf(cur.img));
   $('#modal').innerHTML='<div class="pm"><button class="close" onclick="closeAll()" aria-label="Fermer">×</button>'+
-   '<div class="img">'+(cur.img?'<img src="'+esc(cur.img)+'" alt="'+esc(p.name)+'">':'')+(imgs.length>1?'<div class="thumbs">'+imgs.map(function(k){return '<button class="'+(k===cur.img?'on':'')+'" data-i="'+esc(k)+'" style="background-image:url(\''+esc(k)+'\')" aria-label="Voir la photo"></button>';}).join('')+'</div>':'')+'</div>'+
+   '<div class="img"><div class="gal" id="gal">'+imgs.map(function(k,i){return '<img src="'+esc(k)+'" alt="'+(i?'':esc(p.name))+'">';}).join('')+'</div>'+
+   (imgs.length>1?'<button class="gal-arr prev" data-d="-1" aria-label="Photo précédente">‹</button><button class="gal-arr next" data-d="1" aria-label="Photo suivante">›</button>'+
+     '<div class="dots">'+imgs.map(function(k,i){return '<button data-g="'+i+'" aria-label="Photo '+(i+1)+'"></button>';}).join('')+'</div>':'')+'</div>'+
    '<div class="pm-info"><h3>'+esc(p.name)+'</h3><div class="pm-price">'+eur(p.price_cents)+'</div>'+
    (soon(p)?'<div class="pre">Les précommandes sont terminées. La collection arrive bientôt en stock : elle sera disponible ici dès réception.</div>':'')+
    (p.colors&&p.colors.length?'<div><div class="muted" style="font-size:13px;margin-bottom:8px">Coloris : '+esc(cur.color)+'</div><div class="opts">'+p.colors.map(function(c){return '<button class="opt-txt'+(c.name===cur.color?' on':'')+'" data-c="'+esc(c.name)+'">'+esc(c.name)+'</button>';}).join('')+'</div></div>':'')+
@@ -541,8 +559,23 @@ function drawProduct(){
    (p.description&&p.description.length?'<div class="desc"><ul>'+p.description.map(function(d){return '<li>'+esc(d)+'</li>';}).join('')+'</ul></div>':'')+'</div></div>';
   $$('#modal [data-s]').forEach(function(b){b.onclick=function(){cur.size=b.dataset.s;drawProduct();};});
   $$('#modal [data-c]').forEach(function(b){b.onclick=function(){cur.color=b.dataset.c;var c=p.colors.filter(function(x){return x.name===cur.color;})[0];if(c&&c.image)cur.img=c.image;drawProduct();};});
-  $$('#modal .thumbs button').forEach(function(b){b.onclick=function(){cur.img=b.dataset.i;drawProduct();};});
+  initGallery(imgs,at);
   $('#add').onclick=function(){if(v)addToCart(v.id,1);};
+}
+
+/* Toutes les photos du produit, sans doublon (photos générales puis photos des coloris). */
+function galleryOf(p){var out=[];p.images.concat((p.colors||[]).map(function(c){return c.image;})).forEach(function(k){if(k&&out.indexOf(k)<0)out.push(k);});return out;}
+function initGallery(imgs,at){
+  var g=$('#gal');if(!g)return;
+  function idx(){return Math.round(g.scrollLeft/(g.clientWidth||1));}
+  function go(i){i=Math.max(0,Math.min(imgs.length-1,i));g.scrollTo({left:i*g.clientWidth,behavior:'smooth'});}
+  function mark(){var i=idx();if(imgs[i])cur.img=imgs[i];
+    $$('#modal .dots button').forEach(function(b,k){b.classList.toggle('on',k===i);});
+    var pv=$('#modal .gal-arr.prev'),nx=$('#modal .gal-arr.next');if(pv){pv.disabled=i===0;nx.disabled=i===imgs.length-1;}}
+  g.scrollLeft=at*g.clientWidth;mark();
+  g.onscroll=function(){clearTimeout(g._t);g._t=setTimeout(mark,60);};
+  $$('#modal .gal-arr').forEach(function(b){b.onclick=function(){go(idx()+(+b.dataset.d));};});
+  $$('#modal .dots button').forEach(function(b){b.onclick=function(){go(+b.dataset.g);};});
 }
 
 /* ── Panier (gardé dans le navigateur, revérifié au paiement) ── */
@@ -561,7 +594,46 @@ function addToCart(vid,q){
 }
 function upd(){$('#cartCount').textContent=CART.reduce(function(a,i){return a+i.q;},0);}
 function subtotal(){return CART.reduce(function(a,i){var f=variant(i.v);return a+(f?f.p.price_cents*i.q:0);},0);}
-function shipping(){return delivery==='poste'&&subtotal()<FREE?SHIP:0;}
+/* Code promo : un par commande, sur les articles seulement (la livraison n'est jamais remisée).
+   La règle vient de la fonction shop-promo ; le serveur recalcule tout au moment de payer. */
+var PROMO=null;try{PROMO=JSON.parse(localStorage.getItem('udt_promo')||'null');}catch(e){}
+function savePromo(){try{if(PROMO)localStorage.setItem('udt_promo',JSON.stringify(PROMO));else localStorage.removeItem('udt_promo');}catch(e){}}
+function promoCalc(){
+  if(!PROMO)return {d:0,why:null};
+  var all=!PROMO.product_ids||!PROMO.product_ids.length,sub=subtotal(),el=0;
+  CART.forEach(function(i){var f=variant(i.v);if(f&&(all||PROMO.product_ids.indexOf(f.p.id)>=0))el+=f.p.price_cents*i.q;});
+  if(!el)return {d:0,why:'Ce code ne s’applique à aucun article de ton panier.'};
+  if(sub<(PROMO.min_cents||0))return {d:0,why:'Ce code est valable dès '+eur(PROMO.min_cents)+' d’achat.'};
+  var d=PROMO.kind==='percent'?Math.round(el*PROMO.value/100):PROMO.value;
+  return {d:Math.min(d,el),why:null};
+}
+function discount(){return promoCalc().d;}
+function shipping(){return delivery==='poste'&&subtotal()-discount()<FREE?SHIP:0;}
+function promoLabel(){return PROMO.kind==='percent'?'−'+PROMO.value+' %':'−'+eur(PROMO.value);}
+function promoBlock(){
+  if(PROMO){var c=promoCalc();
+    return '<div class="promo"><div class="on"><span>Code <b>'+esc(PROMO.code)+'</b> · '+promoLabel()+(PROMO.product_ids&&PROMO.product_ids.length?' sur certains articles':'')+'</span><button class="tlink" id="promoOff">Retirer</button></div>'+
+      (c.why?'<div class="note err">'+esc(c.why)+'</div>':'')+'</div>';}
+  return '<div class="promo"><label class="muted" for="promoIn" style="font-size:13px;display:block;margin-bottom:6px">Code promo</label><div class="row"><input id="promoIn" autocomplete="off" maxlength="30" spellcheck="false"><button class="btn line" id="promoGo">Appliquer</button></div><div class="note err" id="promoErr" role="alert"></div></div>';
+}
+function applyPromo(){
+  var inp=$('#promoIn'),btn=$('#promoGo'),code=inp.value.trim();
+  if(!code){$('#promoErr').textContent='Saisis un code promo.';return;}
+  btn.disabled=true;$('#promoErr').textContent='';
+  fetch(FN+'shop-promo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:code,items:CART.map(function(i){return {variant_id:i.v,qty:i.q};})})})
+  .then(function(r){return r.json().catch(function(){return {};}).then(function(d){return {ok:r.ok,d:d};});})
+  .then(function(res){
+    if(res.ok&&res.d.rule){PROMO=res.d.rule;savePromo();renderCart();toast('Code '+PROMO.code+' appliqué');return;}
+    btn.disabled=false;$('#promoErr').textContent=res.d.error||'Code promo invalide.';
+  }).catch(function(){btn.disabled=false;$('#promoErr').textContent='Connexion impossible. Réessaie.';});
+}
+function sumLines(){
+  var ship=shipping(),d=discount();
+  return '<div class="sum"><span>Sous-total</span><span>'+eur(subtotal())+'</span></div>'+
+    (d?'<div class="sum disc"><span>Code '+esc(PROMO.code)+'</span><span>−'+eur(d)+'</span></div>':'')+
+    '<div class="sum"><span>'+(delivery==='poste'?'Livraison':'Retrait à la salle')+'</span><span>'+(ship?eur(ship):(delivery==='poste'?'Offerte':'Gratuit'))+'</span></div>'+
+    '<div class="sum t"><span>Total</span><span>'+eur(subtotal()-d+ship)+'</span></div>';
+}
 function openCart(){$('#modal').classList.remove('open');$('#dtitle').textContent='Panier';renderCart();$('#ov').classList.add('open');$('#drawer').classList.add('open');}
 function lineImg(f){var c=(f.p.colors||[]).filter(function(x){return x.name===f.v.color;})[0];return (c&&c.image)||f.p.images[0]||'';}
 function renderCart(){
@@ -569,13 +641,14 @@ function renderCart(){
   $('#dbody').innerHTML=CART.map(function(i,k){var f=variant(i.v);if(!f)return '';
     return '<div class="line-it"><div class="th"><img src="'+esc(lineImg(f))+'" alt=""></div><div>'+esc(f.p.name)+'<small>'+esc((f.v.color?f.v.color+' · ':'')+f.v.size)+'</small><div class="q"><button data-k="'+k+'" data-d="-1" aria-label="Retirer un">−</button>'+i.q+'<button data-k="'+k+'" data-d="1" aria-label="Ajouter un">+</button></div></div><div>'+eur(f.p.price_cents*i.q)+'</div></div>';}).join('')+
     '<div style="margin-top:10px"><label class="radio"><input type="radio" name="dl" value="salle"'+(delivery==='salle'?' checked':'')+'><span>Retrait à la salle<small>Gratuit · 55 rue de Dole, Besançon</small></span></label>'+
-    '<label class="radio"><input type="radio" name="dl" value="poste"'+(delivery==='poste'?' checked':'')+'><span>Livraison à domicile<small>'+(subtotal()>=FREE?'Offerte, ta commande atteint 100 €':'6,00 € · offerte dès 100 € d’achat')+'</small></span></label></div>'+
-    (delivery==='poste'&&subtotal()<FREE?'<p class="muted" style="font-size:13px;margin-top:12px">Plus que '+eur(FREE-subtotal())+' pour la livraison offerte.</p>':'');
-  var ship=shipping();
-  $('#dfoot').innerHTML='<div class="sum"><span>Sous-total</span><span>'+eur(subtotal())+'</span></div><div class="sum"><span>'+(delivery==='poste'?'Livraison':'Retrait à la salle')+'</span><span>'+(ship?eur(ship):(delivery==='poste'?'Offerte':'Gratuit'))+'</span></div><div class="sum t"><span>Total</span><span>'+eur(subtotal()+ship)+'</span></div><button class="btn block" id="toCheckout">Commander</button><div class="secure">Paiement sécurisé sur la page SumUp</div>';
+    '<label class="radio"><input type="radio" name="dl" value="poste"'+(delivery==='poste'?' checked':'')+'><span>Livraison à domicile<small>'+(subtotal()-discount()>=FREE?'Offerte, ta commande atteint 100 €':'6,00 € · offerte dès 100 € d’achat')+'</small></span></label></div>'+
+    (delivery==='poste'&&subtotal()-discount()<FREE?'<p class="muted" style="font-size:13px;margin-top:12px">Plus que '+eur(FREE-subtotal()+discount())+' pour la livraison offerte.</p>':'')+promoBlock();
+  $('#dfoot').innerHTML=sumLines()+'<button class="btn block" id="toCheckout">Commander</button><div class="secure">Paiement sécurisé sur la page SumUp</div>';
   $$('#dbody .q button').forEach(function(b){b.onclick=function(){var i=CART[+b.dataset.k],f=variant(i.v),d=+b.dataset.d;if(d>0&&inCart(i.v)>=f.v.stock){toast('Plus de stock disponible dans cette taille');return;}i.q+=d;if(i.q<=0)CART.splice(+b.dataset.k,1);saveCart();renderCart();};});
   $$('#dbody input[name=dl]').forEach(function(r){r.onchange=function(){delivery=r.value;renderCart();};});
   $('#toCheckout').onclick=checkoutForm;
+  if($('#promoGo')){$('#promoGo').onclick=applyPromo;$('#promoIn').onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();applyPromo();}};}
+  if($('#promoOff'))$('#promoOff').onclick=function(){PROMO=null;savePromo();renderCart();};
 }
 
 /* ── Coordonnées puis paiement SumUp ──────────────────────── */
@@ -591,7 +664,7 @@ function checkoutForm(){
     '<div class="hp" aria-hidden="true"><input id="c-web" tabindex="-1" autocomplete="off"></div>'+
     '<label class="chk" style="font-size:13.5px;align-items:flex-start"><input type="checkbox" id="c-cgv" style="margin-top:3px">J’accepte les <a href="'+CGV_URL+'" target="_blank" rel="noopener">conditions de vente</a></label>'+
     '<div class="err" id="cerr" role="alert"></div></form>';
-  $('#dfoot').innerHTML='<div class="sum t"><span>Total</span><span>'+eur(subtotal()+shipping())+'</span></div><button class="btn block" id="payBtn">Payer avec SumUp</button><button class="tlink" style="align-self:center" id="backCart">← Revenir au panier</button><div class="secure">Tu vas être redirigé vers la page de paiement sécurisée SumUp.</div>';
+  $('#dfoot').innerHTML='<div class="sum t"><span>Total</span><span>'+eur(subtotal()-discount()+shipping())+'</span></div>'+(discount()?'<div class="sum disc"><span>dont code '+esc(PROMO.code)+'</span><span>−'+eur(discount())+'</span></div>':'')+'<button class="btn block" id="payBtn">Payer avec SumUp</button><button class="tlink" style="align-self:center" id="backCart">← Revenir au panier</button><div class="secure">Tu vas être redirigé vers la page de paiement sécurisée SumUp.</div>';
   $('#backCart').onclick=function(){$('#dtitle').textContent='Panier';renderCart();};
   $('#payBtn').onclick=pay;
   $('#cform').addEventListener('input',function(){$('#cerr').textContent='';});
@@ -607,13 +680,15 @@ function pay(){
   var btn=$('#payBtn');btn.disabled=true;btn.textContent='Redirection vers SumUp…';
   fetch(FN+'shop-checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
     items:CART.map(function(i){return {variant_id:i.v,qty:i.q};}),delivery:delivery,
-    customer:{name:who.name,email:who.email,phone:who.phone},address:delivery==='poste'?who.address:null,website:val('c-web')})})
+    customer:{name:who.name,email:who.email,phone:who.phone},address:delivery==='poste'?who.address:null,website:val('c-web'),
+    promo_code:PROMO&&discount()?PROMO.code:null})})
   .then(function(r){return r.json().catch(function(){return {};}).then(function(d){return {ok:r.ok,status:r.status,d:d};});})
   .then(function(res){
     if(res.ok&&res.d.url){location.href=res.d.url;return;}
     btn.disabled=false;btn.textContent='Payer avec SumUp';
     err.textContent=res.d.error||'Le paiement n’a pas pu démarrer. Réessaie dans un instant.';
     if(res.status===409){load().then(function(){toast('Panier mis à jour avec le stock disponible');});}
+    if(res.d.promo_invalid){PROMO=null;savePromo();$('#dtitle').textContent='Panier';renderCart();toast(res.d.error||'Code promo retiré');}
   })
   .catch(function(){btn.disabled=false;btn.textContent='Payer avec SumUp';err.textContent='Connexion impossible. Vérifie ta connexion et réessaie.';});
 }
@@ -630,6 +705,7 @@ function orderReturn(token){
       var o=res.d;
       if(!res.ok){$('#dbody').innerHTML='<div class="done"><h3>Commande introuvable</h3><p>Ce lien de suivi ne correspond à aucune commande.</p></div>';return;}
       var lines='<div style="border-top:1px solid var(--line);padding-top:12px">'+o.items.map(function(i){return '<div class="sum"><span>'+i.qty+' × '+esc(i.product_name)+(i.color?' '+esc(i.color):'')+' · '+esc(i.size)+'</span><span>'+eur(i.unit_price_cents*i.qty)+'</span></div>';}).join('')+
+        (o.discount_cents?'<div class="sum disc"><span>Code '+esc(o.promo_code||'')+'</span><span>−'+eur(o.discount_cents)+'</span></div>':'')+
         (o.shipping_cents?'<div class="sum"><span>Livraison</span><span>'+eur(o.shipping_cents)+'</span></div>':'')+'<div class="sum t" style="margin-top:6px"><span>Total</span><span>'+eur(o.total_cents)+'</span></div></div>';
       if(o.status==='cancelled'&&o.sold_out){
         $('#dbody').innerHTML='<div class="done"><h3>La dernière pièce vient de partir</h3><p>Désolé : <b style="color:var(--text)">'+esc(o.sold_out)+'</b> a été acheté par un autre client quelques instants avant ton paiement. Ta commande '+esc(o.number)+' est annulée et '+(o.refunded?'tu es remboursé intégralement ('+eur(o.total_cents)+') : le montant revient sur ta carte sous quelques jours selon ta banque.':'tu vas être remboursé intégralement ('+eur(o.total_cents)+') : on s’en occupe et tu reçois un email de confirmation.')+'</p><div><button class="btn" onclick="closeAll()">Revoir la collection</button></div></div>';
@@ -637,7 +713,7 @@ function orderReturn(token){
       }else if(o.status==='cancelled'){
         $('#dbody').innerHTML='<div class="done"><h3>Commande '+esc(o.number)+' annulée</h3><p>Pour toute question, écris-nous ou passe à la salle.</p></div>';
       }else if(ST[o.status]){
-        if(o.status==='paid'){CART=[];saveCart();}
+        if(o.status==='paid'){CART=[];saveCart();PROMO=null;savePromo();}
         $('#dbody').innerHTML='<div class="done"><h3>Merci'+(o.first_name?' '+esc(o.first_name):'')+', commande '+esc(o.number)+' confirmée</h3><div class="status-line">'+ST[o.status]+(o.status==='shipped'&&o.tracking?' · suivi '+esc(o.tracking):'')+'</div><p>Un email de confirmation t’a été envoyé. '+(o.delivery==='poste'?'On te prévient dès l’envoi.':'On te prévient dès qu’elle est prête à la salle.')+'</p>'+lines+'</div>';
       }else if(o.status==='failed'||o.status==='expired'){
         $('#dbody').innerHTML='<div class="done"><h3>Le paiement n’a pas abouti</h3><p>Aucun montant n’a été débité. Ton panier est toujours là : tu peux réessayer.</p><div><button class="btn" onclick="openCart()">Revenir au panier</button></div></div>';
