@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /*
- * SEO : génère coach.html et athlete.html à partir de index.html.
+ * SEO : génère coach.html, athlete.html et mentions-legales.html à partir de index.html.
  * Chaque fichier a ses propres <title>, description, canonical et balises Open Graph,
  * et affiche directement la bonne section, sans attendre le JavaScript.
- * Google voit ainsi /coach et /athlete comme de vraies pages, pas comme des copies de l'accueil.
+ * Google voit ainsi /coach, /athlete et /mentions-legales comme de vraies pages, pas comme des copies de l'accueil.
  *
  * À relancer après chaque modification de index.html, avant le déploiement :
  *   node generer-pages-seo.js
@@ -21,6 +21,7 @@ const META = JSON.parse(metaMatch[1]);
 const PAGES = [
   { id: 'coach', file: 'coach.html', url: 'https://upsidedown-training.fr/coach', nav: 1 },
   { id: 'athlete', file: 'athlete.html', url: 'https://upsidedown-training.fr/athlete', nav: 2 },
+  { id: 'legal', file: 'mentions-legales.html', url: 'https://upsidedown-training.fr/mentions-legales' },
 ];
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -42,11 +43,11 @@ for (const p of PAGES) {
 
   // Section visible dès le HTML brut
   h = replaceOnce(h, '<div id="page-home" class="page active">', '<div id="page-home" class="page">', 'page-home active');
-  h = replaceOnce(h, `<div id="page-${p.id}" class="page">`, `<div id="page-${p.id}" class="page active">`, `page-${p.id}`);
+  h = replaceOnce(h, new RegExp(`<div id="page-${p.id}" class="page"`), `<div id="page-${p.id}" class="page active"`, `page-${p.id}`);
 
   // Lien de navigation actif
   h = replaceOnce(h, `<a href="/" class="nav-link active"`, `<a href="/" class="nav-link"`, 'nav accueil');
-  h = replaceOnce(h, `<a href="/${p.id}" class="nav-link"`, `<a href="/${p.id}" class="nav-link active"`, `nav ${p.id}`);
+  if (p.nav) h = replaceOnce(h, `<a href="/${p.id}" class="nav-link"`, `<a href="/${p.id}" class="nav-link active"`, `nav ${p.id}`);
 
   // Un seul <h1> par page : celui de la section affichée. Les autres titres principaux
   // sont des <h2 data-h1> (même rendu, voir le CSS .coach-hero / .athlete-hero).
