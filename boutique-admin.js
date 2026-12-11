@@ -234,7 +234,7 @@
         '<select data-ost="' + o.id + '" aria-label="Statut de ' + esc(o.number) + '">' + opts.map(function (k) { return '<option value="' + k + '"' + (o.status === k ? ' selected' : '') + '>' + (OST[k] ? OST[k][0] : k) + '</option>'; }).join('') + '</select>' +
         '</div><div class="bq-items">' + its + '</div>' +
         (o.discount_cents ? '<div class="bq-sub">Code promo ' + esc(o.promo_code) + ' · −' + eur(o.discount_cents) + ' sur ' + eur(o.subtotal_cents) + '</div>' : '') +
-        (o.channel === 'web' ? '<div class="bq-sub">' + (o.delivery === 'poste' ? 'Livraison : ' + addr + (o.shipping_cents ? ' · port ' + eur(o.shipping_cents) : ' · port offert') : 'Retrait à la salle') + (o.sumup_transaction_code ? ' · SumUp ' + esc(o.sumup_transaction_code) : '') + '</div>' : '') +
+        (o.channel === 'web' ? '<div class="bq-sub">' + (o.delivery === 'poste' ? 'Livraison : ' + addr + (o.shipping_cents ? ' · port ' + eur(o.shipping_cents) : ' · port offert') : 'Retrait CrossFit Sandglass') + (o.sumup_transaction_code ? ' · SumUp ' + esc(o.sumup_transaction_code) : '') + '</div>' : '') +
         (o.cancel_reason ? '<div class="bq-sub" style="color:#F58A1F">Annulée : dernière pièce prise par un autre client (' + esc(o.cancel_reason) + ')' + (o.refund_status === 'failed' ? ' · rembourser ' + eur(o.total_cents) + ' depuis SumUp (transaction ' + esc(o.sumup_transaction_code || '?') + '), puis <button type="button" class="bq-ln" style="padding:3px 8px" data-refunded="' + o.id + '">Marquer remboursée</button>' : '') + '</div>' : '') +
         (o.tracking ? '<div class="bq-sub">Suivi : ' + esc(o.tracking) + '</div>' : '') +
         (o.notified_at ? '<div class="bq-sub">Client prévenu le ' + d8(o.notified_at) + '</div>' : '') +
@@ -465,11 +465,11 @@
   // Commande prête / envoyée : prévenir le client par email (fonction serveur shop-order-notify)
   function openNotify(o, status) {
     var ship = status === 'shipped';
-    var m = modal('<div class="lbl">' + esc(o.number) + '</div><h3>' + (ship ? 'Commande envoyée' : 'Prête à récupérer à l’accueil') + '</h3>' +
+    var m = modal('<div class="lbl">' + esc(o.number) + '</div><h3>' + (ship ? 'Commande envoyée' : 'Prête à récupérer') + '</h3>' +
       '<p class="hint">' + esc(o.customer_name || '') + (o.email ? ' · ' + esc(o.email) : '') + '</p>' +
       (ship ? '<div class="f"><label>Numéro de suivi (facultatif)</label><input id="bq-track" maxlength="80" value="' + esc(o.tracking || '') + '"></div>' : '') +
       '<label style="display:flex;gap:8px;align-items:center;margin-top:14px;cursor:pointer"><input type="checkbox" id="bq-notify" checked style="width:16px;height:16px;accent-color:#14A595">Prévenir le client par email</label>' +
-      '<p class="hint">' + (ship ? 'Email « Ta commande est en route », avec le numéro de suivi s’il est rempli.' : 'Email « Ta commande est prête » : à récupérer à l’accueil de la salle, 55 rue de Dole.') + '</p>' +
+      '<p class="hint">' + (ship ? 'Email « Ta commande est en route », avec le numéro de suivi s’il est rempli.' : 'Email « Ta commande est prête » : à récupérer chez CrossFit Sandglass, 11 Grande Rue, Corcelles-Ferrières.') + '</p>' +
       '<div class="err" id="bq-err"></div><div class="act"><button type="button" class="bq-btn" id="bq-ok">' + (ship ? 'Marquer envoyée' : 'Marquer prête') + '</button></div>');
     $('#bq-ok', m).onclick = function () {
       var btn = this; btn.disabled = true;

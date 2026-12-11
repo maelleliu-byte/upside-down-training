@@ -239,7 +239,7 @@ async function notifyPaid(orderId) {
   const { data: items } = await supabaseAdmin.from('shop_order_items').select('*').eq('order_id', orderId);
   if (!o) return;
   const its = itemsText(items || []);
-  const mode = o.delivery === 'poste' ? `Livraison : ${addressText(o.address)}` : 'Retrait à la salle, 55 rue de Dole, Besançon';
+  const mode = o.delivery === 'poste' ? `Livraison : ${addressText(o.address)}` : 'Retrait chez CrossFit Sandglass, 11 Grande Rue, 25410 Corcelles-Ferrières';
   const rows = [
     ['Commande', o.number],
     ['Articles', its],
@@ -258,7 +258,7 @@ async function notifyPaid(orderId) {
         text:
           o.delivery === 'poste'
             ? 'Ton paiement est bien reçu. On prépare ta commande et on te prévient dès son envoi.'
-            : 'Ton paiement est bien reçu. On te prévient dès que ta commande est prête à la salle.',
+            : 'Ton paiement est bien reçu. On te prévient dès que ta commande est prête à récupérer chez CrossFit Sandglass.',
       }),
     });
   }
