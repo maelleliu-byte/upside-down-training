@@ -326,7 +326,7 @@ form{display:flex;flex-direction:column;gap:18px}
     </div>
 
     <div class="info-line">
-      <span>Retrait gratuit à la salle, 55 rue de Dole, Besançon</span>
+      <span>Retrait gratuit chez CrossFit Sandglass, Corcelles-Ferrières</span>
       <span>Livraison 6 €, offerte dès 100 € d'achat</span>
       <span>Paiement sécurisé par SumUp</span>
       <span>Retour possible sous 14 jours · <a href="/cgv" style="color:inherit">conditions de vente</a></span>
@@ -392,7 +392,7 @@ form{display:flex;flex-direction:column;gap:18px}
         <li><b>Devis</b>Prix et conseils</li>
         <li><b>Validation</b>Vous validez la maquette (BAT)</li>
         <li><b>Production</b>Marquage des pièces</li>
-        <li><b>Livraison</b>Retrait à Besançon ou envoi</li>
+        <li><b>Livraison</b>Retrait à Corcelles-Ferrières ou envoi</li>
       </ol>
     </div>
 
@@ -631,7 +631,7 @@ function sumLines(){
   var ship=shipping(),d=discount();
   return '<div class="sum"><span>Sous-total</span><span>'+eur(subtotal())+'</span></div>'+
     (d?'<div class="sum disc"><span>Code '+esc(PROMO.code)+'</span><span>−'+eur(d)+'</span></div>':'')+
-    '<div class="sum"><span>'+(delivery==='poste'?'Livraison':'Retrait à la salle')+'</span><span>'+(ship?eur(ship):(delivery==='poste'?'Offerte':'Gratuit'))+'</span></div>'+
+    '<div class="sum"><span>'+(delivery==='poste'?'Livraison':'Retrait CrossFit Sandglass')+'</span><span>'+(ship?eur(ship):(delivery==='poste'?'Offerte':'Gratuit'))+'</span></div>'+
     '<div class="sum t"><span>Total</span><span>'+eur(subtotal()-d+ship)+'</span></div>';
 }
 function openCart(){$('#modal').classList.remove('open');$('#dtitle').textContent='Panier';renderCart();$('#ov').classList.add('open');$('#drawer').classList.add('open');}
@@ -640,7 +640,7 @@ function renderCart(){
   if(!CART.length){$('#dbody').innerHTML='<div class="empty">Ton panier est vide.</div>';$('#dfoot').innerHTML='';return;}
   $('#dbody').innerHTML=CART.map(function(i,k){var f=variant(i.v);if(!f)return '';
     return '<div class="line-it"><div class="th"><img src="'+esc(lineImg(f))+'" alt=""></div><div>'+esc(f.p.name)+'<small>'+esc((f.v.color?f.v.color+' · ':'')+f.v.size)+'</small><div class="q"><button data-k="'+k+'" data-d="-1" aria-label="Retirer un">−</button>'+i.q+'<button data-k="'+k+'" data-d="1" aria-label="Ajouter un">+</button></div></div><div>'+eur(f.p.price_cents*i.q)+'</div></div>';}).join('')+
-    '<div style="margin-top:10px"><label class="radio"><input type="radio" name="dl" value="salle"'+(delivery==='salle'?' checked':'')+'><span>Retrait à la salle<small>Gratuit · 55 rue de Dole, Besançon</small></span></label>'+
+    '<div style="margin-top:10px"><label class="radio"><input type="radio" name="dl" value="salle"'+(delivery==='salle'?' checked':'')+'><span>Retrait chez CrossFit Sandglass<small>Gratuit · 11 Grande Rue, 25410 Corcelles-Ferrières</small></span></label>'+
     '<label class="radio"><input type="radio" name="dl" value="poste"'+(delivery==='poste'?' checked':'')+'><span>Livraison à domicile<small>'+(subtotal()-discount()>=FREE?'Offerte, ta commande atteint 100 €':'6,00 € · offerte dès 100 € d’achat')+'</small></span></label></div>'+
     (delivery==='poste'&&subtotal()-discount()<FREE?'<p class="muted" style="font-size:13px;margin-top:12px">Plus que '+eur(FREE-subtotal()+discount())+' pour la livraison offerte.</p>':'')+promoBlock();
   $('#dfoot').innerHTML=sumLines()+'<button class="btn block" id="toCheckout">Commander</button><div class="secure">Paiement sécurisé sur la page SumUp</div>';
@@ -660,7 +660,7 @@ function checkoutForm(){
   $('#dbody').innerHTML='<form id="cform" novalidate style="gap:14px;padding-top:16px">'+
     fld('c-name','Nom et prénom','text','name',who.name,1)+fld('c-email','Email','email','email',who.email,1)+fld('c-phone','Téléphone','tel','tel',who.phone)+
     (delivery==='poste'?fld('c-l1','Adresse','text','address-line1',a.line1,1)+fld('c-l2','Complément (facultatif)','text','address-line2',a.line2)+
-      '<div class="f2">'+fld('c-zip','Code postal','text','postal-code',a.zip,1)+fld('c-city','Ville','text','address-level2',a.city,1)+'</div>':'<p class="muted" style="font-size:13.5px">Retrait à la salle, 55 rue de Dole à Besançon. On te prévient par email quand ta commande est prête.</p>')+
+      '<div class="f2">'+fld('c-zip','Code postal','text','postal-code',a.zip,1)+fld('c-city','Ville','text','address-level2',a.city,1)+'</div>':'<p class="muted" style="font-size:13.5px">Retrait chez CrossFit Sandglass, 11 Grande Rue, 25410 Corcelles-Ferrières. On te prévient par email quand ta commande est prête.</p>')+
     '<div class="hp" aria-hidden="true"><input id="c-web" tabindex="-1" autocomplete="off"></div>'+
     '<label class="chk" style="font-size:13.5px;align-items:flex-start"><input type="checkbox" id="c-cgv" style="margin-top:3px">J’accepte les <a href="'+CGV_URL+'" target="_blank" rel="noopener">conditions de vente</a></label>'+
     '<div class="err" id="cerr" role="alert"></div></form>';
@@ -694,7 +694,7 @@ function pay(){
 }
 
 /* ── Retour de SumUp : /shop?commande=<lien de suivi> ─────── */
-var ST={paid:'Payée · en préparation',preparing:'En préparation',shipped:'Envoyée',ready:'Prête à récupérer à l’accueil de la salle',done:'Remise'};
+var ST={paid:'Payée · en préparation',preparing:'En préparation',shipped:'Envoyée',ready:'Prête à récupérer chez CrossFit Sandglass, 11 Grande Rue, Corcelles-Ferrières',done:'Remise'};
 function orderReturn(token){
   $('#dtitle').textContent='Commande';$('#dfoot').innerHTML='';
   $('#dbody').innerHTML='<div class="done"><h3>Vérification du paiement…</h3><p>Un instant, on confirme ton paiement auprès de SumUp.</p></div>';

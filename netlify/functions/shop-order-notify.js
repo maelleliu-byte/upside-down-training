@@ -1,5 +1,5 @@
 // netlify/functions/shop-order-notify.js
-// Admin → Boutique → Commandes : passe une commande en « Prête à récupérer à l'accueil »
+// Admin → Boutique → Commandes : passe une commande en « Prête à récupérer » (CrossFit Sandglass)
 // ou « Envoyée » (avec numéro de suivi facultatif) et prévient le client par email.
 //
 // Sécurité : JWT vérifié, réservé aux admins Upside Down (role admin, sans studio) et aux gestionnaires boutique (shop_managers).
@@ -11,7 +11,7 @@ const TEXTS = {
     subject: (o) => `Ta commande ${o.number} est prête · Upside Down`,
     title: 'Ta commande est prête',
     badge: 'Prête à récupérer',
-    text: () => "Ta commande t'attend à l'accueil de la salle, 55 rue de Dole à Besançon. Passe la récupérer quand tu veux aux horaires d'ouverture.",
+    text: () => "Ta commande t'attend chez CrossFit Sandglass, 11 Grande Rue, 25410 Corcelles-Ferrières. Passe la récupérer quand tu veux aux horaires d'ouverture.",
   },
   shipped: {
     subject: (o) => `Ta commande ${o.number} est en route · Upside Down`,
@@ -61,7 +61,7 @@ exports.handler = async (event) => {
       html: template(t.title, t.badge, [
         ['Commande', o.number],
         ['Articles', itemsText(items || [])],
-        status === 'ready' ? ['Où', "Accueil de la salle, 55 rue de Dole, Besançon"] : ['Adresse', addressText(o.address)],
+        status === 'ready' ? ['Où', "CrossFit Sandglass, 11 Grande Rue, 25410 Corcelles-Ferrières"] : ['Adresse', addressText(o.address)],
         ...(status === 'shipped' && tracking ? [['Suivi', tracking]] : []),
       ], { href: `${SITE_URL}/shop?commande=${o.public_token}`, label: 'Voir ma commande', text: t.text(oo) }),
     });
