@@ -27,10 +27,10 @@
     cancelled: ['Annulée', 'off'], failed: ['Paiement échoué', 'off'], expired: ['Paiement expiré', 'off']
   };
   var QST = { new: 'Nouveau', sent: 'Devis envoyé', accepted: 'Accepté', declined: 'Refusé' };
-  var MV = { vente_web: 'Vente site', vente_salle: 'Vente en salle', reception: 'Réception', inventaire: 'Inventaire', correction: 'Correction', annulation: 'Annulation' };
   var LOW = 2; // seuil « presque épuisé » par taille
 
-  var tab = 'stock', P = [], O = [], Q = [], M = [], R = [], oFilter = 'todo', sFilter = 'all', mFilter = 'all', loading = false;
+  var tab = 'stock', P = [], O = [], Q = [], M = [], R = [], oFilter = 'todo', sFilter = 'all', loading = false;
+  var vView = 'sales', vPeriod = 'month', vChan = 'all', vProd = 'all', vInv = '';
 
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
@@ -137,9 +137,9 @@
     loading = true; draw();
     return Promise.all([
       c.from('shop_products').select('*, variants:shop_variants(*)').order('sort'),
-      c.from('shop_orders').select('*, items:shop_order_items(*)').neq('status', 'pending').order('created_at', { ascending: false }).limit(300),
+      c.from('shop_orders').select('*, items:shop_order_items(*)').neq('status', 'pending').order('created_at', { ascending: false }).limit(3000),
       c.from('shop_quotes').select('*').order('created_at', { ascending: false }).limit(200),
-      c.from('shop_stock_moves').select('*').order('created_at', { ascending: false }).limit(400),
+      c.from('shop_stock_moves').select('variant_id,delta,reason,created_at').order('created_at', { ascending: false }).limit(20000),
       c.from('shop_promos').select('*').order('created_at', { ascending: false })
     ]).then(function (r) {
       loading = false;
@@ -162,10 +162,10 @@
     var h = '<div class="bq-head"><h2>Boutique</h2><a href="' + SITE + '/shop" target="_blank" rel="noopener">Voir le shop ↗</a></div>' +
       '<div class="bq-stats"><div><b>' + units + '</b>pièces en vente</div><div><b>' + eur(value).replace(',00', '') + '</b>valeur du stock (prix public)</div><div><b>' + low + '</b>produits à réapprovisionner</div>' +
       '<div><b>' + todo + '</b>commandes à traiter</div><div><b>' + newQ + '</b>nouveaux devis</div></div>' +
-      '<div class="bq-tabs">' + [['stock', 'Stock'], ['moves', 'Mouvements'], ['promos', 'Codes promo'], ['orders', 'Commandes' + (todo ? ' (' + todo + ')' : '')], ['quotes', 'Devis pro' + (newQ ? ' (' + newQ + ')' : '')]].map(function (t) {
+      '<div class="bq-tabs">' + [['stock', 'Stock'], ['sales', 'Ventes'], ['promos', 'Codes promo'], ['orders', 'Commandes' + (todo ? ' (' + todo + ')' : '')], ['quotes', 'Devis pro' + (newQ ? ' (' + newQ + ')' : '')]].map(function (t) {
         return '<button type="button" data-tab="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>';
       }).join('') + '</div>';
-    h += tab === 'stock' ? drawStock() : tab === 'moves' ? drawMoves() : tab === 'promos' ? drawPromos() : tab === 'orders' ? drawOrders() : drawQuotes();
+    h += tab === 'stock' ? drawStock() : tab === 'sales' ? drawSales() : tab === 'promos' ? drawPromos() : tab === 'orders' ? drawOrders() : drawQuotes();
     p.innerHTML = h;
     $$('[data-tab]', p).forEach(function (b) { b.onclick = function () { tab = b.dataset.tab; draw(); }; });
     bind(p);
@@ -243,19 +243,129 @@
     }).join('');
   }
 
-  function drawMoves() {
-    var F = [['all', 'Tous']].concat(Object.keys(MV).map(function (k) { return [k, MV[k]]; }));
-    var list = M.filter(function (m) { return mFilter === 'all' || m.reason === mFilter; });
-    var h = '<div class="bq-chips">' + F.map(function (f) { return '<button type="button" data-mf="' + f[0] + '" class="' + (mFilter === f[0] ? 'on' : '') + '">' + f[1] + '</button>'; }).join('') + '</div>';
-    if (!list.length) return h + '<div class="bq-empty">Aucun mouvement de stock enregistré' + (mFilter === 'all' ? '' : ' pour ce motif') + '. Chaque vente, réception, inventaire ou correction apparaîtra ici.</div>';
-    var num = {}; O.forEach(function (o) { num[o.id] = o.number; });
-    return h + '<div class="bq-card" style="padding:4px 16px">' + list.map(function (m) {
-      return '<div class="bq-mv"><span class="d">' + d8(m.created_at) + '</span>' +
-        '<span class="bq-grow">' + esc(m.product_name) + (m.color ? ' ' + esc(m.color) : '') + ' · ' + esc(m.size) +
-        '<span class="bq-sub"> — ' + (MV[m.reason] || esc(m.reason)) + (m.order_id && num[m.order_id] ? ' ' + esc(num[m.order_id]) : '') + (m.by_name ? ' · ' + esc(m.by_name) : '') + (m.note ? ' · ' + esc(m.note) : '') + '</span></span>' +
-        '<span class="q ' + (m.delta > 0 ? 'in' : 'out') + '">' + (m.delta > 0 ? '+' : '−') + Math.abs(m.delta) + '</span>' +
-        '<span class="a">→ ' + m.stock_after + '</span></div>';
+  /* ---------- ventes et inventaire de fin de mois ---------- */
+  var SOLD = ['paid', 'preparing', 'ready', 'shipped', 'done'];
+  var MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  function odate(o) { return new Date(o.paid_at || o.created_at); }
+  function monthStart(y, m) { return new Date(y, m, 1); }
+  function chips(list, cur, attr) { return '<div class="bq-chips">' + list.map(function (f) { return '<button type="button" ' + attr + '="' + esc(f[0]) + '" class="' + (cur === f[0] ? 'on' : '') + '">' + esc(f[1]) + '</button>'; }).join('') + '</div>'; }
+  function periodRange() {
+    var n = new Date(), y = n.getFullYear(), m = n.getMonth();
+    if (vPeriod === 'month') return [monthStart(y, m), null];
+    if (vPeriod === 'prev') return [monthStart(y, m - 1), monthStart(y, m)];
+    if (vPeriod === 'year') return [new Date(y, 0, 1), null];
+    return [null, null];
+  }
+  function salesList() {
+    var r = periodRange();
+    return O.filter(function (o) {
+      if (SOLD.indexOf(o.status) < 0) return false;
+      if (vChan !== 'all' && o.channel !== vChan) return false;
+      var d = odate(o); if (r[0] && d < r[0]) return false; if (r[1] && d >= r[1]) return false;
+      if (vProd !== 'all' && !(o.items || []).some(function (i) { return i.product_name === vProd; })) return false;
+      return true;
+    });
+  }
+  function itemsOf(o) { return (o.items || []).filter(function (i) { return vProd === 'all' || i.product_name === vProd; }); }
+
+  function drawSales() {
+    var h = chips([['sales', 'Ventes'], ['inv', 'Inventaire de fin de mois']], vView, 'data-vv');
+    return h + (vView === 'inv' ? drawInv() : drawSalesList());
+  }
+  function drawSalesList() {
+    var names = []; O.forEach(function (o) { if (SOLD.indexOf(o.status) >= 0) (o.items || []).forEach(function (i) { if (names.indexOf(i.product_name) < 0) names.push(i.product_name); }); });
+    names.sort(function (a, b) { return a.localeCompare(b, 'fr'); });
+    if (vProd !== 'all' && names.indexOf(vProd) < 0) vProd = 'all';
+    var h = '<div class="bq-row" style="gap:8px;margin-bottom:6px">' +
+      '<select data-vperiod aria-label="Période">' + [['month', 'Ce mois-ci'], ['prev', 'Mois dernier'], ['year', 'Cette année'], ['all', 'Depuis le début']].map(function (o) { return '<option value="' + o[0] + '"' + (vPeriod === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
+      '<select data-vchan aria-label="Canal">' + [['all', 'Site et salle'], ['web', 'Site uniquement'], ['salle', 'Salle uniquement']].map(function (o) { return '<option value="' + o[0] + '"' + (vChan === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
+      '<select data-vprod aria-label="Produit"><option value="all">Tous les produits</option>' + names.map(function (n) { return '<option value="' + esc(n) + '"' + (vProd === n ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select>' +
+      '<span class="bq-grow"></span><button type="button" class="bq-ln" data-vcsv>Export CSV</button></div>';
+    var list = salesList();
+    if (!list.length) return h + '<div class="bq-empty">Aucune vente sur cette période.</div>';
+    var pcs = 0, ca = 0, by = {};
+    list.forEach(function (o) { itemsOf(o).forEach(function (i) {
+      pcs += i.qty; ca += i.qty * i.unit_price_cents;
+      var x = by[i.product_name] || (by[i.product_name] = { q: 0, ca: 0 }); x.q += i.qty; x.ca += i.qty * i.unit_price_cents;
+    }); });
+    var cashed = list.reduce(function (a, o) { return a + (o.total_cents || 0); }, 0);
+    var disc = list.reduce(function (a, o) { return a + (o.discount_cents || 0); }, 0);
+    h += '<div class="bq-stats" style="margin-top:6px"><div><b>' + list.length + '</b>vente' + (list.length > 1 ? 's' : '') + '</div><div><b>' + pcs + '</b>pièces</div><div><b>' + eur(ca) + '</b>chiffre articles</div>' +
+      (vProd === 'all' ? '<div><b>' + eur(cashed) + '</b>encaissé (livraison incluse, remises déduites)</div>' + (disc ? '<div><b>' + eur(disc) + '</b>remises</div>' : '') : '') + '</div>';
+    var rows = Object.keys(by).sort(function (a, b) { return by[b].q - by[a].q; });
+    h += '<div class="bq-card" style="padding:4px 16px"><div class="bq-mv bq-sub"><span class="bq-grow">Par produit</span><span class="a">Pièces</span><span class="a" style="min-width:80px;text-align:right">Chiffre</span></div>' + rows.map(function (n) {
+      return '<div class="bq-mv"><span class="bq-grow">' + esc(n) + '</span><span class="q">' + by[n].q + '</span><span class="a" style="min-width:80px;text-align:right">' + eur(by[n].ca) + '</span></div>';
     }).join('') + '</div>';
+    h += '<div class="bq-card" style="padding:4px 16px">' + list.map(function (o) {
+      var its = itemsOf(o).map(function (i) { return i.qty + ' × ' + esc(i.product_name) + (i.color ? ' ' + esc(i.color) : '') + ' · ' + esc(i.size); }).join('<br>');
+      return '<div class="bq-mv"><span class="d">' + d8(odate(o)) + '</span><span class="bq-grow">' + its +
+        '<div class="bq-sub">' + esc(o.number) + ' · ' + (o.channel === 'salle' ? 'Vente en salle' : 'Site') + (o.customer_name ? ' · ' + esc(o.customer_name) : '') + (o.promo_code ? ' · code ' + esc(o.promo_code) : '') + '</div></span>' +
+        '<span class="a" style="min-width:80px;text-align:right;color:#F6F4E8">' + eur(o.total_cents) + '</span></div>';
+    }).join('') + '</div>';
+    return h;
+  }
+
+  // Le stock à une date se déduit du stock actuel moins tout ce qui a bougé depuis (journal des mouvements) :
+  // l'inventaire de chaque fin de mois s'arrête donc tout seul, sans saisie.
+  function journalStart() { return M.length ? new Date(M[M.length - 1].created_at) : null; }
+  function closedMonths() {
+    var js = journalStart(), n = new Date(), out = [];
+    if (!js) return out;
+    for (var d = monthStart(n.getFullYear(), n.getMonth()); ; d = monthStart(d.getFullYear(), d.getMonth() - 1)) {
+      var start = monthStart(d.getFullYear(), d.getMonth() - 1);
+      if (d <= js) break;
+      out.push({ key: start.getFullYear() + '-' + (start.getMonth() + 1), label: MOIS[start.getMonth()] + ' ' + start.getFullYear(), start: start, end: d });
+      if (out.length > 36) break;
+    }
+    return out;
+  }
+  function invRows(mo) {
+    var end = mo ? mo.end : null, after = {}, sold = {};
+    if (end) M.forEach(function (m) {
+      var t = new Date(m.created_at);
+      if (t >= end && m.variant_id) after[m.variant_id] = (after[m.variant_id] || 0) + m.delta;
+      if (t >= mo.start && t < end && m.variant_id && (m.reason === 'vente_web' || m.reason === 'vente_salle')) sold[m.variant_id] = (sold[m.variant_id] || 0) - m.delta;
+    });
+    return P.filter(function (p) { return !end || new Date(p.created_at) < end; }).map(function (p) {
+      var vs = p.variants.map(function (v) { return { v: v, s: Math.max(0, v.stock - (after[v.id] || 0)), sold: sold[v.id] || 0 }; });
+      return { p: p, vs: vs, n: vs.reduce(function (a, x) { return a + x.s; }, 0), sold: vs.reduce(function (a, x) { return a + x.sold; }, 0) };
+    });
+  }
+  function drawInv() {
+    var ms = closedMonths(), mo = null;
+    if (vInv !== 'now') { mo = ms.filter(function (x) { return x.key === vInv; })[0] || ms[0] || null; if (!mo) vInv = 'now'; }
+    var h = '<div class="bq-sub" style="margin-bottom:10px">Arrêté automatiquement le dernier jour de chaque mois à minuit, à partir des ventes, réceptions et ajustements enregistrés. Rien à saisir.</div>' +
+      chips(ms.map(function (x) { return [x.key, 'Fin ' + x.label]; }).concat([['now', 'Aujourd’hui']]), mo ? mo.key : 'now', 'data-vinv');
+    if (!ms.length) { var n = new Date(), last = new Date(n.getFullYear(), n.getMonth() + 1, 0); h += '<div class="bq-sub" style="margin-bottom:10px">Premier inventaire de fin de mois : ' + last.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) + ' au soir. En attendant, voici le stock d’aujourd’hui.</div>'; }
+    var rows = invRows(mo), pcs = 0, val = 0, sold = 0;
+    rows.forEach(function (r) { pcs += r.n; val += r.n * r.p.price_cents; sold += r.sold; });
+    h += '<div class="bq-row" style="justify-content:space-between"><div class="bq-stats" style="margin:6px 0 12px"><div><b>' + pcs + '</b>pièces en stock</div><div><b>' + eur(val).replace(',00', '') + '</b>valeur (prix public)</div>' + (mo ? '<div><b>' + sold + '</b>pièces vendues en ' + esc(MOIS[mo.start.getMonth()]) + '</div>' : '') + '</div>' +
+      '<button type="button" class="bq-ln" data-icsv>Export CSV</button></div>';
+    return h + rows.map(function (r) {
+      return '<div class="bq-card"><div class="bq-row"><div class="bq-grow"><div class="bq-name">' + esc(r.p.name) + '</div><div class="bq-sub">' + r.n + ' en stock' + (mo && r.sold ? ' · ' + r.sold + ' vendu' + (r.sold > 1 ? 's' : '') + ' dans le mois' : '') + '</div></div></div>' +
+        '<div class="bq-stk">' + r.vs.map(function (x) {
+          return '<div class="bq-sz' + (x.s === 0 ? ' zero' : '') + '">' + esc((x.v.color ? x.v.color + ' ' : '') + short(x.v.size)) + '<div class="c"><span>' + x.s + '</span></div></div>';
+        }).join('') + '</div></div>';
+    }).join('');
+  }
+  function csvDownload(rows, name) {
+    var csv = '﻿' + rows.map(function (r) { return r.map(function (x) { x = String(x == null ? '' : x); return /[;"\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; }).join(';'); }).join('\r\n');
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+  function money(c) { return ((c || 0) / 100).toFixed(2).replace('.', ','); }
+  function exportSales() {
+    var rows = [['Date', 'Commande', 'Canal', 'Client', 'Produit', 'Coloris', 'Taille', 'Quantité', 'Prix unitaire', 'Total ligne', 'Code promo']];
+    salesList().forEach(function (o) { itemsOf(o).forEach(function (i) {
+      rows.push([odate(o).toLocaleDateString('fr-FR'), o.number, o.channel === 'salle' ? 'Salle' : 'Site', o.customer_name || '', i.product_name, i.color, i.size, i.qty, money(i.unit_price_cents), money(i.qty * i.unit_price_cents), o.promo_code || '']);
+    }); });
+    csvDownload(rows, 'ventes-boutique.csv');
+  }
+  function exportInv() {
+    var ms = closedMonths(), mo = vInv === 'now' ? null : (ms.filter(function (x) { return x.key === vInv; })[0] || ms[0] || null);
+    var rows = [['Produit', 'Coloris', 'Taille', 'Stock', 'Vendus dans le mois', 'Prix', 'Valeur']];
+    invRows(mo).forEach(function (r) { r.vs.forEach(function (x) { rows.push([r.p.name, x.v.color, x.v.size, x.s, mo ? x.sold : '', money(r.p.price_cents), money(x.s * r.p.price_cents)]); }); });
+    csvDownload(rows, 'inventaire-' + (mo ? mo.key : 'aujourdhui') + '.csv');
   }
 
   /* ---------- codes promo ---------- */
@@ -391,7 +501,13 @@
     $$('[data-recv]', root).forEach(function (b) { b.onclick = function () { openRecv(byP(b.dataset.recv)); }; });
     $$('[data-inv]', root).forEach(function (b) { b.onclick = function () { openInv(byP(b.dataset.inv)); }; });
     $$('[data-sf]', root).forEach(function (b) { b.onclick = function () { sFilter = b.dataset.sf; draw(); }; });
-    $$('[data-mf]', root).forEach(function (b) { b.onclick = function () { mFilter = b.dataset.mf; draw(); }; });
+    $$('[data-vv]', root).forEach(function (b) { b.onclick = function () { vView = b.dataset.vv; draw(); }; });
+    $$('[data-vinv]', root).forEach(function (b) { b.onclick = function () { vInv = b.dataset.vinv; draw(); }; });
+    $$('[data-vperiod]', root).forEach(function (s) { s.onchange = function () { vPeriod = s.value; draw(); }; });
+    $$('[data-vchan]', root).forEach(function (s) { s.onchange = function () { vChan = s.value; draw(); }; });
+    $$('[data-vprod]', root).forEach(function (s) { s.onchange = function () { vProd = s.value; draw(); }; });
+    $$('[data-vcsv]', root).forEach(function (b) { b.onclick = exportSales; });
+    $$('[data-icsv]', root).forEach(function (b) { b.onclick = exportInv; });
     $$('[data-csv]', root).forEach(function (b) { b.onclick = exportCsv; });
     $$('[data-pnew]', root).forEach(function (b) { b.onclick = function () { openPromo(null); }; });
     $$('[data-pedit]', root).forEach(function (b) { b.onclick = function () { openPromo(byR(b.dataset.pedit)); }; });
