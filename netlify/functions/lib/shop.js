@@ -54,6 +54,48 @@ function shippingFor(delivery, subtotalCents) {
   return delivery === 'poste' && subtotalCents < FREE_SHIPPING_CENTS ? SHIPPING_CENTS : 0;
 }
 
+// ── Codes promo ───────────────────────────────────────────────
+// Un code par commande, remise sur les produits seulement (jamais sur la livraison).
+// lines : [{ product_id, price_cents, qty }]
+function normCode(c) {
+  return String(c == null ? '' : c).trim().toUpperCase().replace(/\s+/g, '').slice(0, 30);
+}
+
+// Règle publique renvoyée au site (sans compteur ni note) pour afficher la remise dans le panier
+function promoRule(p) {
+  return { code: p.code, kind: p.kind, value: p.value, product_ids: p.product_ids || [], min_cents: p.min_cents || 0 };
+}
+
+function promoDiscount(rule, lines) {
+  const all = !rule.product_ids || !rule.product_ids.length;
+  const subtotal = lines.reduce((a, l) => a + l.price_cents * l.qty, 0);
+  const eligible = lines
+    .filter((l) => all || rule.product_ids.includes(l.product_id))
+    .reduce((a, l) => a + l.price_cents * l.qty, 0);
+  if (!eligible) return { discount: 0, reason: 'products' };
+  if (subtotal < (rule.min_cents || 0)) return { discount: 0, reason: 'min' };
+  const d = rule.kind === 'percent' ? Math.round((eligible * rule.value) / 100) : rule.value;
+  return { discount: Math.min(d, eligible), reason: null };
+}
+
+// Lit et vérifie un code (actif, dates, utilisations) puis calcule la remise pour ces lignes.
+// Renvoie { promo, discount } ou { error } (message pour le client).
+async function checkPromo(code, lines) {
+  const c = normCode(code);
+  if (!c) return { error: 'Saisis un code promo.' };
+  const { data: p, error } = await supabaseAdmin.from('shop_promos').select('*').eq('code', c).maybeSingle();
+  if (error) { console.error('[shop promo]', error); return { error: 'Vérification du code impossible, réessaie.' }; }
+  const now = Date.now();
+  if (!p || !p.active) return { error: 'Ce code promo n’existe pas ou n’est plus actif.' };
+  if (p.starts_at && new Date(p.starts_at).getTime() > now) return { error: 'Ce code promo n’est pas encore valable.' };
+  if (p.ends_at && new Date(p.ends_at).getTime() < now) return { error: 'Ce code promo a expiré.' };
+  if (p.max_uses && p.uses >= p.max_uses) return { error: 'Ce code promo a atteint son nombre maximum d’utilisations.' };
+  const r = promoDiscount(p, lines);
+  if (r.reason === 'products') return { error: 'Ce code promo ne s’applique à aucun article de ton panier.' };
+  if (r.reason === 'min') return { error: `Ce code promo est valable dès ${eur(p.min_cents)} d’achat.` };
+  return { promo: p, discount: r.discount };
+}
+
 function sumupReady() {
   return !!(process.env.SUMUP_API_KEY && process.env.SUMUP_MERCHANT_CODE);
 }
@@ -201,6 +243,7 @@ async function notifyPaid(orderId) {
   const rows = [
     ['Commande', o.number],
     ['Articles', its],
+    ...(o.discount_cents ? [['Code promo', `${o.promo_code} · −${eur(o.discount_cents)}`]] : []),
     ['Total', eur(o.total_cents)],
     ['Réception', mode],
   ];
@@ -232,6 +275,6 @@ async function notifyPaid(orderId) {
 
 module.exports = {
   supabaseAdmin, cors, json, eur, shippingFor, sumupReady, sumup, syncOrderWithSumup,
-  itemsText, addressText, send, template, ADMINS,
+  itemsText, addressText, send, template, ADMINS, normCode, promoRule, promoDiscount, checkPromo,
   SITE_URL, FUNCTIONS_URL, SHIPPING_CENTS, FREE_SHIPPING_CENTS,
 };

@@ -1,10 +1,16 @@
 /* ============================================================
    ADMIN → BOUTIQUE (merch du site upsidedown-training.fr/shop)
-   - Visible uniquement pour les admins Upside Down (role admin, sans studio).
+   - Visible pour les admins Upside Down (role admin, sans studio), dans Admin → Boutique,
+     et pour les gestionnaires boutique (table shop_managers), via « Boutique » dans le menu du profil
+     (page dédiée, sans accès au reste de l'admin).
      La base le vérifie aussi (RLS + fonctions shop_*), le menu n'est qu'un confort.
-   - Stock : −/+ par taille, Vente en salle, Réceptionner (commande fournisseur),
+   - Stock : −/+ par taille, Inventaire (quantités réelles saisies en une fois), Vente en salle,
+     Réceptionner (commande fournisseur), filtres ruptures / à réapprovisionner, export CSV,
      statut En vente / Bientôt en stock / Masqué, fiche produit (textes, prix, photos, tailles).
-   - Commandes du site (payées sur SumUp) et ventes en salle, avec leur statut.
+   - Commandes du site (payées sur SumUp) et ventes en salle, avec leur statut ; annulation avec remise en stock.
+   - Codes promo (site uniquement) : % ou montant fixe sur les produits, limitables à certains produits,
+     avec dates, utilisations max et panier minimum.
+   - Mouvements : journal de chaque entrée / sortie de stock (motif, commande, qui, stock après).
    - Devis pro reçus depuis /pro, avec le logo joint.
    ============================================================ */
 (function () {
@@ -21,15 +27,27 @@
     cancelled: ['Annulée', 'off'], failed: ['Paiement échoué', 'off'], expired: ['Paiement expiré', 'off']
   };
   var QST = { new: 'Nouveau', sent: 'Devis envoyé', accepted: 'Accepté', declined: 'Refusé' };
+  var MV = { vente_web: 'Vente site', vente_salle: 'Vente en salle', reception: 'Réception', inventaire: 'Inventaire', correction: 'Correction', annulation: 'Annulation' };
+  var LOW = 2; // seuil « presque épuisé » par taille
 
-  var tab = 'stock', P = [], O = [], Q = [], oFilter = 'todo', loading = false;
+  var tab = 'stock', P = [], O = [], Q = [], M = [], R = [], oFilter = 'todo', sFilter = 'all', mFilter = 'all', loading = false;
 
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function eur(c) { return ((c || 0) / 100).toFixed(2).replace('.', ',') + ' €'; }
   function prof() { try { return typeof currentProfile !== 'undefined' ? currentProfile : null; } catch (e) { return null; } }
-  function allowed() { var p = prof(); return !!(p && p.role === 'admin' && !p.studio_id); }
+  function superadmin() { var p = prof(); return !!(p && p.role === 'admin' && !p.studio_id); }
+  // Gestionnaire boutique : vérifié une fois par compte auprès de la base (shop_is_admin)
+  var mgr = false, mgrFor = null;
+  function checkMgr() {
+    var p = prof(), c = client();
+    if (!p || !p.id || !c) { mgr = false; mgrFor = null; return; }
+    if (mgrFor === p.id || superadmin()) return;
+    mgrFor = p.id; mgr = false;
+    c.rpc('shop_is_admin').then(function (r) { if (mgrFor === p.id) { mgr = r.data === true; ensureTab(); } });
+  }
+  function allowed() { return superadmin() || mgr; }
   function client() { try { return typeof sb !== 'undefined' ? sb : null; } catch (e) { return null; } }
   function panel() { return document.getElementById(PANEL_ID); }
   function total(p) { return p.variants.reduce(function (a, v) { return a + v.stock; }, 0); }
@@ -78,6 +96,12 @@
     '#' + PANEL_ID + ' .bq-items{margin:8px 0;color:rgba(246,244,232,.85)}',
     '#' + PANEL_ID + ' .bq-empty{color:rgba(246,244,232,.55);padding:30px 0;text-align:center}',
     '#' + PANEL_ID + ' a{color:#F6F4E8}',
+    '#' + PANEL_ID + ' .bq-mv{display:flex;align-items:baseline;gap:12px;padding:9px 0;border-bottom:1px solid rgba(246,244,232,.08)}',
+    '#' + PANEL_ID + ' .bq-mv:last-child{border-bottom:none}',
+    '#' + PANEL_ID + ' .bq-mv .d{color:rgba(246,244,232,.55);font-size:12.5px;white-space:nowrap;min-width:92px}',
+    '#' + PANEL_ID + ' .bq-mv .q{font:700 15px "Space Grotesk",system-ui;min-width:40px;text-align:right}',
+    '#' + PANEL_ID + ' .bq-mv .q.in{color:#14A595}#' + PANEL_ID + ' .bq-mv .q.out{color:#F58A1F}',
+    '#' + PANEL_ID + ' .bq-mv .a{color:rgba(246,244,232,.55);font-size:12.5px;min-width:40px;white-space:nowrap}',
     '#bq-ov{position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:9998;display:none}#bq-ov.on{display:block}',
     '#bq-modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,94vw);max-height:90vh;overflow:auto;background:#1a1a1a;color:#F6F4E8;border-radius:12px;z-index:9999;padding:24px 22px;display:none;font-family:Inter,system-ui,sans-serif;font-size:14px}',
     '#bq-modal.on{display:block}',
@@ -114,12 +138,14 @@
     return Promise.all([
       c.from('shop_products').select('*, variants:shop_variants(*)').order('sort'),
       c.from('shop_orders').select('*, items:shop_order_items(*)').neq('status', 'pending').order('created_at', { ascending: false }).limit(300),
-      c.from('shop_quotes').select('*').order('created_at', { ascending: false }).limit(200)
+      c.from('shop_quotes').select('*').order('created_at', { ascending: false }).limit(200),
+      c.from('shop_stock_moves').select('*').order('created_at', { ascending: false }).limit(400),
+      c.from('shop_promos').select('*').order('created_at', { ascending: false })
     ]).then(function (r) {
       loading = false;
-      r.forEach(function (x) { if (x.error) throw x.error; });
+      r.slice(0, 3).forEach(function (x) { if (x.error) throw x.error; });
       P = r[0].data.map(function (p) { p.variants.sort(function (a, b) { return a.sort - b.sort; }); return p; });
-      O = r[1].data; Q = r[2].data;
+      O = r[1].data; Q = r[2].data; M = r[3].error ? [] : r[3].data; R = r[4].error ? [] : r[4].data;
       draw();
     }).catch(function (e) { loading = false; draw(); fail(e); });
   }
@@ -129,30 +155,45 @@
     var p = panel(); if (!p) return;
     if (loading && !P.length) { p.innerHTML = '<div class="spinner"></div>'; return; }
     var units = P.filter(function (x) { return x.status === 'active'; }).reduce(function (a, x) { return a + total(x); }, 0);
-    var low = P.filter(function (x) { return x.status === 'active' && x.variants.some(function (v) { return v.stock <= 2; }); }).length;
+    var low = P.filter(needsRestock).length;
+    var value = P.filter(function (x) { return x.status !== 'hidden'; }).reduce(function (a, x) { return a + total(x) * x.price_cents; }, 0);
     var todo = O.filter(function (o) { return o.status === 'paid' || o.status === 'preparing' || o.status === 'ready' || o.refund_status === 'failed'; }).length;
     var newQ = Q.filter(function (q) { return q.status === 'new'; }).length;
     var h = '<div class="bq-head"><h2>Boutique</h2><a href="' + SITE + '/shop" target="_blank" rel="noopener">Voir le shop ↗</a></div>' +
-      '<div class="bq-stats"><div><b>' + units + '</b>pièces en vente</div><div><b>' + low + '</b>produits avec une taille presque épuisée</div>' +
+      '<div class="bq-stats"><div><b>' + units + '</b>pièces en vente</div><div><b>' + eur(value).replace(',00', '') + '</b>valeur du stock (prix public)</div><div><b>' + low + '</b>produits à réapprovisionner</div>' +
       '<div><b>' + todo + '</b>commandes à traiter</div><div><b>' + newQ + '</b>nouveaux devis</div></div>' +
-      '<div class="bq-tabs">' + [['stock', 'Stock'], ['orders', 'Commandes' + (todo ? ' (' + todo + ')' : '')], ['quotes', 'Devis pro' + (newQ ? ' (' + newQ + ')' : '')]].map(function (t) {
+      '<div class="bq-tabs">' + [['stock', 'Stock'], ['moves', 'Mouvements'], ['promos', 'Codes promo'], ['orders', 'Commandes' + (todo ? ' (' + todo + ')' : '')], ['quotes', 'Devis pro' + (newQ ? ' (' + newQ + ')' : '')]].map(function (t) {
         return '<button type="button" data-tab="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>';
       }).join('') + '</div>';
-    h += tab === 'stock' ? drawStock() : tab === 'orders' ? drawOrders() : drawQuotes();
+    h += tab === 'stock' ? drawStock() : tab === 'moves' ? drawMoves() : tab === 'promos' ? drawPromos() : tab === 'orders' ? drawOrders() : drawQuotes();
     p.innerHTML = h;
     $$('[data-tab]', p).forEach(function (b) { b.onclick = function () { tab = b.dataset.tab; draw(); }; });
     bind(p);
   }
 
+  // Produit en vente (ou bientôt en stock) dont au moins une taille est à 0 ou presque
+  function needsRestock(p) { return p.status !== 'hidden' && p.variants.some(function (v) { return v.stock <= LOW; }); }
+  function soldOut(p) { return p.status === 'active' && total(p) === 0; }
+
   function drawStock() {
-    var h = '<div class="bq-row" style="justify-content:space-between;margin-bottom:12px"><span class="bq-sub">Le stock baisse tout seul quand une commande est payée sur SumUp. « Vente en salle » enregistre une vente faite au terminal ou en espèces.</span>' +
-      '<button type="button" class="bq-ln" data-new>+ Nouveau produit</button></div>';
-    if (!P.length) return h + '<div class="bq-empty">Aucun produit.</div>';
-    return h + P.map(function (p) {
+    var F = [['all', 'Tous'], ['restock', 'À réapprovisionner'], ['out', 'Épuisés'], ['hidden', 'Masqués']];
+    var list = P.filter(function (p) {
+      if (sFilter === 'restock') return needsRestock(p);
+      if (sFilter === 'out') return soldOut(p);
+      if (sFilter === 'hidden') return p.status === 'hidden';
+      return true;
+    });
+    var outN = P.filter(soldOut).length;
+    var h = (outN ? '<div class="bq-card" style="border-color:#F58A1F"><b>' + outN + ' produit' + (outN > 1 ? 's' : '') + ' en vente sans aucune pièce en stock</b><div class="bq-sub">Ils s’affichent « épuisé » sur le site. Clique sur « Inventaire » pour saisir les quantités que tu as réellement.</div></div>' : '') +
+      '<div class="bq-row" style="justify-content:space-between;margin-bottom:12px"><span class="bq-sub">Le stock baisse tout seul quand une commande est payée sur SumUp. « Inventaire » remplace les quantités par celles comptées ; « Réceptionner » les ajoute.</span>' +
+      '<span class="bq-row" style="gap:8px"><button type="button" class="bq-ln" data-csv>Export CSV</button><button type="button" class="bq-ln" data-new>+ Nouveau produit</button></span></div>' +
+      '<div class="bq-chips">' + F.map(function (f) { return '<button type="button" data-sf="' + f[0] + '" class="' + (sFilter === f[0] ? 'on' : '') + '">' + f[1] + '</button>'; }).join('') + '</div>';
+    if (!list.length) return h + '<div class="bq-empty">' + (P.length ? 'Aucun produit ici.' : 'Aucun produit.') + '</div>';
+    return h + list.map(function (p) {
       var colors = []; p.variants.forEach(function (v) { if (colors.indexOf(v.color) < 0) colors.push(v.color); });
       var stk = colors.map(function (c) {
         return (c ? '<div class="bq-col">' + esc(c) + '</div>' : '') + '<div class="bq-stk">' + p.variants.filter(function (v) { return v.color === c; }).map(function (v) {
-          return '<div class="bq-sz' + (v.stock === 0 ? ' zero' : v.stock <= 2 ? ' low' : '') + '">' + esc(short(v.size)) +
+          return '<div class="bq-sz' + (v.stock === 0 ? ' zero' : v.stock <= LOW ? ' low' : '') + '">' + esc(short(v.size)) +
             '<div class="c"><button type="button" data-adj="' + v.id + '" data-d="-1" aria-label="Retirer un ' + esc(v.size) + '">−</button><span>' + v.stock + '</span><button type="button" data-adj="' + v.id + '" data-d="1" aria-label="Ajouter un ' + esc(v.size) + '">+</button></div></div>';
         }).join('') + '</div>';
       }).join('');
@@ -160,8 +201,9 @@
         '<div class="bq-th" style="background-image:url(\'' + esc(p.images[0] || '') + '\')"></div>' +
         '<div class="bq-grow"><div class="bq-name">' + esc(p.name) + '</div><div class="bq-sub">' + eur(p.price_cents) + ' · ' + total(p) + ' en stock</div></div>' +
         '<select data-status="' + p.id + '" aria-label="Statut de ' + esc(p.name) + '">' + STATUS.map(function (s) { return '<option value="' + s[0] + '"' + (p.status === s[0] ? ' selected' : '') + '>' + s[1] + '</option>'; }).join('') + '</select>' +
-        '<button type="button" class="bq-btn" data-sale="' + p.id + '"' + (total(p) ? '' : ' disabled') + '>Vente en salle</button>' +
+        '<button type="button" class="bq-btn" data-inv="' + p.id + '">Inventaire</button>' +
         '<button type="button" class="bq-ln" data-recv="' + p.id + '">Réceptionner</button>' +
+        '<button type="button" class="bq-ln" data-sale="' + p.id + '"' + (total(p) ? '' : ' disabled') + '>Vente en salle</button>' +
         '<button type="button" class="bq-ln" data-edit="' + p.id + '">Modifier</button>' +
         '</div>' + stk + '</div>';
     }).join('');
@@ -191,6 +233,7 @@
         '<span class="bq-pill ' + st[1] + '">' + st[0] + '</span>' +
         '<select data-ost="' + o.id + '" aria-label="Statut de ' + esc(o.number) + '">' + opts.map(function (k) { return '<option value="' + k + '"' + (o.status === k ? ' selected' : '') + '>' + (OST[k] ? OST[k][0] : k) + '</option>'; }).join('') + '</select>' +
         '</div><div class="bq-items">' + its + '</div>' +
+        (o.discount_cents ? '<div class="bq-sub">Code promo ' + esc(o.promo_code) + ' · −' + eur(o.discount_cents) + ' sur ' + eur(o.subtotal_cents) + '</div>' : '') +
         (o.channel === 'web' ? '<div class="bq-sub">' + (o.delivery === 'poste' ? 'Livraison : ' + addr + (o.shipping_cents ? ' · port ' + eur(o.shipping_cents) : ' · port offert') : 'Retrait à la salle') + (o.sumup_transaction_code ? ' · SumUp ' + esc(o.sumup_transaction_code) : '') + '</div>' : '') +
         (o.cancel_reason ? '<div class="bq-sub" style="color:#F58A1F">Annulée : dernière pièce prise par un autre client (' + esc(o.cancel_reason) + ')' + (o.refund_status === 'failed' ? ' · rembourser ' + eur(o.total_cents) + ' depuis SumUp (transaction ' + esc(o.sumup_transaction_code || '?') + '), puis <button type="button" class="bq-ln" style="padding:3px 8px" data-refunded="' + o.id + '">Marquer remboursée</button>' : '') + '</div>' : '') +
         (o.tracking ? '<div class="bq-sub">Suivi : ' + esc(o.tracking) + '</div>' : '') +
@@ -198,6 +241,115 @@
         (o.admin_note ? '<div class="bq-sub" style="color:#F58A1F">' + esc(o.admin_note) + '</div>' : '') +
         '</div>';
     }).join('');
+  }
+
+  function drawMoves() {
+    var F = [['all', 'Tous']].concat(Object.keys(MV).map(function (k) { return [k, MV[k]]; }));
+    var list = M.filter(function (m) { return mFilter === 'all' || m.reason === mFilter; });
+    var h = '<div class="bq-chips">' + F.map(function (f) { return '<button type="button" data-mf="' + f[0] + '" class="' + (mFilter === f[0] ? 'on' : '') + '">' + f[1] + '</button>'; }).join('') + '</div>';
+    if (!list.length) return h + '<div class="bq-empty">Aucun mouvement de stock enregistré' + (mFilter === 'all' ? '' : ' pour ce motif') + '. Chaque vente, réception, inventaire ou correction apparaîtra ici.</div>';
+    var num = {}; O.forEach(function (o) { num[o.id] = o.number; });
+    return h + '<div class="bq-card" style="padding:4px 16px">' + list.map(function (m) {
+      return '<div class="bq-mv"><span class="d">' + d8(m.created_at) + '</span>' +
+        '<span class="bq-grow">' + esc(m.product_name) + (m.color ? ' ' + esc(m.color) : '') + ' · ' + esc(m.size) +
+        '<span class="bq-sub"> — ' + (MV[m.reason] || esc(m.reason)) + (m.order_id && num[m.order_id] ? ' ' + esc(num[m.order_id]) : '') + (m.by_name ? ' · ' + esc(m.by_name) : '') + (m.note ? ' · ' + esc(m.note) : '') + '</span></span>' +
+        '<span class="q ' + (m.delta > 0 ? 'in' : 'out') + '">' + (m.delta > 0 ? '+' : '−') + Math.abs(m.delta) + '</span>' +
+        '<span class="a">→ ' + m.stock_after + '</span></div>';
+    }).join('') + '</div>';
+  }
+
+  /* ---------- codes promo ---------- */
+  function promoLabel(r) { return r.kind === 'percent' ? '−' + r.value + ' %' : '−' + eur(r.value); }
+  function dfr(s) { return s ? new Date(s).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''; }
+  function promoState(r) {
+    var now = Date.now();
+    if (!r.active) return ['Désactivé', 'off'];
+    if (r.ends_at && new Date(r.ends_at).getTime() < now) return ['Expiré', 'off'];
+    if (r.max_uses && r.uses >= r.max_uses) return ['Épuisé', 'off'];
+    if (r.starts_at && new Date(r.starts_at).getTime() > now) return ['Programmé', 'prep'];
+    return ['Actif', 'new'];
+  }
+  function drawPromos() {
+    var h = '<div class="bq-row" style="justify-content:space-between;margin-bottom:12px"><span class="bq-sub">Un code par commande, sur le site uniquement. La remise porte sur les articles, jamais sur la livraison. Une utilisation est comptée au paiement confirmé.</span>' +
+      '<button type="button" class="bq-btn" data-pnew>+ Nouveau code</button></div>';
+    if (!R.length) return h + '<div class="bq-empty">Aucun code promo pour l’instant.</div>';
+    var names = {}; P.forEach(function (p) { names[p.id] = p.name; });
+    var sales = {}; O.forEach(function (o) { if (o.promo_code && ['paid', 'preparing', 'ready', 'shipped', 'done'].indexOf(o.status) >= 0) { var x = sales[o.promo_code] || (sales[o.promo_code] = { n: 0, d: 0, t: 0 }); x.n++; x.d += o.discount_cents || 0; x.t += o.total_cents || 0; } });
+    return h + R.map(function (r) {
+      var st = promoState(r), sc = sales[r.code];
+      var scope = (r.product_ids || []).length ? (r.product_ids || []).map(function (id) { return esc(names[id] || 'produit supprimé'); }).join(', ') : 'Tous les produits';
+      var lim = [];
+      if (r.starts_at || r.ends_at) lim.push(r.starts_at && r.ends_at ? 'du ' + dfr(r.starts_at) + ' au ' + dfr(r.ends_at) : r.starts_at ? 'à partir du ' + dfr(r.starts_at) : 'jusqu’au ' + dfr(r.ends_at));
+      if (r.min_cents) lim.push('dès ' + eur(r.min_cents) + ' d’achat');
+      return '<div class="bq-card"><div class="bq-row">' +
+        '<div class="bq-grow"><div class="bq-name" style="font-family:\'Space Grotesk\',system-ui;letter-spacing:.04em">' + esc(r.code) + ' <span style="font-family:Inter,system-ui;letter-spacing:0;color:#14A595">' + promoLabel(r) + '</span></div>' +
+        '<div class="bq-sub">' + scope + (lim.length ? ' · ' + lim.join(' · ') : '') + '</div>' +
+        '<div class="bq-sub">' + r.uses + (r.max_uses ? ' / ' + r.max_uses : '') + ' utilisation' + (r.uses > 1 ? 's' : '') + (sc ? ' · ' + eur(sc.d) + ' de remise · ' + eur(sc.t) + ' encaissés' : '') + (r.note ? ' · ' + esc(r.note) : '') + '</div></div>' +
+        '<span class="bq-pill ' + st[1] + '">' + st[0] + '</span>' +
+        '<button type="button" class="bq-ln" data-ptog="' + r.id + '">' + (r.active ? 'Désactiver' : 'Activer') + '</button>' +
+        '<button type="button" class="bq-ln" data-pedit="' + r.id + '">Modifier</button>' +
+        (r.uses ? '' : '<button type="button" class="bq-ln" data-pdel="' + r.id + '" aria-label="Supprimer ' + esc(r.code) + '">Supprimer</button>') +
+        '</div></div>';
+    }).join('');
+  }
+  function byR(id) { return R.filter(function (r) { return r.id === id; })[0]; }
+  function dayIso(d, end) { if (!d) return null; var x = new Date(d + 'T00:00:00'); if (end) x.setHours(23, 59, 59, 999); return x.toISOString(); }
+  function isoDay(s) { if (!s) return ''; var d = new Date(s); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function openPromo(r) {
+    var isNew = !r;
+    var d = r ? JSON.parse(JSON.stringify(r)) : { code: '', kind: 'percent', value: 10, product_ids: [], min_cents: 0, starts_at: null, ends_at: null, max_uses: null, active: true, note: '' };
+    var groups = CATS.map(function (c) { return [c, P.filter(function (p) { return p.category === c[0]; })]; }).filter(function (g) { return g[1].length; });
+    var m = modal('<div class="lbl">' + (isNew ? 'Nouveau code promo' : 'Modifier le code') + '</div><h3>' + esc(d.code || 'Code promo') + '</h3>' +
+      '<div class="f"><label>Code (lettres, chiffres, - ou _)</label><input id="pr-code" maxlength="30" value="' + esc(d.code) + '" style="text-transform:uppercase" placeholder="NOEL15"></div>' +
+      '<div class="f2"><div class="f"><label>Type de remise</label><select id="pr-kind"><option value="percent"' + (d.kind === 'percent' ? ' selected' : '') + '>Pourcentage (%)</option><option value="amount"' + (d.kind === 'amount' ? ' selected' : '') + '>Montant fixe (€)</option></select></div>' +
+      '<div class="f"><label id="pr-vl">' + (d.kind === 'percent' ? 'Remise (%)' : 'Remise (€)') + '</label><input id="pr-val" type="number" min="0" step="' + (d.kind === 'percent' ? '1' : '0.01') + '" value="' + (d.kind === 'percent' ? d.value : (d.value / 100).toFixed(2)) + '"></div></div>' +
+      '<div class="f"><label>Produits concernés</label><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="pr-all"' + (d.product_ids.length ? '' : ' checked') + ' style="width:16px;height:16px;accent-color:#14A595">Tous les produits</label>' +
+      '<div id="pr-prods" style="' + (d.product_ids.length ? '' : 'display:none;') + 'margin-top:6px">' + groups.map(function (g) {
+        return '<div class="hint" style="margin-top:8px">' + esc(g[0][1]) + '</div>' + g[1].map(function (p) {
+          return '<label style="display:flex;gap:8px;align-items:center;padding:4px 0;cursor:pointer"><input type="checkbox" data-pp="' + p.id + '"' + (d.product_ids.indexOf(p.id) >= 0 ? ' checked' : '') + ' style="width:16px;height:16px;accent-color:#14A595">' + esc(p.name) + (p.status === 'hidden' ? ' <span class="hint">(masqué)</span>' : '') + '</label>';
+        }).join('');
+      }).join('') + '</div></div>' +
+      '<div class="f2"><div class="f"><label>Valable à partir du (facultatif)</label><input id="pr-start" type="date" value="' + isoDay(d.starts_at) + '"></div>' +
+      '<div class="f"><label>Jusqu’au (inclus, facultatif)</label><input id="pr-end" type="date" value="' + isoDay(d.ends_at) + '"></div></div>' +
+      '<div class="f2"><div class="f"><label>Utilisations max (facultatif)</label><input id="pr-max" type="number" min="1" step="1" value="' + (d.max_uses || '') + '" placeholder="Illimité"></div>' +
+      '<div class="f"><label>Panier minimum en € (facultatif)</label><input id="pr-min" type="number" min="0" step="0.01" value="' + (d.min_cents ? (d.min_cents / 100).toFixed(2) : '') + '" placeholder="Aucun"></div></div>' +
+      '<div class="f"><label>Note interne (facultatif)</label><input id="pr-note" maxlength="120" value="' + esc(d.note || '') + '" placeholder="Ex. offre Noël Instagram"></div>' +
+      (isNew ? '' : '<div class="hint" style="margin-top:10px">Déjà utilisé ' + d.uses + ' fois.</div>') +
+      '<div class="err" id="bq-err"></div><div class="act"><button type="button" class="bq-btn" id="bq-ok">' + (isNew ? 'Créer le code' : 'Enregistrer') + '</button></div>');
+    $('#pr-kind', m).onchange = function () {
+      var pct = this.value === 'percent'; $('#pr-vl', m).textContent = pct ? 'Remise (%)' : 'Remise (€)'; $('#pr-val', m).step = pct ? '1' : '0.01';
+    };
+    $('#pr-all', m).onchange = function () { $('#pr-prods', m).style.display = this.checked ? 'none' : ''; };
+    $('#bq-ok', m).onclick = function () {
+      var err = $('#bq-err'), code = $('#pr-code', m).value.trim().toUpperCase().replace(/\s+/g, ''), kind = $('#pr-kind', m).value;
+      var raw = parseFloat(String($('#pr-val', m).value).replace(',', '.')) || 0;
+      var value = kind === 'percent' ? Math.round(raw) : Math.round(raw * 100);
+      var prods = $('#pr-all', m).checked ? [] : $$('[data-pp]', m).filter(function (i) { return i.checked; }).map(function (i) { return i.dataset.pp; });
+      var start = $('#pr-start', m).value, end = $('#pr-end', m).value, max = parseInt($('#pr-max', m).value, 10);
+      var min = Math.round((parseFloat(String($('#pr-min', m).value).replace(',', '.')) || 0) * 100);
+      if (!/^[A-Z0-9_-]{3,30}$/.test(code)) { err.textContent = 'Le code doit faire 3 à 30 caractères : lettres sans accent, chiffres, - ou _.'; return; }
+      if (!(value > 0) || (kind === 'percent' && value > 100)) { err.textContent = kind === 'percent' ? 'La remise doit être entre 1 et 100 %.' : 'Indique un montant de remise.'; return; }
+      if (!$('#pr-all', m).checked && !prods.length) { err.textContent = 'Coche au moins un produit, ou « Tous les produits ».'; return; }
+      if (start && end && end < start) { err.textContent = 'La date de fin est avant la date de début.'; return; }
+      var row = { code: code, kind: kind, value: value, product_ids: prods, min_cents: min, starts_at: dayIso(start), ends_at: dayIso(end, true), max_uses: max > 0 ? max : null, note: $('#pr-note', m).value.trim() || null };
+      var btn = this; btn.disabled = true; err.textContent = '';
+      var c = client(), q = isNew ? c.from('shop_promos').insert(row) : c.from('shop_promos').update(row).eq('id', d.id);
+      q.then(function (x) {
+        if (x.error) { btn.disabled = false; err.textContent = /duplicate|unique/i.test(x.error.message) ? 'Ce code existe déjà.' : x.error.message; return; }
+        closeModal(); toast(isNew ? 'Code ' + code + ' créé' : 'Code ' + code + ' enregistré'); loadAll();
+      });
+    };
+  }
+
+  function exportCsv() {
+    var rows = [['Produit', 'Statut', 'Coloris', 'Taille', 'Stock', 'Prix (€)']];
+    var stl = {}; STATUS.forEach(function (s) { stl[s[0]] = s[1]; });
+    P.forEach(function (p) { p.variants.forEach(function (v) { rows.push([p.name, stl[p.status] || p.status, v.color, v.size, v.stock, (p.price_cents / 100).toFixed(2).replace('.', ',')]); }); });
+    var csv = '\ufeff' + rows.map(function (r) { return r.map(function (x) { x = String(x); return /[;"\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; }).join(';'); }).join('\r\n');
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'stock-boutique-' + new Date().toISOString().slice(0, 10) + '.csv';
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
 
   function drawQuotes() {
@@ -237,6 +389,28 @@
     });
     $$('[data-sale]', root).forEach(function (b) { b.onclick = function () { openSale(byP(b.dataset.sale)); }; });
     $$('[data-recv]', root).forEach(function (b) { b.onclick = function () { openRecv(byP(b.dataset.recv)); }; });
+    $$('[data-inv]', root).forEach(function (b) { b.onclick = function () { openInv(byP(b.dataset.inv)); }; });
+    $$('[data-sf]', root).forEach(function (b) { b.onclick = function () { sFilter = b.dataset.sf; draw(); }; });
+    $$('[data-mf]', root).forEach(function (b) { b.onclick = function () { mFilter = b.dataset.mf; draw(); }; });
+    $$('[data-csv]', root).forEach(function (b) { b.onclick = exportCsv; });
+    $$('[data-pnew]', root).forEach(function (b) { b.onclick = function () { openPromo(null); }; });
+    $$('[data-pedit]', root).forEach(function (b) { b.onclick = function () { openPromo(byR(b.dataset.pedit)); }; });
+    $$('[data-ptog]', root).forEach(function (b) {
+      b.onclick = function () {
+        var r = byR(b.dataset.ptog); b.disabled = true;
+        c.from('shop_promos').update({ active: !r.active }).eq('id', r.id).then(function (x) {
+          b.disabled = false; if (x.error) return fail(x.error); r.active = !r.active; draw(); toast('Code ' + r.code + (r.active ? ' activé' : ' désactivé'));
+        });
+      };
+    });
+    $$('[data-pdel]', root).forEach(function (b) {
+      b.onclick = function () {
+        var r = byR(b.dataset.pdel); if (!confirm('Supprimer le code ' + r.code + ' ?')) return;
+        c.from('shop_promos').delete().eq('id', r.id).eq('uses', 0).then(function (x) {
+          if (x.error) return fail(x.error); R = R.filter(function (y) { return y.id !== r.id; }); draw(); toast('Code supprimé');
+        });
+      };
+    });
     $$('[data-edit]', root).forEach(function (b) { b.onclick = function () { openEdit(byP(b.dataset.edit)); }; });
     $$('[data-new]', root).forEach(function (b) { b.onclick = function () { openEdit(null); }; });
     $$('[data-of]', root).forEach(function (b) { b.onclick = function () { oFilter = b.dataset.of; draw(); }; });
@@ -251,6 +425,7 @@
       s.onchange = function () {
         var ord = O.filter(function (o) { return o.id === s.dataset.ost; })[0];
         if (ord && ord.channel === 'web' && (s.value === 'ready' || s.value === 'shipped')) { var nv = s.value; s.value = ord.status; return openNotify(ord, nv); }
+        if (ord && s.value === 'cancelled' && !ord.cancel_reason && ['paid', 'preparing', 'ready', 'shipped', 'done'].indexOf(ord.status) >= 0) { s.value = ord.status; return openCancel(ord); }
         c.from('shop_orders').update({ status: s.value }).eq('id', s.dataset.ost).then(function (r) {
           if (r.error) return fail(r.error); O.forEach(function (o) { if (o.id === s.dataset.ost) o.status = s.value; }); draw(); toast('Statut mis à jour');
         });
@@ -342,16 +517,64 @@
     var m = modal('<div class="lbl">Réception</div><h3>' + esc(p.name) + '</h3><p class="hint">Saisis les quantités reçues : elles s’ajoutent au stock et le produit repasse « En vente » sur le site.</p>' +
       '<div style="margin-top:10px">' + p.variants.map(function (v) {
         return '<label class="rl"><span>' + esc((v.color ? v.color + ' · ' : '') + v.size) + ' <span class="hint">(' + v.stock + ' en stock)</span></span><input type="number" min="0" value="0" data-rv="' + v.id + '" aria-label="Reçus ' + esc(v.size) + '"></label>';
-      }).join('') + '</div><div class="err" id="bq-err"></div>' +
+      }).join('') + '</div><div class="f"><label>Note (facultatif)</label><input id="bq-rnote" maxlength="120" placeholder="Fournisseur, n° de bon de livraison…"></div><div class="err" id="bq-err"></div>' +
       '<div class="act"><button type="button" class="bq-btn" id="bq-ok">Ajouter au stock et mettre en vente</button></div>');
     $('#bq-ok', m).onclick = function () {
       var q = {}, n = 0;
       $$('[data-rv]', m).forEach(function (i) { var x = Math.max(0, parseInt(i.value, 10) || 0); if (x) { q[i.dataset.rv] = x; n += x; } });
       if (!n) { $('#bq-err').textContent = 'Indique au moins une quantité reçue.'; return; }
       var btn = this; btn.disabled = true;
-      client().rpc('shop_receive', { p_product: p.id, p_qty: q }).then(function (r) {
+      client().rpc('shop_receive', { p_product: p.id, p_qty: q, p_note: $('#bq-rnote', m).value || null }).then(function (r) {
         if (r.error) { btn.disabled = false; $('#bq-err').textContent = r.error.message; return; }
         closeModal(); toast(p.name + ' : ' + r.data + ' pièces ajoutées, en vente sur le site'); loadAll();
+      });
+    };
+  }
+
+  // Inventaire : on saisit les quantités réellement présentes, elles remplacent le stock actuel
+  function openInv(p) {
+    var m = modal('<div class="lbl">Inventaire</div><h3>' + esc(p.name) + '</h3><p class="hint">Saisis le nombre de pièces que tu as réellement pour chaque taille : il remplace le stock actuel. Seules les tailles modifiées sont enregistrées dans les mouvements.</p>' +
+      '<div style="margin-top:10px">' + p.variants.map(function (v) {
+        return '<label class="rl"><span>' + esc((v.color ? v.color + ' · ' : '') + v.size) + ' <span class="hint">(actuel ' + v.stock + ')</span></span><input type="number" min="0" inputmode="numeric" value="' + v.stock + '" data-iv="' + v.id + '" data-old="' + v.stock + '" aria-label="Stock ' + esc(v.size) + '"></label>';
+      }).join('') + '</div><div class="f"><label>Note (facultatif)</label><input id="bq-inote" maxlength="120" placeholder="Ex. inventaire de décembre"></div>' +
+      (p.status !== 'active' ? '<label style="display:flex;gap:8px;align-items:center;margin-top:14px;cursor:pointer"><input type="checkbox" id="bq-iact" style="width:16px;height:16px;accent-color:#14A595">Mettre le produit en vente sur le site</label>' : '') +
+      '<div class="err" id="bq-err"></div><div class="act"><button type="button" class="bq-btn" id="bq-ok">Enregistrer l’inventaire</button></div>');
+    var first = $('[data-iv]', m); if (first) { first.focus(); first.select(); }
+    $$('[data-iv]', m).forEach(function (i) { i.onfocus = function () { i.select(); }; });
+    $('#bq-ok', m).onclick = function () {
+      var q = {}, n = 0, bad = false;
+      $$('[data-iv]', m).forEach(function (i) {
+        var x = parseInt(i.value, 10); if (isNaN(x) || x < 0) { bad = true; return; }
+        if (x !== +i.dataset.old) { q[i.dataset.iv] = x; n++; }
+      });
+      if (bad) { $('#bq-err').textContent = 'Les quantités doivent être des nombres positifs ou 0.'; return; }
+      var act = $('#bq-iact', m) && $('#bq-iact', m).checked;
+      if (!n && !act) { closeModal(); toast('Aucun changement'); return; }
+      var btn = this; btn.disabled = true; var c = client();
+      (n ? c.rpc('shop_set_stock', { p_product: p.id, p_qty: q, p_note: $('#bq-inote', m).value || null }) : Promise.resolve({ data: 0 })).then(function (r) {
+        if (r.error) throw r.error;
+        if (!act) return r;
+        return c.from('shop_products').update({ status: 'active', updated_at: new Date().toISOString() }).eq('id', p.id).then(function (u) { if (u.error) throw u.error; return r; });
+      }).then(function (r) {
+        closeModal(); toast(p.name + ' : ' + r.data + ' taille' + (r.data > 1 ? 's' : '') + ' mise' + (r.data > 1 ? 's' : '') + ' à jour' + (act ? ', en vente sur le site' : '')); loadAll();
+      }).catch(function (e) { btn.disabled = false; $('#bq-err').textContent = e.message || 'Erreur, réessaie.'; });
+    };
+  }
+
+  // Annuler une commande payée ou une vente en salle, en remettant les pièces en stock
+  function openCancel(o) {
+    var its = (o.items || []).map(function (i) { return i.qty + ' × ' + esc(i.product_name) + (i.color ? ' ' + esc(i.color) : '') + ' · ' + esc(i.size); }).join('<br>');
+    var m = modal('<div class="lbl">' + esc(o.number) + '</div><h3>Annuler ' + (o.channel === 'salle' ? 'la vente en salle' : 'la commande') + '</h3>' +
+      '<div class="bq-items" style="margin:8px 0">' + its + '</div>' +
+      '<label style="display:flex;gap:8px;align-items:center;margin-top:10px;cursor:pointer"><input type="checkbox" id="bq-rs" checked style="width:16px;height:16px;accent-color:#14A595">Remettre ces pièces en stock</label>' +
+      '<p class="hint">Décoche si les pièces ne sont pas revenues (perdues, abîmées).' + (o.channel === 'web' && o.total_cents ? ' Le remboursement de ' + eur(o.total_cents) + ' se fait depuis SumUp' + (o.sumup_transaction_code ? ' (transaction ' + esc(o.sumup_transaction_code) + ')' : '') + '.' : '') + '</p>' +
+      '<div class="f"><label>Motif (facultatif)</label><input id="bq-cn" maxlength="120" placeholder="Ex. échange de taille, client absent…"></div>' +
+      '<div class="err" id="bq-err"></div><div class="act"><button type="button" class="bq-btn" id="bq-ok">Annuler ' + (o.channel === 'salle' ? 'la vente' : 'la commande') + '</button></div>');
+    $('#bq-ok', m).onclick = function () {
+      var btn = this; btn.disabled = true;
+      client().rpc('shop_cancel_order', { p_order: o.id, p_restock: $('#bq-rs', m).checked, p_note: $('#bq-cn', m).value || null }).then(function (r) {
+        if (r.error) { btn.disabled = false; $('#bq-err').textContent = r.error.message; return; }
+        closeModal(); toast(o.number + ' annulée' + (r.data ? ', ' + r.data + ' pièce' + (r.data > 1 ? 's' : '') + ' remise' + (r.data > 1 ? 's' : '') + ' en stock' : '')); loadAll();
       });
     };
   }
@@ -441,8 +664,36 @@
     render();
   }
 
+  /* ---------- page dédiée pour les gestionnaires boutique (pas d'accès à l'admin) ---------- */
+  function openMgrPage() {
+    if (typeof goPage === 'function') goPage('boutique');
+    injectCss(); loadAll();
+  }
+  function ensureMgrPage() {
+    var adminPage = document.getElementById('page-admin');
+    var item = document.getElementById('bq-menu-item');
+    if (!mgr || superadmin()) { if (item) item.style.display = 'none'; return; }
+    var page = document.getElementById('page-boutique');
+    if (!page && adminPage) {
+      page = document.createElement('div'); page.className = 'page'; page.id = 'page-boutique'; page.style.display = 'none';
+      page.style.padding = '16px 16px 90px';
+      var p = document.createElement('div'); p.id = PANEL_ID; page.appendChild(p);
+      adminPage.parentNode.insertBefore(page, adminPage.nextSibling);
+    }
+    var ref = document.getElementById('admin-menu-item');
+    if (!item && ref) {
+      item = document.createElement('div'); item.className = 'menu-item'; item.id = 'bq-menu-item';
+      item.innerHTML = '<span class="menu-item-label">🛍️ Boutique</span><span>›</span>';
+      item.onclick = openMgrPage;
+      ref.parentNode.insertBefore(item, ref.nextSibling);
+    }
+    if (item) item.style.display = 'flex';
+  }
+
   /* ---------- onglet admin (même principe que les autres modules) ---------- */
   function ensureTab() {
+    checkMgr(); ensureMgrPage();
+    if (!superadmin()) { var ob = document.getElementById(BTN_ID); if (ob) ob.style.display = 'none'; return; }
     var page = document.getElementById('page-admin'), bar = page && page.querySelector('.admin-tabs');
     if (!bar) return;
     var b = document.getElementById(BTN_ID);

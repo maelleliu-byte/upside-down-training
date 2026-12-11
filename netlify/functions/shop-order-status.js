@@ -14,7 +14,7 @@ exports.handler = async (event) => {
 
   const { data: order } = await supabaseAdmin
     .from('shop_orders')
-    .select('id, number, status, delivery, subtotal_cents, shipping_cents, total_cents, sumup_checkout_id, customer_name, created_at, cancel_reason, refund_status, tracking')
+    .select('id, number, status, delivery, subtotal_cents, shipping_cents, total_cents, promo_code, discount_cents, sumup_checkout_id, customer_name, created_at, cancel_reason, refund_status, tracking')
     .eq('public_token', token)
     .maybeSingle();
   if (!order) return json(event, 404, { error: 'Commande introuvable' });
@@ -35,6 +35,8 @@ exports.handler = async (event) => {
     first_name: (order.customer_name || '').split(' ')[0],
     subtotal_cents: order.subtotal_cents,
     shipping_cents: order.shipping_cents,
+    promo_code: order.promo_code,
+    discount_cents: order.discount_cents || 0,
     total_cents: order.total_cents,
     sold_out: after && after.cancel_reason ? after.cancel_reason : null,
     refunded: !!(after && after.refund_status === 'done'),

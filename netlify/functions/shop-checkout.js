@@ -5,10 +5,11 @@
 //  - Les prix, les frais de port et le stock sont relus en base : rien n'est pris au navigateur
 //    à part les variantes choisies, les quantités et les coordonnées.
 //  - Le stock n'est retiré qu'au paiement confirmé (shop_mark_paid), après vérification chez SumUp.
+//  - Code promo : revérifié et recalculé ici (lib/shop.js checkPromo), remise sur les produits seulement.
 //  - La clé SumUp reste côté serveur (variable d'env SUMUP_API_KEY).
 
 const {
-  supabaseAdmin, json, cors, shippingFor, sumupReady, sumup, SITE_URL, FUNCTIONS_URL,
+  supabaseAdmin, json, cors, shippingFor, sumupReady, sumup, checkPromo, SITE_URL, FUNCTIONS_URL,
 } = require('./lib/shop');
 
 const MAX_LINES = 30;
@@ -83,8 +84,23 @@ exports.handler = async (event) => {
   }
 
   const subtotal = lines.reduce((a, l) => a + l.variant.product.price_cents * l.qty, 0);
-  const shipping = shippingFor(delivery, subtotal);
-  const total = subtotal + shipping;
+
+  // ── Code promo (facultatif, un seul par commande) ───────────
+  let promoCode = null;
+  let discount = 0;
+  if (body.promo_code) {
+    const r = await checkPromo(body.promo_code, lines.map((l) => ({
+      product_id: l.variant.product.id, price_cents: l.variant.product.price_cents, qty: l.qty,
+    })));
+    if (r.error) return json(event, 400, { error: r.error, promo_invalid: true });
+    promoCode = r.promo.code;
+    discount = r.discount;
+  }
+
+  // Livraison offerte dès 100 € d'articles, remise déduite
+  const shipping = shippingFor(delivery, subtotal - discount);
+  const total = subtotal - discount + shipping;
+  if (total < 100) return json(event, 400, { error: 'Le montant à payer doit être d’au moins 1 €.', promo_invalid: !!promoCode });
 
   // ── Commande en attente ─────────────────────────────────────
   const { data: order, error: oErr } = await supabaseAdmin
@@ -92,6 +108,7 @@ exports.handler = async (event) => {
     .insert({
       channel: 'web', status: 'pending', customer_name: name, email, phone: phone || null,
       delivery, address, subtotal_cents: subtotal, shipping_cents: shipping, total_cents: total,
+      promo_code: promoCode, discount_cents: discount,
     })
     .select('id, number, public_token')
     .single();
