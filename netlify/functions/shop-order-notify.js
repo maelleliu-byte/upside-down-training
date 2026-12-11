@@ -2,7 +2,7 @@
 // Admin → Boutique → Commandes : passe une commande en « Prête à récupérer à l'accueil »
 // ou « Envoyée » (avec numéro de suivi facultatif) et prévient le client par email.
 //
-// Sécurité : JWT de l'admin vérifié, réservé aux admins Upside Down (role admin, sans studio).
+// Sécurité : JWT vérifié, réservé aux admins Upside Down (role admin, sans studio) et aux gestionnaires boutique (shop_managers).
 
 const { supabaseAdmin, send, template, itemsText, addressText, SITE_URL } = require('./lib/shop');
 
@@ -30,7 +30,12 @@ exports.handler = async (event) => {
   const { data: auth, error: aErr } = await supabaseAdmin.auth.getUser(token);
   if (aErr || !auth?.user) return reply(401, { error: 'Session invalide' });
   const { data: me } = await supabaseAdmin.from('profiles').select('role, studio_id').eq('id', auth.user.id).maybeSingle();
-  if (!me || me.role !== 'admin' || me.studio_id) return reply(403, { error: 'Réservé aux admins Upside Down' });
+  let ok = !!(me && me.role === 'admin' && !me.studio_id);
+  if (!ok) {
+    const { data: m } = await supabaseAdmin.from('shop_managers').select('user_id').eq('user_id', auth.user.id).maybeSingle();
+    ok = !!m;
+  }
+  if (!ok) return reply(403, { error: 'Réservé aux admins et gestionnaires de la boutique' });
 
   let b;
   try { b = JSON.parse(event.body || '{}'); } catch (_) { return reply(400, { error: 'Requête invalide' }); }

@@ -1,6 +1,8 @@
 /* ============================================================
    ADMIN → BOUTIQUE (merch du site upsidedown-training.fr/shop)
-   - Visible uniquement pour les admins Upside Down (role admin, sans studio).
+   - Visible pour les admins Upside Down (role admin, sans studio), dans Admin → Boutique,
+     et pour les gestionnaires boutique (table shop_managers), via « Boutique » dans le menu du profil
+     (page dédiée, sans accès au reste de l'admin).
      La base le vérifie aussi (RLS + fonctions shop_*), le menu n'est qu'un confort.
    - Stock : −/+ par taille, Inventaire (quantités réelles saisies en une fois), Vente en salle,
      Réceptionner (commande fournisseur), filtres ruptures / à réapprovisionner, export CSV,
@@ -33,7 +35,17 @@
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function eur(c) { return ((c || 0) / 100).toFixed(2).replace('.', ',') + ' €'; }
   function prof() { try { return typeof currentProfile !== 'undefined' ? currentProfile : null; } catch (e) { return null; } }
-  function allowed() { var p = prof(); return !!(p && p.role === 'admin' && !p.studio_id); }
+  function superadmin() { var p = prof(); return !!(p && p.role === 'admin' && !p.studio_id); }
+  // Gestionnaire boutique : vérifié une fois par compte auprès de la base (shop_is_admin)
+  var mgr = false, mgrFor = null;
+  function checkMgr() {
+    var p = prof(), c = client();
+    if (!p || !p.id || !c) { mgr = false; mgrFor = null; return; }
+    if (mgrFor === p.id || superadmin()) return;
+    mgrFor = p.id; mgr = false;
+    c.rpc('shop_is_admin').then(function (r) { if (mgrFor === p.id) { mgr = r.data === true; ensureTab(); } });
+  }
+  function allowed() { return superadmin() || mgr; }
   function client() { try { return typeof sb !== 'undefined' ? sb : null; } catch (e) { return null; } }
   function panel() { return document.getElementById(PANEL_ID); }
   function total(p) { return p.variants.reduce(function (a, v) { return a + v.stock; }, 0); }
@@ -547,8 +559,36 @@
     render();
   }
 
+  /* ---------- page dédiée pour les gestionnaires boutique (pas d'accès à l'admin) ---------- */
+  function openMgrPage() {
+    if (typeof goPage === 'function') goPage('boutique');
+    injectCss(); loadAll();
+  }
+  function ensureMgrPage() {
+    var adminPage = document.getElementById('page-admin');
+    var item = document.getElementById('bq-menu-item');
+    if (!mgr || superadmin()) { if (item) item.style.display = 'none'; return; }
+    var page = document.getElementById('page-boutique');
+    if (!page && adminPage) {
+      page = document.createElement('div'); page.className = 'page'; page.id = 'page-boutique'; page.style.display = 'none';
+      page.style.padding = '16px 16px 90px';
+      var p = document.createElement('div'); p.id = PANEL_ID; page.appendChild(p);
+      adminPage.parentNode.insertBefore(page, adminPage.nextSibling);
+    }
+    var ref = document.getElementById('admin-menu-item');
+    if (!item && ref) {
+      item = document.createElement('div'); item.className = 'menu-item'; item.id = 'bq-menu-item';
+      item.innerHTML = '<span class="menu-item-label">🛍️ Boutique</span><span>›</span>';
+      item.onclick = openMgrPage;
+      ref.parentNode.insertBefore(item, ref.nextSibling);
+    }
+    if (item) item.style.display = 'flex';
+  }
+
   /* ---------- onglet admin (même principe que les autres modules) ---------- */
   function ensureTab() {
+    checkMgr(); ensureMgrPage();
+    if (!superadmin()) { var ob = document.getElementById(BTN_ID); if (ob) ob.style.display = 'none'; return; }
     var page = document.getElementById('page-admin'), bar = page && page.querySelector('.admin-tabs');
     if (!bar) return;
     var b = document.getElementById(BTN_ID);
