@@ -53,7 +53,7 @@ function _paCss(){
 .pa-edit{background:var(--c);border:none}
 #pa-prev{position:fixed;inset:0;z-index:400;background:rgba(0,0,0,.88);overflow-y:auto;padding:20px 12px 40px}
 #pa-prev .pa-close{display:block;margin:0 auto 12px;background:none;border:1px solid var(--border2);color:var(--text);border-radius:10px;padding:8px 16px;font-family:inherit;cursor:pointer}
-@media (min-width:900px){
+@media (min-width:900px),(orientation:landscape) and (min-width:640px) and (max-height:600px){
   .pa-grid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px;max-width:1280px}
   .pa-ph{height:200px}
   .pa-nm{font-size:30px;left:14px;bottom:10px}

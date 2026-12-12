@@ -134,7 +134,7 @@
   .chg-csv,.chg-back{padding:7px 12px;border-radius:8px;border:1px solid var(--border);background:transparent;
     color:var(--muted);font-size:12px;cursor:pointer}
   .chg-csv:disabled{opacity:.5}
-  @media (min-width:900px){
+  @media (min-width:900px),(orientation:landscape) and (min-width:640px) and (max-height:600px){
     .chg-card{max-width:1180px;margin:0 auto}
     .chg-kpis{grid-template-columns:repeat(4,1fr)}
     div.chg-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px;align-items:start}
