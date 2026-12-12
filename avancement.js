@@ -94,7 +94,7 @@
     X + ' .av-bar span{height:100%}',
     X + ' .av-sub{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);font-weight:700;margin:6px 2px 8px}',
     X + ' .av-list{display:grid;grid-template-columns:1fr;gap:0 10px}',
-    '@media(min-width:900px){' + X + ' .av-list{grid-template-columns:repeat(2,minmax(0,1fr))}}',
+    '@media (min-width:900px),(orientation:landscape) and (min-width:640px) and (max-height:600px){' + X + ' .av-list{grid-template-columns:repeat(2,minmax(0,1fr))}}',
     '@media(min-width:1300px){' + X + ' .av-list{grid-template-columns:repeat(3,minmax(0,1fr))}}',
     X + ' .perso-athlete-card{cursor:default;padding-right:14px}',
     X + ' .av-open{display:flex;align-items:center;gap:12px;flex:1;min-width:0;background:none;border:none;padding:0;color:inherit;text-align:left;cursor:pointer;font:inherit}',

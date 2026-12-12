@@ -78,7 +78,7 @@
     '.anv-param{margin-left:auto;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--border);border-radius:12px;background:rgba(255,255,255,.04);color:var(--text);font-size:13px;font-weight:600;cursor:pointer}',
     '.anv-param:hover,.anv-param.active{border-color:var(--accent);color:var(--accent)}',
     '#page-admin.anv>.topbar{display:flex;align-items:center;gap:12px}',
-    '@media(min-width:900px){',
+    '@media (min-width:900px),(orientation:landscape) and (min-width:640px) and (max-height:600px){',
     '  #page-admin.anv.anv-lat{padding-left:280px;box-sizing:border-box}',
     '  .anv-lat .anv-side{position:fixed;top:0;bottom:0;left:0;width:280px;overflow-y:auto;border-bottom:none;border-right:1px solid var(--border);padding:22px 14px 120px;background:rgba(14,15,17,.72);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);z-index:20}',
     '}',
@@ -95,7 +95,8 @@
     '.anv-band-nav .anv-it:hover{padding-left:16px;background:rgba(255,255,255,.12)}',
     '.anv-band-nav .anv-it.active{background:var(--accent);color:#111}',
     '@media(max-width:599px){.anv-param span{display:none}.anv-param{padding:0 12px}}',
-    '@media(min-width:900px){.anv-tabs{flex-wrap:wrap;overflow:visible;padding:0 20px}.anv-tab{font-size:22px;padding:0 14px}.anv-subs{flex-wrap:wrap;overflow:visible;padding:14px 20px}}',
+    '@media (min-width:900px) and (min-height:601px){.anv-tabs{flex-wrap:wrap;overflow:visible;padding:0 20px}.anv-tab{font-size:22px;padding:0 14px}.anv-subs{flex-wrap:wrap;overflow:visible;padding:14px 20px}}',
+    '@media (orientation:landscape) and (max-height:600px){#page-admin.anv>.topbar{padding-top:8px;padding-bottom:6px}.anv-tabs{flex-wrap:wrap;overflow:visible;padding:0 10px}.anv-tab{min-height:32px;font-size:16px;padding:0 9px}.anv-subs{flex-wrap:wrap;overflow:visible;gap:6px;padding:8px 12px}.anv-band-nav .anv-it{min-height:30px;padding:0 12px;font-size:12px}}',
     /* fond du coach admin : appliqué à toute l'app (pages transparentes au-dessus du calque fixe) */
     'body.anv-allbg{background:#111}',
     'body.anv-allbg .page{background:transparent!important}',
@@ -369,7 +370,7 @@
       var cur = !!$('.anv-it.active', g);
       g.classList.toggle('cur', cur);
       var id = g.dataset.grp;
-      var open = openState[id] !== undefined ? openState[id] : (window.innerWidth >= 900 || cur);
+      var open = openState[id] !== undefined ? openState[id] : (window.matchMedia('(min-width:900px),(orientation:landscape) and (min-width:640px) and (max-height:600px)').matches || cur);
       if (cur) open = true;
       g.classList.toggle('closed', !open);
       $('.anv-gh', g).setAttribute('aria-expanded', open ? 'true' : 'false');

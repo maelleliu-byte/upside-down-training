@@ -1298,3 +1298,19 @@ details.sc-ivr>summary::-webkit-details-marker{display:none}
 .perso-athlete-card .athlete-avatar{background:color-mix(in srgb,var(--accent) 16%,var(--card2));color:var(--accent);border:1.5px solid color-mix(in srgb,var(--accent) 55%,transparent)}
 .perso-athlete-card .perso-sub{color:var(--text2)}
 :root[data-theme="light"] .perso-athlete-card,:root[data-theme="light"] .perso-athlete-card.fav{background:#fff !important;border-color:#dcdcd2 !important;-webkit-backdrop-filter:none;backdrop-filter:none}
+
+/* ===== Téléphone en paysage : l'admin prend toute la largeur (comme sur PC/tablette),
+   les autres pages restent une colonne centrée ===== */
+@media (orientation:landscape) and (max-height:600px){
+  .page:not(#page-admin){max-width:600px;margin:0 auto}
+  .bottom-nav{max-width:600px}
+  /* Admin : tout tient dans la largeur, pas de défilement gauche/droite */
+  #page-admin{overflow-x:hidden}
+  #admin-calendar,#perso-calendar-area{overflow-x:visible}
+  #admin-calendar .cal-grid,#perso-calendar-area .cal-grid{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+  #admin-calendar .cal-rich,#perso-calendar-area .cal-rich{padding:6px 5px 6px 8px;border-radius:9px}
+  #admin-calendar .cal-rich-title,#perso-calendar-area .cal-rich-title{font-size:13px;letter-spacing:.6px;margin-bottom:4px}
+  .cal-rich-full{font-size:9.5px;line-height:1.4}
+  .cal-rich-full .cr-part{font-size:8px!important;letter-spacing:.8px}
+  #page-admin img,#page-admin video,#page-admin table{max-width:100%}
+}
