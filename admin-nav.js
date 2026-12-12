@@ -96,7 +96,7 @@
     '.anv-band-nav .anv-it.active{background:var(--accent);color:#111}',
     '@media(max-width:599px){.anv-param span{display:none}.anv-param{padding:0 12px}}',
     '@media (min-width:900px) and (min-height:601px){.anv-tabs{flex-wrap:wrap;overflow:visible;padding:0 20px}.anv-tab{font-size:22px;padding:0 14px}.anv-subs{flex-wrap:wrap;overflow:visible;padding:14px 20px}}',
-    '@media (orientation:landscape) and (max-height:600px){#page-admin.anv>.topbar{padding-top:8px;padding-bottom:6px}.anv-tab{min-height:38px;font-size:18px}.anv-subs{padding:8px 16px}.anv-band-nav .anv-it{min-height:34px}}',
+    '@media (orientation:landscape) and (max-height:600px){#page-admin.anv>.topbar{padding-top:8px;padding-bottom:6px}.anv-tabs{flex-wrap:wrap;overflow:visible;padding:0 10px}.anv-tab{min-height:32px;font-size:16px;padding:0 9px}.anv-subs{flex-wrap:wrap;overflow:visible;gap:6px;padding:8px 12px}.anv-band-nav .anv-it{min-height:30px;padding:0 12px;font-size:12px}}',
     /* fond du coach admin : appliqué à toute l'app (pages transparentes au-dessus du calque fixe) */
     'body.anv-allbg{background:#111}',
     'body.anv-allbg .page{background:transparent!important}',
