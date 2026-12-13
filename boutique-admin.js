@@ -1,8 +1,8 @@
 /* ============================================================
    ADMIN → BOUTIQUE (merch du site upsidedown-training.fr/shop)
    - Visible pour les admins Upside Down (role admin, sans studio), dans Admin → Boutique,
-     et pour les gestionnaires boutique (table shop_managers), via « Boutique » dans le menu du profil
-     (page dédiée, sans accès au reste de l'admin).
+     et pour les gestionnaires boutique (table shop_managers), via le bouton « Shop » de la barre du bas,
+     à côté de Profil (page dédiée, sans accès au reste de l'admin).
      La base le vérifie aussi (RLS + fonctions shop_*), le menu n'est qu'un confort.
    - Stock : −/+ par taille, Inventaire (quantités réelles saisies en une fois), Vente en salle,
      Réceptionner (commande fournisseur), filtres ruptures / à réapprovisionner, export CSV,
@@ -796,14 +796,15 @@
       var p = document.createElement('div'); p.id = PANEL_ID; page.appendChild(p);
       adminPage.parentNode.insertBefore(page, adminPage.nextSibling);
     }
-    var ref = document.getElementById('admin-menu-item');
-    if (!item && ref) {
-      item = document.createElement('div'); item.className = 'menu-item'; item.id = 'bq-menu-item';
-      item.innerHTML = '<span class="menu-item-label">🛍️ Boutique</span><span>›</span>';
+    var profBtn = document.querySelector('#bottom-nav .nav-btn[data-page="profil"]');
+    if (!item && profBtn) {
+      item = document.createElement('button'); item.type = 'button'; item.className = 'nav-btn'; item.id = 'bq-menu-item';
+      item.dataset.page = 'boutique';
+      item.innerHTML = '<span class="nav-icon">🛍️</span><span class="nav-label">Shop</span>';
       item.onclick = openMgrPage;
-      ref.parentNode.insertBefore(item, ref.nextSibling);
+      profBtn.parentNode.insertBefore(item, profBtn.nextSibling);
     }
-    if (item) item.style.display = 'flex';
+    if (item) item.style.display = '';
   }
 
   /* ---------- onglet admin (même principe que les autres modules) ---------- */
