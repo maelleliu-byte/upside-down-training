@@ -2721,7 +2721,16 @@ function wcHighlight(text,terms){
   return safe;
 }
 
+// Contenu de séance → texte simple (les séances sont stockées en HTML : <br>, <font color>…)
+function wcPlain(html){
+  if(!html)return '';
+  const d=document.createElement('div');
+  d.innerHTML=String(html).replace(/<br\s*\/?>/gi,' · ').replace(/<\/(p|div|li|h\d)>/gi,' · ');
+  return (d.textContent||'').replace(/\s+/g,' ').replace(/(\s*·\s*)+/g,' · ').replace(/^\s*·\s*|\s*·\s*$/g,'').trim();
+}
+
 function wcSnippet(content,terms,maxLen=160){
+  content=wcPlain(content);
   if(!content)return '';
   const lower=content.toLowerCase();
   let pos=-1;
@@ -2797,7 +2806,11 @@ async function runWodCalSearch(query){
     const persoHits=(persoRes.data||[]).map(p=>({kind:'perso',date:p.date,perso:p}));
 
     // Combine + tri date desc
-    const all=[...doneHits,...persoHits].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+    // on ne garde que les séances dont le texte visible contient la recherche (pas les balises HTML)
+    const _n=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+    const _q=_n(q);
+    const _vis=h=>{const x=h.session||h.perso;return _n((x.title||'')+' '+wcPlain(x.content));};
+    const all=[...doneHits,...persoHits].filter(h=>_vis(h).includes(_q)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
     if(!all.length){
       out.innerHTML=`<div class="wod-cal-search-empty">
         Aucun résultat pour <strong>« ${wcEsc(q)} »</strong><br/>
