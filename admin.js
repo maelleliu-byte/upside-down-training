@@ -600,14 +600,14 @@ async function loadAdminCalendar(){
               <div class="cal-rich-title">— ${escapeHtml(s.title||'Séparateur')} —</div>
             </div>`;
           }
-          const color=s.color||'#e8ff47';
+          const color=(typeof sessColor==='function')?sessColor(s.color):(s.color||'#e8ff47');
           const typeLabel=TYPE_LABELS[s.type]||s.type;
           const rawContent=s.content||'';
           if(window.udtAllure&&window.udtAllure.ctx)window.udtAllure.ctx(null,s.title);
           const fullHtml=formatPlanningContent(rawContent);
           const intensity=s.intensity?`<span>I${s.intensity}/10</span><span class="dot"></span>`:'';
           const sets=s.sets?`<span>${s.sets} séries</span><span class="dot"></span>`:'';
-          const yt=s.youtube_url?`<span>▶ vidéo</span>`:'';
+          const yt=s.youtube_url?`<span class="cal-vid"><span class="udt-play xs" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>Vidéo</span>`:'';
           return`<div class="cal-rich" data-session-id="${s.id}" onclick="openReadSession('${s.id}','session')">
             <div class="cal-accent" style="background:${color}"></div>
             <div class="cal-rich-head">
@@ -672,7 +672,7 @@ async function loadAdminCalendar(){
             <div class="cal-rich-title">— ${escapeHtml(s.title||'Séparateur')} —</div>
           </div>`;
         }
-        const color=s.color||'#e8ff47';
+        const color=(typeof sessColor==='function')?sessColor(s.color):(s.color||'#e8ff47');
         const typeLabel=TYPE_LABELS[s.type]||s.type;
         // Aperçu contenu (strip HTML, charges remplacées)
         const rawContent=s.content||'';
@@ -680,7 +680,7 @@ async function loadAdminCalendar(){
           const fullHtml=formatPlanningContent(rawContent);
         const intensity=s.intensity?`<span>I${s.intensity}/10</span><span class="dot"></span>`:'';
         const sets=s.sets?`<span>${s.sets} séries</span><span class="dot"></span>`:'';
-        const yt=s.youtube_url?`<span>▶ vidéo</span>`:'';
+        const yt=s.youtube_url?`<span class="cal-vid"><span class="udt-play xs" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>Vidéo</span>`:'';
         return`<div class="cal-rich"
           draggable="true"
           data-session-id="${s.id}"
@@ -2087,7 +2087,7 @@ function renderSessionGrid(){
   let html=summaryHtml;
   for(let wk=0; wk<weeks; wk++){
     html+=`<div style="margin-bottom:18px">
-      <div style="font-family:'Bebas Neue',sans-serif;font-size:16px;letter-spacing:2px;color:var(--orange);margin:6px 2px 6px;padding:4px 0;border-bottom:1px solid var(--border2)">SEMAINE ${wk+1}</div>
+      <div style="font-family:'Bebas Neue',sans-serif;font-size:16px;letter-spacing:2px;color:var(--accent);margin:6px 2px 6px;padding:4px 0;border-bottom:1px solid var(--border2)">SEMAINE ${wk+1}</div>
       <table class="session-grid-table"><thead><tr>
         <th class="row-header">Catégorie</th>
         ${DAYS_SESSION.map(d=>`<th>${d}</th>`).join('')}
@@ -2560,7 +2560,7 @@ function renderVideoPicker(){
     const title=(v.title||'').replace(/"/g,'&quot;');
     const mv=(v.movements?.name||'—').replace(/</g,'&lt;');
     return `<div class="videopicker-item" data-vp-url="${url}" data-vp-label="${title}" style="display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--border);cursor:pointer">
-      <span style="font-size:22px">▶️</span>
+      <span class="udt-play sm" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>
       <div style="flex:1;min-width:0">
         <div style="font-size:14px;font-weight:600">${title}</div>
         <div style="font-size:11px;color:var(--muted);margin-top:2px">${mv}</div>

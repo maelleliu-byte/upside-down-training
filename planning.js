@@ -143,13 +143,13 @@ async function buildSessionCard(s){
   let _vids=[];
   try{_vids=Array.isArray(s.videos)?s.videos:(typeof s.videos==='string'?JSON.parse(s.videos):[]);}catch(e){_vids=[];}
   if((!_vids||!_vids.length)&&s.youtube_url){_vids=[{url:s.youtube_url,label:s.youtube_label||''}];}
-  const videoHtml=_vids.length?`<div style="display:flex;flex-direction:column;gap:8px;margin-top:14px">${_vids.map((v,i)=>`<a href="${v.url}" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:10px;padding:12px 14px;background:rgba(255,0,0,.1);border:1px solid rgba(255,0,0,.25);border-radius:10px;text-decoration:none;color:var(--text)">
-    <span style="font-size:22px">▶️</span>
+  const videoHtml=_vids.length?`<div style="display:flex;flex-direction:column;gap:8px;margin-top:14px">${_vids.map((v,i)=>`<a href="${v.url}" target="_blank" rel="noopener" class="udt-vid">
+    <span class="udt-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>
     <div style="flex:1;min-width:0">
       <div style="font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${v.label||'Voir la vidéo démo'}${_vids.length>1?` <span style="color:var(--muted);font-weight:400">· ${i+1}/${_vids.length}</span>`:''}</div>
       <div style="font-size:11px;color:var(--muted);margin-top:2px">Ouvrir sur YouTube</div>
     </div>
-    <span style="margin-left:auto;color:var(--muted);font-size:16px">↗</span>
+    <span class="udt-vid-go" aria-hidden="true">↗</span>
   </a>`).join('')}</div>`:'';
   const intensity=s.intensity;
   let intHtml='';
