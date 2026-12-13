@@ -168,7 +168,7 @@
   /* Sous-catégories du Profil : regroupe les cartes par thème (chaque groupe se replie).
      L'ordre interne compte : « Mes profils » (tests) doit suivre Badges/Performances. */
   const GROUPS=[
-    {id:'train',t:'Mon entraînement',open:true,ids:['pf-fold-perf','pf-fold-badges','pf-fold-tests','rw-card']},
+    {id:'train',t:'Mon entraînement',open:true,ids:['pf-fold-perf','pf-fold-badges','pf-fold-tests']},
     {id:'coach',t:'Mon suivi avec le coach',open:true,ids:['charge-section','ob-card-a','dsp-card','wr-profil-block']},
     {id:'perso',t:'Personnalisation',open:false,ids:['anv-look']},
     {id:'famille',t:'Ma famille',open:false,ids:['udtf-box']}
