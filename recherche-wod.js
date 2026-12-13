@@ -12,8 +12,8 @@
 
   var CSS = [
     '#rw-card{margin:0 20px 16px;background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden}',
-    '#rw-card .rw-head{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:52px;padding:0 14px;background:none;border:none;color:var(--text);font-family:"Bebas Neue",sans-serif;font-size:18px;letter-spacing:2px;cursor:pointer;text-align:left}',
-    '#rw-card .rw-chev{font-size:14px;transition:transform .2s}',
+    '#rw-card .rw-head{display:flex;align-items:center;gap:10px;justify-content:space-between;width:100%;min-height:46px;padding:12px 14px;background:none;border:none;color:var(--text);font:700 13px "DM Sans",sans-serif;letter-spacing:0;cursor:pointer;text-align:left}',
+    '#rw-card .rw-chev{font-size:12px;color:var(--muted);transition:transform .2s}',
     '#rw-card.open .rw-chev{transform:rotate(180deg)}',
     '#rw-card .rw-body{display:none;padding:0 14px 14px}',
     '#rw-card.open .rw-body{display:block}',

@@ -34,6 +34,18 @@
   #pf-fold-perf .stat-box[data-go]{cursor:pointer;position:relative}
   #pf-fold-perf .stat-box[data-go]:hover{background:var(--card2)}
   #pf-fold-perf .stat-box[data-go]::after{content:'›';position:absolute;top:6px;right:8px;font-size:12px;color:var(--muted)}
+  .pf-grp{margin:0 0 6px}
+  .pf-grp-h{display:flex;align-items:center;gap:8px;width:calc(100% - 40px);margin:10px 20px 10px;padding:6px 0;background:none;border:0;border-bottom:1px solid var(--border);
+    color:var(--muted);font:700 11px 'DM Sans',sans-serif;letter-spacing:1.6px;text-transform:uppercase;cursor:pointer;text-align:left}
+  .pf-grp-h .pf-gt{flex:1}
+  .pf-grp-h .pf-gn{font-weight:600;letter-spacing:0;text-transform:none;font-size:11px}
+  .pf-grp-h .pf-chev{font-size:15px;transition:transform .2s;display:inline-block}
+  .pf-grp.open>.pf-grp-h{color:var(--text)}
+  .pf-grp.open>.pf-grp-h .pf-chev{transform:rotate(90deg)}
+  .pf-grp>.pf-grp-b{display:none}
+  .pf-grp.open>.pf-grp-b{display:block}
+  .pf-grp-b>.udtf{margin-top:0}
+  @media (min-width:900px){#pf-top .pf-grp-h{width:100%;margin-left:0!important;margin-right:0!important}}
   @media (max-width:420px){.pf-fold-head .pf-sum{flex-wrap:nowrap;gap:4px}.pf-chip{font-size:10px;padding:2px 6px}.pf-fold-head{gap:8px}}
   @media (min-width:900px){
     #page-profil.active{display:grid!important;grid-template-columns:minmax(320px,380px) minmax(0,1fr);
@@ -147,6 +159,55 @@
       f.querySelector('.pf-fold-body').appendChild(badges);
     }
     updatePerfSummary();updateBadgeSummary();
+    groupify();
+  }
+
+  /* Sous-catégories du Profil : regroupe les cartes par thème (chaque groupe se replie).
+     L'ordre interne compte : « Mes profils » (tests) doit suivre Badges/Performances. */
+  const GROUPS=[
+    {id:'train',t:'Mon entraînement',open:true,ids:['pf-fold-perf','pf-fold-badges','pf-fold-tests','rw-card']},
+    {id:'coach',t:'Mon suivi avec le coach',open:true,ids:['ob-card-a','dsp-card','wr-profil-block']},
+    {id:'perso',t:'Personnalisation',open:false,ids:['anv-look']},
+    {id:'famille',t:'Ma famille',open:false,ids:['udtf-box']}
+  ];
+  const gStore={
+    get(k,d){try{const v=localStorage.getItem('pf-grp-'+k);return v===null?d:v==='1';}catch(e){return d;}},
+    set(k,v){try{localStorage.setItem('pf-grp-'+k,v?'1':'0');}catch(e){}}
+  };
+  function groupify(){
+    const top=document.getElementById('pf-top');if(!top)return;
+    GROUPS.forEach(g=>{
+      const els=g.ids.map(id=>document.getElementById(id)).filter(Boolean);
+      let grp=document.getElementById('pf-grp-'+g.id);
+      if(!grp){
+        if(!els.length)return;
+        grp=document.createElement('section');grp.id='pf-grp-'+g.id;
+        grp.className='pf-grp'+(gStore.get(g.id,g.open)?' open':'');
+        grp.innerHTML='<button type="button" class="pf-grp-h" aria-expanded="'+grp.classList.contains('open')+'"><span class="pf-gt">'+g.t+'</span><span class="pf-gn"></span><span class="pf-chev">›</span></button><div class="pf-grp-b"></div>';
+        grp.querySelector('.pf-grp-h').addEventListener('click',()=>{
+          const o=grp.classList.toggle('open');grp.querySelector('.pf-grp-h').setAttribute('aria-expanded',o);gStore.set(g.id,o);
+        });
+      }
+      // groupes dans l'ordre, juste sous l'en-tête du profil
+      if(grp.parentNode!==top)top.appendChild(grp);
+      const body=grp.querySelector('.pf-grp-b');
+      // ne déplace que si l'ordre diffère (évite les boucles avec le MutationObserver)
+      const cur=[...body.children];
+      if(cur.length!==els.length||els.some((e,i)=>cur[i]!==e))els.forEach(e=>body.appendChild(e));
+      grp.style.display=els.length?'':'none';
+      const n=grp.querySelector('.pf-gn'),t=grp.classList.contains('open')?'':String(els.length);
+      if(n.textContent!==t)n.textContent=t;
+    });
+    // ordre des groupes : après tout autre contenu (en-tête), dans l'ordre défini
+    const grps=GROUPS.map(g=>document.getElementById('pf-grp-'+g.id)).filter(Boolean);
+    const kids=[...top.children],tail=kids.slice(kids.length-grps.length);
+    if(grps.some((g,i)=>tail[i]!==g))grps.forEach(g=>top.appendChild(g));
+    // menu du bas : titre de sous-catégorie
+    const bottom=document.getElementById('pf-bottom');
+    if(bottom&&!document.getElementById('pf-bottom-h')){
+      const h=document.createElement('div');h.id='pf-bottom-h';h.className='pf-grp-h';h.style.cursor='default';
+      h.innerHTML='<span class="pf-gt">Réglages et compte</span>';bottom.prepend(h);
+    }
   }
 
   let pending=false;
