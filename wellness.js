@@ -52,7 +52,7 @@ async function openReadSession(id, source){
     const scalingHtml=scalingParts.join('');
     let _vids=[];try{_vids=Array.isArray(s.videos)?s.videos:(typeof s.videos==='string'?JSON.parse(s.videos):[]);}catch(e){_vids=[];}
     if((!_vids||!_vids.length)&&s.youtube_url){_vids=[{url:s.youtube_url,label:s.youtube_label||''}];}
-    const videoHtml=_vids.length?'<div style="display:flex;flex-direction:column;gap:8px;margin-top:14px">'+_vids.map(function(v){return'<a href="'+v.url+'" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:10px;padding:12px 14px;background:rgba(255,0,0,.1);border:1px solid rgba(255,0,0,.25);border-radius:10px;text-decoration:none;color:var(--text)"><span style="font-size:22px">▶️</span><div><div style="font-size:13px;font-weight:700">'+(v.label||'Voir la vidéo')+'</div></div></a>';}).join('')+'</div>':'';
+    const videoHtml=_vids.length?'<div style="display:flex;flex-direction:column;gap:8px;margin-top:14px">'+_vids.map(function(v){return'<a href="'+v.url+'" target="_blank" rel="noopener" class="udt-vid"><span class="udt-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg></span><div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:700">'+(v.label||'Voir la vidéo')+'</div><div style="font-size:11px;color:var(--muted);margin-top:2px">Ouvrir sur YouTube</div></div><span class="udt-vid-go" aria-hidden="true">↗</span></a>';}).join('')+'</div>':'';
     function _esc(str){return(str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
     document.getElementById('read-modal-body').innerHTML='<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><span class="badge badge-'+s.type+'" style="background:'+color+'18;color:'+color+'">'+typeLabel+'</span>'+(s.title?'<span style="font-size:16px;font-weight:700">'+_esc(s.title)+'</span>':'')+'</div><div class="session-content" style="font-size:14px;line-height:1.7;margin-bottom:12px">'+contentHtml+'</div>'+scalingHtml+intHtml+targetHtml+tipsHtml+videoHtml;
     document.getElementById('read-modal').classList.add('open');
@@ -463,7 +463,7 @@ async function renderPersoCalendar(){
       const fullHtml=(typeof formatPlanningContent==='function')?((window.udtAllure&&window.udtAllure.renderAs)?window.udtAllure.renderAs(s.athlete_id,s.title,()=>formatPlanningContent(s.content||'')):formatPlanningContent(s.content||'')):escapeHtml(stripHtml(renderContentWithCharges(s.content||'')));
       const intensity=s.intensity?`<span>I${s.intensity}/10</span><span class="dot"></span>`:'';
       const sets=s.sets?`<span>${s.sets} séries</span><span class="dot"></span>`:'';
-      const yt=s.youtube_url?`<span>▶ vidéo</span>`:'';
+      const yt=s.youtube_url?`<span class="cal-vid"><span class="udt-play xs" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>Vidéo</span>`:'';
       return`<div class="cal-rich perso-day-card" data-sid="${s.id}" onclick="openReadSession('${s.id}','personal')" style="cursor:pointer">
         <div class="cal-accent" style="background:${color}"></div>
         <div class="cal-rich-head">
@@ -528,7 +528,7 @@ async function renderPersoCalendar(){
         const fullHtml=(typeof formatPlanningContent==='function')?((window.udtAllure&&window.udtAllure.renderAs)?window.udtAllure.renderAs(s.athlete_id,s.title,()=>formatPlanningContent(s.content||'')):formatPlanningContent(s.content||'')):escapeHtml(stripHtml(renderContentWithCharges(s.content||'')));
         const intensity=s.intensity?`<span>I${s.intensity}/10</span><span class="dot"></span>`:'';
         const sets=s.sets?`<span>${s.sets} séries</span><span class="dot"></span>`:'';
-        const yt=s.youtube_url?`<span>▶ vidéo</span>`:'';
+        const yt=s.youtube_url?`<span class="cal-vid"><span class="udt-play xs" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>Vidéo</span>`:'';
         return`<div class="cal-rich" draggable="true" data-sid="${s.id}" data-date="${iso}" ondragstart="persoDragStart(event,'${s.id}','${iso}')" ondragend="persoDragEnd(event)" ondragover="persoDragOver(event)" ondrop="persoDrop(event,'${iso}','${s.id}')" onclick="openReadSession('${s.id}','personal')" style="cursor:grab">
           <div class="cal-accent" style="background:${color}"></div>
           <div class="cal-rich-head">
@@ -3252,7 +3252,7 @@ function renderCycleGridNew(){
     const wLabel = `${wStart.getDate()}/${wStart.getMonth()+1} → ${wEnd.getDate()}/${wEnd.getMonth()+1}`;
 
     html += `<div style="margin-bottom:18px">
-      <div style="font-family:'Bebas Neue',sans-serif;font-size:16px;letter-spacing:2px;color:var(--orange);margin:6px 2px 6px;padding:4px 0;border-bottom:1px solid var(--border2)">
+      <div style="font-family:'Bebas Neue',sans-serif;font-size:16px;letter-spacing:2px;color:var(--accent);margin:6px 2px 6px;padding:4px 0;border-bottom:1px solid var(--border2)">
         SEMAINE ${wk+1} <span style="font-size:11px;color:var(--muted);font-weight:400;letter-spacing:0;font-family:inherit">${wLabel}</span>
       </div>
       <table class="session-grid-table"><thead><tr>
@@ -6272,7 +6272,7 @@ async function claimFreeAccess(programmeId){
       const title=(v.title||'').replace(/"/g,'&quot;');
       const mv=(v.video_movements?.name||'—').replace(/</g,'&lt;');
       return `<div class="videopicker-item" data-vp-url="${url}" data-vp-label="${title}" style="display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--border);cursor:pointer">
-        <span style="font-size:22px">▶️</span>
+        <span class="udt-play sm" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>
         <div style="flex:1;min-width:0">
           <div style="font-size:14px;font-weight:600">${title}</div>
           <div style="font-size:11px;color:var(--muted);margin-top:2px">${mv}</div>
