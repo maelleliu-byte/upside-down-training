@@ -100,7 +100,7 @@
     X + ' .av-open{display:flex;align-items:center;gap:12px;flex:1;min-width:0;background:none;border:none;padding:0;color:inherit;text-align:left;cursor:pointer;font:inherit}',
     X + ' .av-open .perso-meta{min-width:0}',
     X + ' .av-go{display:inline-block;margin-top:6px;padding:4px 10px;border-radius:999px;border:1px solid color-mix(in srgb,var(--accent) 55%,transparent);background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);font-size:11px;font-weight:700;letter-spacing:.3px;line-height:1.2}',
-    X + ' .av-open:hover .av-go,' + X + ' .av-open:active .av-go{background:var(--accent);color:var(--bg,#111)}',
+    X + ' .av-open:hover .av-go,' + X + ' .av-open:active .av-go{background:var(--accent);color:var(--card)}',
     X + ' .av-open:hover .perso-name{color:var(--accent)}',
     X + ' .perso-athlete-card:hover{transform:none}',
     X + ' .av-st{flex-shrink:0;min-width:92px;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid transparent;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit}',
@@ -248,7 +248,7 @@
         var it = items.find(function (i) { return i.id === b.dataset.del; }); if (!it) return;
         var tw = targetWeek(), last = addWeeks(tw.year, tw.week, -1);
         var neverStarted = it.start_year && it.start_week && wk(it.start_year, it.start_week) >= wk(tw.year, tw.week);
-        if (!confirm('Retirer « ' + it.label + ' » à partir de la semaine ' + tw.week + ' ?' + (neverStarted ? '' : ' Les semaines précédentes restent dans l’historique.'))) return;
+        if (!await udtConfirm('Retirer « ' + it.label + ' » à partir de la semaine ' + tw.week + ' ?' + (neverStarted ? '' : ' Les semaines précédentes restent dans l’historique.'))) return;
         if (neverStarted) await sb.from('prog_suivi_items').update({ active: false }).eq('id', it.id);
         else await sb.from('prog_suivi_items').update({ end_year: last.year, end_week: last.week }).eq('id', it.id);
         await loadItems(); render(); toastMsg('« ' + it.label + ' » retiré');
@@ -257,7 +257,7 @@
     p.querySelectorAll('[data-ren]').forEach(function (b) {
       b.onclick = async function () {
         var it = items.find(function (i) { return i.id === b.dataset.ren; }); if (!it) return;
-        var v = prompt('Nom affiché', it.label); if (v == null) return; v = v.trim(); if (!v || v === it.label) return;
+        var v = await udtPrompt('Nom affiché', it.label); if (v == null) return; v = v.trim(); if (!v || v === it.label) return;
         await sb.from('prog_suivi_items').update({ label: v }).eq('id', it.id);
         await loadItems(); render();
       };
@@ -281,7 +281,7 @@
       b.onclick = async function () {
         var it = items.find(function (i) { return i.id === b.dataset.start; }); if (!it) return;
         var cur = it.start_week ? 'S' + it.start_week : '';
-        var v = prompt('Numéro de la semaine de début pour « ' + it.label + ' » (ex : 50). Laisse vide pour « depuis le début ».', it.start_week || '');
+        var v = await udtPrompt('Numéro de la semaine de début pour « ' + it.label + ' » (ex : 50). Laisse vide pour « depuis le début ».', it.start_week || '');
         if (v == null) return; v = String(v).trim().replace(/^s/i, '');
         var upd;
         if (!v) upd = { start_year: null, start_week: null };

@@ -4,6 +4,7 @@
 <meta name="robots" content="noindex">
 <meta charset="UTF-8">
 <!-- drag-drop-touch polyfill: lazy, silent — sandbox may block CDNs (non-critical) -->
+<script src="theme-light.js?v=20261213a"></script>
 <script>
 (function(){
   if(!('ontouchstart' in window))return;
@@ -134,7 +135,7 @@
 })();
 </script>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261213h">
+<link rel="stylesheet" href="styles.css?v=20261213k">
 <style>
 /* PATCH: blocs séances en mode clair */
 :root[data-theme="light"] .cal-rich{background:#ffffff !important;border-color:#dcdcd2 !important}
@@ -421,7 +422,7 @@
             <button type="button" class="rich-color-btn" style="color:#47ff8c" onclick="richColor('#47ff8c')" title="Vert">A</button>
             <button type="button" class="rich-color-btn" style="color:#47c8ff" onclick="richColor('#47c8ff')" title="Bleu">A</button>
             <button type="button" class="rich-color-btn" style="color:#111111;background:#f0f0f0" onclick="richColor('#111111')" title="Noir">A</button>
-            <button type="button" class="rich-color-btn" style="color:#e8ff47" onclick="richColor('#e8ff47')" title="Jaune">A</button>
+            <button type="button" class="rich-color-btn" style="color:var(--accent);border-color:var(--accent)" onclick="richColor('#e8ff47')" title="Couleur du thème" aria-label="Couleur du thème">A</button>
             <button type="button" class="rich-color-btn" style="color:#2dd4bf" onclick="richColor('#2dd4bf')" title="Turquoise">A</button>
             <input type="color" id="rich-color-picker" class="rich-color-picker" value="#e8ff47" oninput="richColor(this.value)" title="Couleur personnalisée">
             <div class="rich-sep"></div>
@@ -1296,6 +1297,7 @@
  * ============================================================ */
 </script>
 <script src="/vendor/purify-3.1.6.min.js"></script>
+<script src="ui-dialog.js?v=20261213b"></script>
 <script src="core.js?v=20261209a"></script>
 <script src="timer.js?v=20261112a"></script>
 <script src="timer-saisie.js?v=20261201ch1"></script>
@@ -1304,12 +1306,12 @@
 <script src="vitrine.js?v=20261129i"></script>
 <script src="iv-recap.js?v=20261208cl1"></script>
 <script src="zones-seance.js?v=20261213a"></script>
-<script src="planning.js?v=20261213h"></script>
-<script src="admin.js?v=20261213h"></script>
+<script src="planning.js?v=20261213d"></script>
+<script src="admin.js?v=20261213d"></script>
 <script src="vitrine-admin.js?v=20261213h"></script>
 <script src="open-read-session.js"></script>
 <script src="abos.js?v=20261130a"></script>
-<script src="wellness.js?v=20261213h"></script>
+<script src="wellness.js?v=20261213d"></script>
 <script src="kids-scaling.js?v=20261130c"></script>
 <script src="famille.js?v=20261207b"></script>
 <script src="charge.js?v=20261212a"></script>
@@ -2556,7 +2558,7 @@ async function createBadge() {
 }
 
 async function deleteBadge(id, name) {
-  if (!confirm(`Supprimer le badge "${name}" ?\n\nIl sera retiré à tous les athlètes qui l'ont.`)) return;
+  if (!await udtConfirm(`Supprimer le badge "${name}" ?\n\nIl sera retiré à tous les athlètes qui l'ont.`)) return;
   const { error } = await sb.from('badges').delete().eq('id', id);
   if (error) { showToast('❌ ' + error.message); return; }
   showToast('🗑️ Badge supprimé');
@@ -2823,7 +2825,7 @@ async function toggleBadgeHolders(badgeId, btn) {
 }
 
 async function revokeBadge(badgeId, athleteId, athleteName) {
-  if (!confirm(`Révoquer ce badge à ${athleteName} ?`)) return;
+  if (!await udtConfirm(`Révoquer ce badge à ${athleteName} ?`)) return;
   const { error } = await sb.from('athlete_badges')
     .delete()
     .eq('badge_id', badgeId)
@@ -3003,17 +3005,17 @@ function _injectAdminBadgesTab() {
 <script src="vbt-saisie.js?v=20261105a"></script>
 <script src="ef-seance.js?v=20261205ef1"></script>
 <script src="ef-saisie.js?v=20261205ef2"></script>
-<script src="studios-admin.js"></script>
+<script src="studios-admin.js?v=20261213d"></script>
 <script src="cycle-progs.js?v=20261129i"></script>
 <script src="prog-cycle.js?v=20261129i"></script>
 <script src="profil-layout.js?v=20261213e"></script>
 <script src="admin-nav.js?v=20261212b"></script>
-<script src="avancement.js?v=20261212a"></script>
-<script src="boutique-admin.js?v=20261213h"></script>
-<script src="dispos.js?v=20261213s"></script>
-<script src="objectifs.js?v=20261213c"></script>
+<script src="avancement.js?v=20261213k"></script>
+<script src="boutique-admin.js?v=20261213d"></script>
+<script src="dispos.js?v=20261213k"></script>
+<script src="objectifs.js?v=20261213k"></script>
 <script src="icons.js?v=20261213b"></script>
-<script src="mes-profils.js?v=20261213w2"></script>
+<script src="mes-profils.js?v=20261213k"></script>
 <script src="whatsapp-retour.js?v=20261107a"></script>
 <script>
 // Patch adminTab pour supporter l'onglet studios

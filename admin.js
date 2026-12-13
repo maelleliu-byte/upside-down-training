@@ -79,9 +79,9 @@ async function editProgramme(id){
   // Éditeur complet (nom, prix, textes et photo de la vitrine) : vitrine-admin.js
   if(typeof openProgEditor==='function'){openProgEditor(id);return;}
   const p=programmes.find(x=>x.id===id);if(!p){showToast('❌ Programme introuvable');return;}
-  const newName=prompt('Nom du programme :',p.name);if(newName===null)return;
-  const newDesc=prompt('Description :',p.description||'');if(newDesc===null)return;
-  const newPriceStr=prompt('Prix mensuel (€) — vide si pas abonnement :',p.price_monthly||'');
+  const newName=await udtPrompt('Nom du programme :',p.name);if(newName===null)return;
+  const newDesc=await udtPrompt('Description :',p.description||'');if(newDesc===null)return;
+  const newPriceStr=await udtPrompt('Prix mensuel (€) — vide si pas abonnement :',p.price_monthly||'');
   if(newPriceStr===null)return;
   const newPrice=newPriceStr.trim()===''?null:parseFloat(newPriceStr);
   const updates={name:newName.trim()||p.name,description:newDesc.trim()};
@@ -105,11 +105,11 @@ async function editProgramme(id){
 }
 async function deleteProgramme(id,name,sessionCount){
   if(sessionCount>0){
-    if(!confirm(`⚠️ Le programme "${name}" contient ${sessionCount} séance(s).\n\nSupprimer le programme ET toutes ses séances ?\n\nCette action est irréversible.`))return;
+    if(!await udtConfirm(`⚠️ Le programme "${name}" contient ${sessionCount} séance(s).\n\nSupprimer le programme ET toutes ses séances ?\n\nCette action est irréversible.`))return;
     const {error:eS}=await sb.from('sessions').delete().eq('programme_id',id);
     if(eS){showToast('❌ Séances : '+eS.message);console.error('delete sessions',eS);return;}
   }else{
-    if(!confirm(`Supprimer le programme "${name}" ?`))return;
+    if(!await udtConfirm(`Supprimer le programme "${name}" ?`))return;
   }
   // Archiver le produit Stripe AVANT suppression DB : la fonction relit les IDs
   // Stripe en base à partir du programme_id et vérifie qu'il est bien à notre studio.
@@ -413,7 +413,7 @@ async function saveAsSessionTemplate(){
   const snap=_collectSessionFormSnapshot();
   if(!snap.title&&!snap.content){showToast('⚠️ Remplis au moins un titre');return;}
   const defaultName=snap.title||(snap.type+' — '+new Date().toLocaleDateString('fr-FR'));
-  const name=prompt('Nom du template ?',defaultName);
+  const name=await udtPrompt('Nom du template ?',defaultName);
   if(!name)return;
   const tpls=getSessionTemplates();
   tpls.unshift({...snap,name:name.trim(),savedAt:Date.now()});
@@ -470,15 +470,15 @@ function _applyTpl(t){
   showToast('📋 Template "'+(t.name||'').slice(0,30)+'" chargé — choisis la date');
   document.getElementById('f-title')?.scrollIntoView({block:'center',behavior:'smooth'});
 }
-function renameSessionTemplate(i){
+async function renameSessionTemplate(i){
   const tpls=getSessionTemplates();const t=tpls[i];if(!t)return;
-  const n=prompt('Nouveau nom :',t.name||t.title||'');
+  const n=await udtPrompt('Nouveau nom :',t.name||t.title||'');
   if(!n)return;
   t.name=n.trim();setSessionTemplates(tpls);renderSessionTemplates();
 }
-function deleteSessionTemplate(i){
+async function deleteSessionTemplate(i){
   const tpls=getSessionTemplates();const t=tpls[i];if(!t)return;
-  if(!confirm('Supprimer le template "'+(t.name||t.title||'')+'" ?'))return;
+  if(!await udtConfirm('Supprimer le template "'+(t.name||t.title||'')+'" ?'))return;
   tpls.splice(i,1);setSessionTemplates(tpls);renderSessionTemplates();
 }
 function exportSessionTemplates(){
@@ -1262,13 +1262,13 @@ async function openEditMovement(id){
   const m=movements.find(x=>x.id===id);
   if(!m){showToast('⚠️ Mouvement introuvable');return;}
   _editingMovementId=id;
-  const name=prompt('Nom du mouvement :',m.name||'');
+  const name=await udtPrompt('Nom du mouvement :',m.name||'');
   if(name===null)return;
-  const category=prompt('Catégorie (haltero / force / gymnastic / cardio / autre) :',m.category||'autre');
+  const category=await udtPrompt('Catégorie (haltero / force / gymnastic / cardio / autre) :',m.category||'autre');
   if(category===null)return;
-  const unit=prompt('Unité (kg, reps, m, s…) :',m.unit||'kg');
+  const unit=await udtPrompt('Unité (kg, reps, m, s…) :',m.unit||'kg');
   if(unit===null)return;
-  const formats=prompt('Formats (séparés par virgules, ex: 1RM,3RM,5RM,10RM) :',m.available_formats||'');
+  const formats=await udtPrompt('Formats (séparés par virgules, ex: 1RM,3RM,5RM,10RM) :',m.available_formats||'');
   if(formats===null)return;
   const {error}=await sb.from('movements').update({name:name.trim(),category:category.trim()||'autre',unit:unit.trim()||'kg',available_formats:formats.trim()||null}).eq('id',id);
   if(error){showToast('❌ '+error.message);return;}
@@ -1278,7 +1278,7 @@ async function openEditMovement(id){
   if(document.getElementById('page-pr')?.classList.contains('active'))renderAll();
 }
 async function deleteMovement(id,name){
-  if(!confirm(`Supprimer définitivement « ${name} » ?\n\nLes PR liés seront aussi supprimés.`))return;
+  if(!await udtConfirm(`Supprimer définitivement « ${name} » ?\n\nLes PR liés seront aussi supprimés.`))return;
   const {error}=await sb.from('movements').delete().eq('id',id);
   if(error){showToast('❌ '+error.message+' — essaie « Masquer » à la place');return;}
   showToast('🗑️ Mouvement supprimé');
@@ -1358,7 +1358,7 @@ async function saveEditAccount(){
   if(emailGroupVisible&&!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){showToast('⚠️ Adresse mail invalide');return;}
   if(full_name===(p.full_name||'')&&(!emailGroupVisible||email===(p.email||'').toLowerCase())){closeEditAccountModal();return;}
   if(emailGroupVisible&&email!==(p.email||'').toLowerCase()
-    &&!confirm(`Changer l'email de connexion ?\n\n${p.email||'—'}\n→ ${email}\n\nLa personne devra se connecter avec la nouvelle adresse.`))return;
+    &&!await udtConfirm(`Changer l'email de connexion ?\n\n${p.email||'—'}\n→ ${email}\n\nLa personne devra se connecter avec la nouvelle adresse.`))return;
   const btn=document.querySelector('#edit-account-modal .btn-modal-save');
   btn.disabled=true;btn.textContent='Enregistrement…';
   try{
@@ -1401,7 +1401,7 @@ async function saveEditAccount(){
   }
 }
 async function deleteAthlete(id,name){
-  if(!confirm(`⚠️ Supprimer définitivement "${name}" ?\n\nToutes ses données (scores, PR, séances perso) seront effacées.\n\nCette action est irréversible.`))return;
+  if(!await udtConfirm(`⚠️ Supprimer définitivement "${name}" ?\n\nToutes ses données (scores, PR, séances perso) seront effacées.\n\nCette action est irréversible.`))return;
   // Cascade silencieuse (warn si table absente)
   const tables=['wod_scores','athlete_prs','athlete_scores','athlete_programmes','programme_access','personal_sessions','bench_scores','benchmark_scores','session_notes'];
   for(const t of tables){
@@ -1914,8 +1914,8 @@ async function deleteCycle(){
   await loadAllCycles();
 }
 
-function addCycleColumn(){
-  const name=prompt('Nom de la colonne ?')||'Nouveau';
+async function addCycleColumn(){
+  const name=await udtPrompt('Nom de la colonne ?')||'Nouveau';
   cycleData.columns.push(name);
   renderCycleGrid();
   scheduleAutoSaveCycle();
@@ -2280,7 +2280,7 @@ function closeCycleCellModal(){
 let _dupCellSource=null;
 
 // ===== DUPLIQUER UNE CASE DANS LE MÊME CYCLE (autre semaine) =====
-function openDuplicateCellSameCycle(){
+async function openDuplicateCellSameCycle(){
   if(!cycleCellTarget){showToast('⚠️ Aucune case sélectionnée');return;}
   const t=cycleCellTarget;
   const key=t.mode==='session'?`w${t.wk}-${t.ri}-${t.di}`:`${t.a}-${t.b}`;
@@ -2288,7 +2288,7 @@ function openDuplicateCellSameCycle(){
   if(!chips.length){showToast('⚠️ Cette case est vide');return;}
   const totalWeeks=parseInt(document.getElementById('cycle-weeks')?.value)||cycleData.weeks||8;
   const currentWeek=(t.mode==='session'?t.wk:t.a)+1;
-  const input=prompt(`Dupliquer ce bloc vers quelle(s) semaine(s) ? (1-${totalWeeks})\nEx: 2  ou  2,3,5  ou  2-4`,String(Math.min(currentWeek+1,totalWeeks)));
+  const input=await udtPrompt(`Dupliquer ce bloc vers quelle(s) semaine(s) ? (1-${totalWeeks})\nEx: 2  ou  2,3,5  ou  2-4`,String(Math.min(currentWeek+1,totalWeeks)));
   if(!input)return;
   const targets=new Set();
   input.split(',').forEach(part=>{

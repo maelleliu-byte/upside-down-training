@@ -520,8 +520,8 @@
       };
     });
     $$('[data-pdel]', root).forEach(function (b) {
-      b.onclick = function () {
-        var r = byR(b.dataset.pdel); if (!confirm('Supprimer le code ' + r.code + ' ?')) return;
+      b.onclick = async function () {
+        var r = byR(b.dataset.pdel); if (!await udtConfirm('Supprimer le code ' + r.code + ' ?')) return;
         c.from('shop_promos').delete().eq('id', r.id).eq('uses', 0).then(function (x) {
           if (x.error) return fail(x.error); R = R.filter(function (y) { return y.id !== r.id; }); draw(); toast('Code supprimé');
         });

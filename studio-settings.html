@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Paramètres du studio</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/ui-dialog.js?v=20261213a"></script>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;}
@@ -268,7 +269,7 @@ async function startConnectOnboarding() {
 }
 
 async function disconnectStripe() {
-  if (!confirm('Déconnecter Stripe ?')) return;
+  if (!await udtConfirm('Déconnecter Stripe ?')) return;
   const { error } = await sb.from('studios').update({ stripe_account_id: null, stripe_onboarding_complete: false }).eq('id', currentStudio.id);
   if (error) { alert(error.message); return; }
   currentStudio.stripe_account_id = null;

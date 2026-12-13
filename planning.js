@@ -1634,7 +1634,7 @@ async function toggleReaction(scoreId){
 }
 
 async function deleteOwnScore(scoreId){
-  if(!confirm('Supprimer définitivement ce score ?'))return;
+  if(!await udtConfirm('Supprimer définitivement ce score ?'))return;
   const {error}=await sb.from('wod_scores').delete().eq('id',scoreId).eq('athlete_id',currentUser.id);
   if(error){showToast('❌ '+error.message);return;}
   showToast('🗑️ Score supprimé');
@@ -1643,7 +1643,7 @@ async function deleteOwnScore(scoreId){
 
 async function deleteOwnSessionNote(){
   if(!currentScoresSession||!currentUser)return;
-  if(!confirm('Supprimer ta note de séance ?'))return;
+  if(!await udtConfirm('Supprimer ta note de séance ?'))return;
   const {error}=await sb.from('session_notes').delete().eq('session_id',currentScoresSession.sessionId).eq('athlete_id',currentUser.id);
   if(error){showToast('❌ '+error.message);return;}
   const ta=document.getElementById('session-note-input');if(ta)ta.value='';
@@ -1687,7 +1687,7 @@ async function loadComments(scoreId){
   }).join('');
 }
 async function deleteComment(commentId,scoreId){
-  if(!confirm('Supprimer ce commentaire ?'))return;
+  if(!await udtConfirm('Supprimer ce commentaire ?'))return;
   const {error}=await sb.from('score_comments').delete().eq('id',commentId).eq('athlete_id',currentUser.id);
   if(error){showToast('❌ '+error.message);return;}
   loadComments(scoreId);
