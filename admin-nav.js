@@ -21,6 +21,7 @@
       { key: '#anv-avancement-btn', label: 'Avancement' }] },
     { id: 'indiv', label: 'Suivi individuel', items: [
       { key: 'perso', label: 'Espaces perso' },
+      { key: '#anv-objectifs-btn', label: 'Objectifs' },
       { key: '#chg-admin-tab-btn', label: "Charge d'entraînement" },
       { key: '#anv-suivicfg-btn', label: 'Configuration du suivi' },
       { key: '#anv-athlete-btn', label: 'Créer un athlète' }] },
@@ -334,7 +335,7 @@
     var panel = $('#page-admin .admin-panel.active');
     var active = null;
     if (panel) {
-      var PANEL_BTN = { 'admin-charge': '#chg-admin-tab-btn', 'admin-outils': '#admin-outils-tab-btn', 'admin-badges': '#admin-badges-tab-btn', 'admin-colors': SETTINGS_KEY, 'admin-anv-suivicfg': '#anv-suivicfg-btn', 'admin-anv-athlete': '#anv-athlete-btn' };
+      var PANEL_BTN = { 'admin-charge': '#chg-admin-tab-btn', 'admin-outils': '#admin-outils-tab-btn', 'admin-badges': '#admin-badges-tab-btn', 'admin-colors': SETTINGS_KEY, 'admin-anv-suivicfg': '#anv-suivicfg-btn', 'admin-anv-athlete': '#anv-athlete-btn', 'admin-anv-objectifs': '#anv-objectifs-btn' };
       var k = PANEL_BTN[panel.id] || (panel.id.indexOf('admin-') === 0 ? panel.id.slice(6) : null);
       active = k ? findBtn(k) : null;
     }
