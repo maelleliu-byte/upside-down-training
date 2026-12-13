@@ -55,17 +55,27 @@
     try {
       var r = await Promise.all([
         c.from('cp_tests').select('modality,date3,date12,created_at,cp,adj3,adj12').eq('athlete_id', id),
-        c.from('endurance_tests').select('kind,modality,test_date,created_at,s1,s2').eq('athlete_id', id)
+        c.from('endurance_tests').select('kind,modality,test_date,created_at,s1,s2').eq('athlete_id', id),
+        c.from('athlete_prs').select('value,recorded_at,format,movements(name)').eq('athlete_id', id).eq('is_coach_estimate', true)
       ]);
+      // valeur de travail fixée par le coach (PC / VC), datée du test ou après : elle prime
+      var MV2K = { 'Run': 'run', 'Row': 'row', 'Ski Erg': 'ski', 'Bike Erg': 'bike', 'Assault Bike': 'assault', 'Echo Bike': 'echo' }, est = {};
+      ((r[2] && r[2].data) || []).forEach(function (p) {
+        var f = String(p.format || '').toLowerCase().replace(/\s+/g, '');
+        if (f !== 'vitessecritique' && f !== 'puissancecritique') return;
+        var k = MV2K[(p.movements && p.movements.name) || ''];
+        if (k && (!est[k] || String(p.recorded_at) > String(est[k].recorded_at))) est[k] = p;
+      });
       var items = [], seen = {};
       ((r[0] && r[0].data) || []).map(function (t) { t._d = [t.date3, t.date12].sort().pop() || String(t.created_at).slice(0, 10); return t; })
         .sort(function (a, b) { return b._d.localeCompare(a._d) || String(b.created_at).localeCompare(String(a.created_at)); })
         .forEach(function (t) {
           if (seen['pc' + t.modality]) return; seen['pc' + t.modality] = 1;
-          var run = t.modality === 'run';
+          var run = t.modality === 'run', e = est[t.modality];
+          if (e && String(e.recorded_at) >= t._d) t = Object.assign({}, t, { cp: +e.value });
           items.push({ kind: 'pc', mod: t.modality, d: t._d, tag: run ? 'VC' : 'PC',
             title: (run ? 'Vitesse critique' : 'Puissance critique') + ' · ' + (MODS[t.modality] || t.modality),
-            val: run ? String((+t.cp).toFixed(1)).replace('.', ',') + ' km/h' : Math.round(+t.cp) + ' W' });
+            val: run ? (function (s) { s = Math.round(3600 / +t.cp); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' /km'; })() : Math.round(+t.cp) + ' W' });
         });
       ((r[1] && r[1].data) || []).slice()
         .sort(function (a, b) { return String(b.test_date).localeCompare(String(a.test_date)) || String(b.created_at).localeCompare(String(a.created_at)); })

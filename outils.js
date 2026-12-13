@@ -159,9 +159,19 @@
         cli.from('endurance_tests').select('id,kind,modality,test_date,created_at,s1,s2,fc1,fc2')
           .eq('athlete_id', id).order('test_date', { ascending: false }).order('created_at', { ascending: false }),
         cli.from('cp_tests').select('id,modality,date3,date12,created_at,cp')
-          .eq('athlete_id', id).order('created_at', { ascending: false })
+          .eq('athlete_id', id).order('created_at', { ascending: false }),
+        cli.from('athlete_prs').select('value,recorded_at,format,movements(name)').eq('athlete_id', id).eq('is_coach_estimate', true)
       ]);
       r = res[0]; c = res[1];
+      // valeurs de travail fixées par le coach (PC / VC) : elles priment sur le test si elles sont datées du test ou après
+      var MV2K = { 'Run': 'run', 'Row': 'row', 'Ski Erg': 'ski', 'Bike Erg': 'bike', 'Assault Bike': 'assault', 'Echo Bike': 'echo' };
+      var est = {};
+      ((res[2] && res[2].data) || []).forEach(function (p) {
+        var f = String(p.format || '').toLowerCase().replace(/\s+/g, '');
+        if (f !== 'vitessecritique' && f !== 'puissancecritique') return;
+        var k = MV2K[(p.movements && p.movements.name) || ''];
+        if (k && (!est[k] || String(p.recorded_at) > String(est[k].recorded_at))) est[k] = p;
+      });
     } catch (e) { r = { error: e }; c = {}; }
     if (id !== _recapTarget()) return;
     body = _byId('ot-rc-body');
@@ -179,7 +189,11 @@
       .sort(function (a, b) { return a._d < b._d ? 1 : a._d > b._d ? -1 : 0; });
     cps.forEach(function (t) {
       var x = slot(t.modality);
-      if (!x.pc) { x.pc = t; if (t._d > x.d) x.d = t._d; }
+      if (!x.pc) {
+        x.pc = t; if (t._d > x.d) x.d = t._d;
+        var e = est[t.modality];
+        if (e && String(e.recorded_at) >= t._d) { x.pc = Object.assign({}, t, { cp: +e.value, work: true }); }
+      }
     });
     var list = Object.keys(by).map(function (k) { return by[k]; })
       .sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : 0; });
@@ -201,9 +215,9 @@
           ' <span class="ot-rc-d">' + _dFR(t.test_date) + '</span></button>';
       }
       if (x.pc) {
-        var v = run ? String(Number(x.pc.cp).toFixed(1)).replace('.', ',') + ' km/h' : Math.round(x.pc.cp) + ' W';
+        var v = run ? (function (s) { s = Math.round(3600 / Number(x.pc.cp)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' /km'; })() : Math.round(x.pc.cp) + ' W';
         right += '<button class="ot-rc-val" data-open="pc" data-mod="' + _esc(x.m) + '">' +
-          '<span class="ot-rc-tag pc">' + (run ? 'VC' : 'PC') + '</span> <b>' + v + '</b>' +
+          '<span class="ot-rc-tag pc">' + (run ? 'VC' : 'PC') + '</span> <b>' + v + '</b>' + (x.pc.work ? ' <span class="ot-rc-d">valeur de travail</span>' : '') +
           ' <span class="ot-rc-d">' + _dFR(x.pc._d) + '</span></button>';
       }
       return '<div class="ot-rc-row"><span class="ot-rc-mn">' + _esc(ENDU_MODS[x.m] || x.m) + '</span>' +
