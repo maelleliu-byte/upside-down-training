@@ -299,6 +299,9 @@
   /* ---------- modèle PC / VC ---------- */
   function modelPC(d) {
     var run = !!d.run, a3 = +d.a3, a12 = +d.a12, cp = (a12 * 12 - a3 * 3) / 9, wp = run ? (a3 - cp) * 50 : (a3 - cp) * 180, ratio = a12 / a3 * 100;
+    // PC / VC de référence transmise par l'outil (valeur de travail du coach, marge) : elle prime sur le calcul brut des tests
+    if (+d.cp > 0) cp = +d.cp;
+    if (+d.wp > 0) wp = +d.wp;
     var f = d.gender === "female", th = run ? (f ? [82, 85, 88, 91] : [80, 83, 86, 89]) : (f ? [73, 76, 79, 82] : [71, 74, 77, 80]);
     var ei = ratio < th[0] ? 0 : ratio < th[1] ? 1 : ratio < th[2] ? 2 : ratio < th[3] ? 3 : 4;
     var P = f ? "Puissante" : "Puissant", E = f ? "Endurante" : "Endurant", labs = [P + " ++", P + " +", "Intermédiaire", E + " +", E + " ++"];
