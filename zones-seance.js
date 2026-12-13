@@ -98,8 +98,11 @@
     var fmt = mod === 'run' ? 'vitessecritique' : 'puissancecritique';
     var l = (prs[mv.id] || []).filter(function (p) { return String(p.format || '').toLowerCase().replace(/\s+/g, '') === fmt; });
     if (!l.length) return null;
+    function last(x) { return x.length ? x.reduce(function (a, b) { return String(b.recorded_at) > String(a.recorded_at) ? b : a; }) : null; }
     var auto = l.filter(function (p) { return /^auto:cp/.test(p.note || ''); });
-    var p = (auto.length ? auto : l).reduce(function (a, b) { return String(b.recorded_at) > String(a.recorded_at) ? b : a; });
+    /* une « charge de travail » du coach, datée du dernier test ou après, reste la référence */
+    var est = last(l.filter(function (p) { return p.is_coach_estimate; })), p = last(auto.length ? auto : l);
+    if (est && String(est.recorded_at) >= String(p.recorded_at)) p = est;
     return { v: +p.value, date: p.recorded_at, std: /\|std\|/.test(p.note || '') };
   }
   function bounds(zone, mod) {
@@ -185,7 +188,7 @@
       sb.from('endurance_tests').select('kind,modality,test_date,s1,s2,fc1,fc2,created_at,data').eq('athlete_id', id),
       sb.from('pc_zone_overrides').select('modality,z2_hi').eq('athlete_id', id)
     ];
-    if (withPrs) q.push(sb.from('athlete_prs').select('movement_id,format,value,recorded_at,note').eq('athlete_id', id));
+    if (withPrs) q.push(sb.from('athlete_prs').select('movement_id,format,value,recorded_at,note,is_coach_estimate').eq('athlete_id', id));
     var r = await Promise.all(q);
     var d = { tests: (r[0] && r[0].data) || [], ov: (r[1] && r[1].data) || [], prs: null, ready: true };
     if (withPrs) {

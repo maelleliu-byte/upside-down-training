@@ -686,8 +686,11 @@ function findPRByName(name,format){
     if(fmtPRs.length){
       // Puissance / Vitesse critique : la référence est le DERNIER test (priorité aux PC/VC issues des tests)
       if(normFmt==='vitessecritique'||normFmt==='puissancecritique'){
+        // Une « charge de travail » fixée par le coach, datée du dernier test ou après, reste la référence
+        const last=l=>l.length?l.reduce((a,b)=>String(b.recorded_at||'')>String(a.recorded_at||'')?b:a):null;
         const auto=fmtPRs.filter(p=>/^auto:cp/.test(p.note||''));
-        return (auto.length?auto:fmtPRs).reduce((a,b)=>String(b.recorded_at||'')>String(a.recorded_at||'')?b:a);
+        const est=last(fmtPRs.filter(p=>p.is_coach_estimate)), ref=last(auto.length?auto:fmtPRs);
+        return (est&&String(est.recorded_at||'')>=String(ref.recorded_at||''))?est:ref;
       }
       // meilleur PR du format (max value)
       return fmtPRs.reduce((a,b)=>b.value>a.value?b:a);
