@@ -35,17 +35,20 @@
   #pf-fold-perf .stat-box[data-go]:hover{background:var(--card2)}
   #pf-fold-perf .stat-box[data-go]::after{content:'›';position:absolute;top:6px;right:8px;font-size:12px;color:var(--muted)}
   .pf-grp{margin:0 0 6px}
-  .pf-grp-h{display:flex;align-items:center;gap:8px;width:calc(100% - 40px);margin:10px 20px 10px;padding:6px 0;background:none;border:0;border-bottom:1px solid var(--border);
-    color:var(--muted);font:700 11px 'DM Sans',sans-serif;letter-spacing:1.6px;text-transform:uppercase;cursor:pointer;text-align:left}
+  .pf-grp-h{display:flex;align-items:center;gap:10px;width:calc(100% - 40px);margin:18px 20px 12px;padding:4px 0 8px;background:none;border:0;
+    border-bottom:2px solid color-mix(in srgb,var(--accent) 55%,transparent);
+    color:var(--text);font:400 22px 'Bebas Neue',sans-serif;letter-spacing:2px;cursor:pointer;text-align:left}
+  .pf-grp-h::before{content:'';width:4px;height:18px;border-radius:2px;background:var(--accent);flex:none}
   .pf-grp-h .pf-gt{flex:1}
-  .pf-grp-h .pf-gn{font-weight:600;letter-spacing:0;text-transform:none;font-size:11px}
-  .pf-grp-h .pf-chev{font-size:15px;transition:transform .2s;display:inline-block}
-  .pf-grp.open>.pf-grp-h{color:var(--text)}
+  .pf-grp-h .pf-gn{font:600 12px 'DM Sans',sans-serif;letter-spacing:0;color:var(--muted)}
+  .pf-grp-h .pf-chev{font-size:20px;color:var(--accent);transition:transform .2s;display:inline-block}
+  .pf-grp:not(.open)>.pf-grp-h{border-bottom-color:var(--border)}
   .pf-grp.open>.pf-grp-h .pf-chev{transform:rotate(90deg)}
   .pf-grp>.pf-grp-b{display:none}
   .pf-grp.open>.pf-grp-b{display:block}
   .pf-grp-b>.udtf{margin-top:0}
-  @media (min-width:900px){#pf-top .pf-grp-h{width:100%;margin-left:0!important;margin-right:0!important}}
+  .pf-grp-b>#charge-section{margin-bottom:16px}
+  @media (min-width:900px){#pf-top .pf-grp-h{width:100%;margin-left:0!important;margin-right:0!important}#pf-top .pf-grp-b>*{margin-left:0!important;margin-right:0!important}}
   @media (max-width:420px){.pf-fold-head .pf-sum{flex-wrap:nowrap;gap:4px}.pf-chip{font-size:10px;padding:2px 6px}.pf-fold-head{gap:8px}}
   @media (min-width:900px){
     #page-profil.active{display:grid!important;grid-template-columns:minmax(320px,380px) minmax(0,1fr);
@@ -166,7 +169,7 @@
      L'ordre interne compte : « Mes profils » (tests) doit suivre Badges/Performances. */
   const GROUPS=[
     {id:'train',t:'Mon entraînement',open:true,ids:['pf-fold-perf','pf-fold-badges','pf-fold-tests','rw-card']},
-    {id:'coach',t:'Mon suivi avec le coach',open:true,ids:['ob-card-a','dsp-card','wr-profil-block']},
+    {id:'coach',t:'Mon suivi avec le coach',open:true,ids:['charge-section','ob-card-a','dsp-card','wr-profil-block']},
     {id:'perso',t:'Personnalisation',open:false,ids:['anv-look']},
     {id:'famille',t:'Ma famille',open:false,ids:['udtf-box']}
   ];
