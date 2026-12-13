@@ -17,6 +17,8 @@ const supabaseAdmin = createClient(process.env.SUPABASE_URL, process.env.SUPABAS
 const SITE_URL = (process.env.SHOP_SITE_URL || 'https://upsidedown-training.fr').replace(/\/$/, '');
 const FUNCTIONS_URL = (process.env.SHOP_FUNCTIONS_URL || process.env.URL || 'https://app.upsidedown-training.fr').replace(/\/$/, '');
 const SUMUP_API = 'https://api.sumup.com';
+// Destinataires du mail « Nouvelle commande » : les admins habituels + les gestionnaires boutique
+const ORDER_TO = [...new Set([...ADMINS, 'mittagangele@gmail.com'])];
 
 const SHIPPING_CENTS = 600;        // livraison à domicile : 6 €
 const FREE_SHIPPING_CENTS = 10000; // offerte dès 100 € d'achat
@@ -264,7 +266,7 @@ async function notifyPaid(orderId) {
   }
 
   await send({
-    to: ADMINS,
+    to: ORDER_TO,
     subject: `Nouvelle commande ${o.number} · ${eur(o.total_cents)}`,
     html: template(`${o.number} · ${o.customer_name || ''}`, 'Nouvelle commande boutique', [
       ...rows,
