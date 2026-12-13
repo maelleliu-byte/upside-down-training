@@ -893,7 +893,7 @@ async function persoEditSession(id, athleteId){
 }
 
 async function persoDeleteSession(id){
-  if(!confirm('Supprimer cette séance perso ?'))return;
+  if(!await udtConfirm('Supprimer cette séance perso ?'))return;
   // Cascade manuelle (pas de FK car session_id peut référencer sessions OU personal_sessions)
   await sb.from('wod_scores').delete().eq('session_id',id).then(r=>r.error&&console.warn('cascade wod_scores',r.error.message));
   await sb.from('session_notes').delete().eq('session_id',id).then(r=>r.error&&console.warn('cascade session_notes',r.error.message));
@@ -1537,7 +1537,7 @@ async function _dashDeleteAthlete(id,name){
   window.__patchDeleteAthleteBound=true;
 
   window.deleteAthlete=async function(id,name){
-    if(!confirm(`⚠️ Supprimer définitivement "${name}" ?\n\nSon abonnement Stripe sera annulé et toutes ses données (scores, PR, séances perso) seront effacées.\n\nCette action est irréversible.`))return;
+    if(!await udtConfirm(`⚠️ Supprimer définitivement "${name}" ?\n\nSon abonnement Stripe sera annulé et toutes ses données (scores, PR, séances perso) seront effacées.\n\nCette action est irréversible.`))return;
 
     // 1) Annulation Stripe côté serveur (avant toute suppression en base)
     try{
@@ -1551,14 +1551,14 @@ async function _dashDeleteAthlete(id,name){
         const data=await resp.json().catch(()=>({}));
         if(!resp.ok||data.errors?.length){
           console.warn('cancel-athlete-subscriptions',data);
-          if(!confirm(`⚠️ L'annulation Stripe a rencontré un problème (${data.error||data.errors?.[0]?.error||'erreur inconnue'}).\n\nContinuer quand même la suppression de l'athlète ?`))return;
+          if(!await udtConfirm(`⚠️ L'annulation Stripe a rencontré un problème (${data.error||data.errors?.[0]?.error||'erreur inconnue'}).\n\nContinuer quand même la suppression de l'athlète ?`))return;
         }
       }else{
         console.warn('Pas de session — annulation Stripe ignorée');
       }
     }catch(e){
       console.error('cancel-athlete-subscriptions failed',e);
-      if(!confirm(`⚠️ Impossible de contacter Stripe (${e.message}).\n\nContinuer quand même la suppression de l'athlète ?`))return;
+      if(!await udtConfirm(`⚠️ Impossible de contacter Stripe (${e.message}).\n\nContinuer quand même la suppression de l'athlète ?`))return;
     }
 
     // 2) Cascade de suppression des données (identique à l'ancienne logique)
@@ -2705,7 +2705,7 @@ async function saveWodCalManual(){
 }
 
 async function deleteWodCalManual(id){
-  if(!confirm('Supprimer cette séance manuelle ?'))return;
+  if(!await udtConfirm('Supprimer cette séance manuelle ?'))return;
   const {error}=await sb.from('personal_sessions').delete().eq('id',id);
   if(error){showToast('❌ '+error.message);return;}
   showToast('🗑 Supprimée');
@@ -3913,7 +3913,7 @@ function moveThemeChip(wk, ti, di, chi, dti, ddi){
   window.__dupCyclePatchBound = true;
 
   const _origSame = window.openDuplicateCellSameCycle;
-  window.openDuplicateCellSameCycle = function(){
+  window.openDuplicateCellSameCycle = async function(){
     // Si _themeCellTarget actif, construire un cycleCellTarget compatible
     if(_themeCellTarget && !cycleCellTarget){
       const t = _themeCellTarget;
@@ -3923,7 +3923,7 @@ function moveThemeChip(wk, ti, di, chi, dti, ddi){
       if(!chips.length){ showToast('⚠️ Cette case est vide'); return; }
       const totalWeeks = parseInt(document.getElementById('cycle-weeks')?.value)||cycleData.weeks||8;
       const currentWeek = t.wk+1;
-      const input = prompt(`Dupliquer ce bloc vers quelle(s) semaine(s) ? (1-${totalWeeks})\nEx: 2  ou  2,3,5  ou  2-4`, String(Math.min(currentWeek+1,totalWeeks)));
+      const input = await udtPrompt(`Dupliquer ce bloc vers quelle(s) semaine(s) ? (1-${totalWeeks})\nEx: 2  ou  2,3,5  ou  2-4`, String(Math.min(currentWeek+1,totalWeeks)));
       if(!input) return;
       const targets = new Set();
       input.split(',').forEach(part=>{
@@ -5645,7 +5645,7 @@ async function claimFreeAccess(programmeId){
   };
 
   window.deleteCoachPR = async function(prId, athleteId){
-    if(!confirm('Supprimer ce PR ?')) return;
+    if(!await udtConfirm('Supprimer ce PR ?')) return;
     const {error} = await sb.from('athlete_prs').delete().eq('id', prId);
     if(error){showToast('❌ '+error.message);return;}
     showToast('🗑 PR supprimé');
@@ -8085,7 +8085,7 @@ async function claimFreeAccess(programmeId){
       };
     });
     document.querySelectorAll('#ws-rows .ws-mini').forEach(btn=>{
-      btn.onclick = function(){
+      btn.onclick = async function(){
         const i = parseInt(btn.dataset.i,10), act = btn.dataset.act;
         if(isNaN(i) || !_wsCfg.fields[i]) return;
         if(act==='up' && i>0){
@@ -8093,7 +8093,7 @@ async function claimFreeAccess(programmeId){
         }else if(act==='down' && i<_wsCfg.fields.length-1){
           const t=_wsCfg.fields[i+1]; _wsCfg.fields[i+1]=_wsCfg.fields[i]; _wsCfg.fields[i]=t;
         }else if(act==='del'){
-          if(!confirm('Supprimer « '+(_wsCfg.fields[i].label||'ce champ')+' » ?\nLes saisies déjà enregistrées sont conservées.')) return;
+          if(!await udtConfirm('Supprimer « '+(_wsCfg.fields[i].label||'ce champ')+' » ?\nLes saisies déjà enregistrées sont conservées.')) return;
           _wsCfg.fields.splice(i,1);
         }
         _wsRender();
@@ -9306,7 +9306,7 @@ async function claimFreeAccess(programmeId){
 
   window.persoCycleDelete=async function(){
     if(!_pcEditing?.id)return;
-    if(!confirm('Supprimer ce cycle ?'))return;
+    if(!await udtConfirm('Supprimer ce cycle ?'))return;
     const {error}=await sb.from('personal_cycles').delete().eq('id',_pcEditing.id);
     if(error){_pcToast('❌ '+error.message);return;}
     await _pcLoad(currentPersoAthlete.id,true);
@@ -9472,14 +9472,14 @@ async function claimFreeAccess(programmeId){
   // Confirmation commune : récap par jour, puis 2e garde-fou si des scores existent
   async function _dwConfirm(label,rows,keyFn){
     const ids=rows.map(s=>s.id);
-    const ok=confirm(
+    const ok=await udtConfirm(
       '⚠️ SUPPRIMER TOUTE LA SEMAINE ?\n\n'+label+'\n\n'+_dwRecap(rows,keyFn)+
       '\n\nSoit '+ids.length+' séance'+(ids.length>1?'s':'')+' effacée'+(ids.length>1?'s':'')+' définitivement.\n\nCette action est irréversible.'
     );
     if(!ok)return null;
     const nScores=await _dwCountScores(ids);
     if(nScores>0){
-      if(!confirm('⛔ '+nScores+' score'+(nScores>1?'s':'')+' d\'athlète'+(nScores>1?'s':'')+' sont liés à ces séances.\n\nIls seront supprimés avec elles (ainsi que les notes de séance).\n\nConfirmer quand même ?'))return null;
+      if(!await udtConfirm('⛔ '+nScores+' score'+(nScores>1?'s':'')+' d\'athlète'+(nScores>1?'s':'')+' sont liés à ces séances.\n\nIls seront supprimés avec elles (ainsi que les notes de séance).\n\nConfirmer quand même ?'))return null;
     }
     return ids;
   }

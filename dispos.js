@@ -82,7 +82,7 @@
     if (r.kind === 'repos') return 'background:#8a8a8a33;color:var(--muted)';
     if (r.kind === 'vide') return 'background:transparent;color:var(--muted);border:1px dashed var(--border2,var(--border))';
     var p = r.min ? Math.min(100, 30 + Math.round(r.min / 120 * 70)) : 35;
-    return 'background:color-mix(in srgb,var(--accent) ' + p + '%,transparent);color:' + (p >= 70 ? '#000' : 'var(--text)');
+    return 'background:color-mix(in srgb,var(--accent) ' + p + '%,transparent);color:' + (p >= 70 ? 'var(--on-accent)' : 'var(--text)');
   }
   function label(r) { return r.kind === 'absent' ? 'Absent' : r.kind === 'vide' ? '–' : r.kind === 'repos' ? 'Repos' : (r.min ? dur(r.min) : 'Dispo'); }
 
@@ -96,7 +96,7 @@
     '.dsp-body{display:none;padding:0 14px 14px}.dsp-card.open .dsp-body{display:block}',
     '.dsp-tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}',
     '.dsp-tab{min-height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--border);background:var(--card2);color:var(--muted);font:600 13px "DM Sans",sans-serif;cursor:pointer}',
-    '.dsp-tab.on{background:var(--accent);border-color:var(--accent);color:#000}',
+    '.dsp-tab.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}',
     '.dsp-help{font-size:12.5px;color:var(--muted);margin:0 0 12px;line-height:1.45}',
     '.dsp-row{padding:10px 0;border-top:1px solid var(--border)}',
     '.dsp-row:first-of-type{border-top:none}',
@@ -106,11 +106,11 @@
     '.dsp-chips{display:flex;flex-wrap:wrap;gap:4px}',
     '.dsp-chips .dsp-ch:not(.sm){flex:1 1 0;min-width:0;padding:0 2px;white-space:nowrap;font-size:12px}',
     '.dsp-ch{min-height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--border);background:var(--card2);color:var(--text);font:600 13px "DM Sans",sans-serif;cursor:pointer}',
-    '.dsp-ch.on{background:var(--accent);border-color:var(--accent);color:#000}',
+    '.dsp-ch.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}',
     '.dsp-ch.rep.on{background:#8a8a8a;border-color:#8a8a8a;color:#000}',
     '.dsp-ch.sm{min-height:30px;padding:0 10px;font-size:12px;font-weight:500}',
     '.dsp-more{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}',
-    '.dsp-in{min-height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--border);background:var(--bg,#111);color:var(--text);font:14px "DM Sans",sans-serif;box-sizing:border-box}',
+    '.dsp-in{min-height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text);font:14px "DM Sans",sans-serif;box-sizing:border-box}',
     '.dsp-in.note{flex:1;min-width:150px}',
     '.dsp-in.oth{width:90px}',
     '.dsp-total{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--card2);font-size:13px;display:flex;justify-content:space-between;gap:10px}',
@@ -183,8 +183,8 @@
   function slotChips(slots, attr) {
     return SLOTS.map(function (s) { return '<button type="button" class="dsp-ch sm' + (slots.indexOf(s[0]) !== -1 ? ' on' : '') + '" ' + attr + '="' + s[0] + '">' + s[1] + '</button>'; }).join('');
   }
-  function askDur(cur) {
-    var t = prompt('Durée d’entraînement (ex : 1h15, 50 min, 2h30)', cur ? dur(cur).replace(' ', '') : '');
+  async function askDur(cur) {
+    var t = await udtPrompt('Durée d’entraînement (ex : 1h15, 50 min, 2h30)', cur ? dur(cur).replace(' ', '') : '');
     if (t == null) return undefined;
     var m = parseDur(t);
     if (m == null || m > 600) { toastMsg('Durée non reconnue (ex : 1h15 ou 50 min)'); return undefined; }
@@ -340,9 +340,9 @@
     // semaine type
     for (var k = 1; k <= 7; k++) (function (k) {
       qa('[data-tmin-' + k + ']').forEach(function (b) {
-        b.onclick = function () {
+        b.onclick = async function () {
           var v = b.getAttribute('data-tmin-' + k), t = A.D.tpl[k];
-          var m = v === 'autre' ? askDur(t.min) : +v; if (m === undefined) return;
+          var m = v === 'autre' ? await askDur(t.min) : +v; if (m === undefined) return;
           t.min = (t.min === m && v !== 'autre') ? null : m;
           if (t.min === 0) t.slots = [];
           renderA(); saveTpl();
@@ -362,9 +362,9 @@
     // semaine par semaine
     qa('.dsp-d[data-ds]').forEach(function (b) { b.onclick = function () { A.sel = A.sel === b.dataset.ds ? null : b.dataset.ds; renderA(); }; });
     qa('[data-dmin]').forEach(function (b) {
-      b.onclick = function () {
+      b.onclick = async function () {
         var ds = A.sel, o = A.D.days[ds], v = b.dataset.dmin;
-        var m = v === 'autre' ? askDur(o ? dayMin(o) : null) : +v; if (m === undefined) return;
+        var m = v === 'autre' ? await askDur(o ? dayMin(o) : null) : +v; if (m === undefined) return;
         saveDay(ds, { minutes: m, slots: m === 0 ? [] : ((o && o.slots) || A.D.tpl[dow(parse(ds))].slots.slice()) }, m === 0 ? 'repos' : dur(m) + ' dispo');
       };
     });
@@ -403,7 +403,7 @@
     qa('[data-del-abs]').forEach(function (b) {
       b.onclick = async function () {
         var a = A.D.abs.find(function (x) { return x.id === b.dataset.delAbs; }); if (!a) return;
-        if (!confirm('Supprimer cette absence ?')) return;
+        if (!await udtConfirm('Supprimer cette absence ?')) return;
         await sb.from('athlete_absences').delete().eq('id', a.id);
         A.D.abs = A.D.abs.filter(function (x) { return x.id !== a.id; });
         notifyQueue('a supprimé son absence ' + (a.start_date === a.end_date ? 'du ' + fmtD(a.start_date) : 'du ' + fmtD(a.start_date) + ' au ' + fmtD(a.end_date)));

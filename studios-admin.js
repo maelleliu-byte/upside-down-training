@@ -108,7 +108,7 @@ function toggleStudio(studioId,currentActive){
   });
 }
 
-function deleteStudio(studioId,studioName,athleteCount,stripeSubId){
+async function deleteStudio(studioId,studioName,athleteCount,stripeSubId){
   if(athleteCount>0){
     alert('Impossible de supprimer "'+studioName+'" : il a encore '+athleteCount+' athlète(s) rattaché(s). Il faut d\'abord les retirer ou les transférer.');
     return;
@@ -117,7 +117,7 @@ function deleteStudio(studioId,studioName,athleteCount,stripeSubId){
     alert('Impossible de supprimer "'+studioName+'" : il a un abonnement Stripe actif. Résilie l\'abonnement (portail de facturation) avant de supprimer le studio.');
     return;
   }
-  if(!confirm('Supprimer définitivement le studio "'+studioName+'" ?\n\nCette action est irréversible.'))return;
+  if(!await udtConfirm('Supprimer définitivement le studio "'+studioName+'" ?\n\nCette action est irréversible.'))return;
   sb.from('studios').delete().eq('id',studioId).then(function(res){
     if(res.error){
       if(res.error.code==='23503'){
@@ -131,8 +131,8 @@ function deleteStudio(studioId,studioName,athleteCount,stripeSubId){
   });
 }
 
-function emptyStudio(studioId,studioName){
-  var typed=prompt('Ceci va supprimer DÉFINITIVEMENT tous les athlètes, coachs, programmes, benchmarks, mouvements, badges et vidéos du studio "'+studioName+'" (comptes Auth inclus).\n\nCette action est irréversible.\n\nTape le nom exact du studio pour confirmer :');
+async function emptyStudio(studioId,studioName){
+  var typed=await udtPrompt('Ceci va supprimer DÉFINITIVEMENT tous les athlètes, coachs, programmes, benchmarks, mouvements, badges et vidéos du studio "'+studioName+'" (comptes Auth inclus).\n\nCette action est irréversible.\n\nTape le nom exact du studio pour confirmer :');
   if(typed===null)return;
   if(typed.trim()!==studioName){alert('Nom incorrect, annulé.');return;}
 

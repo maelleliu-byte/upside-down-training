@@ -1,5 +1,5 @@
-:root{--black:#080808;--dark:#101010;--card:#161616;--card2:#1e1e1e;--border:#252525;--border2:#333;--accent:#e8ff47;--red:#ff4444;--blue:#47c8ff;--orange:#ff8c47;--purple:#c847ff;--green:#47ff8c;--text:#f0f0f0;--text2:#aaa;--muted:#666;--safe-bottom:env(safe-area-inset-bottom,0px)}
-:root[data-theme="light"]{--black:#fafaf7;--dark:#f3f3ee;--card:#ffffff;--card2:#f6f6f1;--border:#dcdcd2;--border2:#bdbdb1;--accent:#5a6810;--red:#b71c1c;--blue:#0b5e94;--orange:#a8470a;--purple:#5b1690;--green:#15703a;--text:#0a0a0a;--text2:#1a1a1a;--muted:#3d3d3d}
+:root{--on-accent:#000;--black:#080808;--dark:#101010;--card:#161616;--card2:#1e1e1e;--border:#252525;--border2:#333;--accent:#e8ff47;--red:#ff4444;--blue:#47c8ff;--orange:#ff8c47;--purple:#c847ff;--green:#47ff8c;--text:#f0f0f0;--text2:#aaa;--muted:#666;--safe-bottom:env(safe-area-inset-bottom,0px)}
+:root[data-theme="light"]{--on-accent:#fff;--black:#fafaf7;--dark:#f3f3ee;--card:#ffffff;--card2:#f6f6f1;--border:#dcdcd2;--border2:#bdbdb1;--accent:#5a6810;--red:#b71c1c;--blue:#0b5e94;--orange:#a8470a;--purple:#5b1690;--green:#15703a;--text:#0a0a0a;--text2:#1a1a1a;--muted:#3d3d3d}
 :root[data-theme="light"] .info-block-text{color:#0a0a0a}
 :root[data-theme="light"] .comment-text{color:#0a0a0a}
 :root[data-theme="light"] .btn-auth,:root[data-theme="light"] .btn-primary,:root[data-theme="light"] .btn-score{color:#fff}
@@ -833,7 +833,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 .wod-cal-cell .wcn{font-size:10px;font-weight:500;opacity:.8}
 .wod-cal-cell .wcv{font-size:11.5px;font-weight:700;line-height:1.1;text-align:center}
 /* Fait = couleur du thème (plus foncé = plus de séances) · Manuel = thème clair · Manqué = rouge · Prévu = pointillés */
-.wod-cal-cell.done{background:color-mix(in srgb,var(--accent) 75%,transparent);color:#000}
+.wod-cal-cell.done{background:color-mix(in srgb,var(--accent) 75%,transparent);color:var(--on-accent)}
 .wod-cal-cell.done.many{background:var(--accent)}
 .wod-cal-cell.manual{background:color-mix(in srgb,var(--accent) 38%,transparent);color:var(--text)}
 .wod-cal-cell.skipped{background:color-mix(in srgb,var(--red) 70%,transparent);color:#fff}
@@ -1315,10 +1315,28 @@ details.sc-ivr>summary::-webkit-details-marker{display:none}
 .udt-vid:hover{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--card2))}
 .udt-vid-go{margin-left:auto;color:var(--accent);font-size:16px;font-weight:700}
 .udt-play{flex:none;width:38px;height:38px;border-radius:50%;background:var(--accent);display:inline-flex;align-items:center;justify-content:center;box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 18%,transparent)}
-.udt-play svg{width:18px;height:18px;fill:#000;margin-left:2px}
+.udt-play svg{width:18px;height:18px;fill:var(--on-accent);margin-left:2px}
 .udt-play.sm{width:32px;height:32px;box-shadow:none}
 .udt-play.sm svg{width:15px;height:15px}
 .udt-play.xs{width:14px;height:14px;box-shadow:none}
 .udt-play.xs svg{width:8px;height:8px;margin-left:1px}
 .cal-vid{display:inline-flex;align-items:center;gap:4px;color:var(--accent);font-weight:700}
-:root[data-theme="light"] .udt-play svg{fill:#fff}
+
+/* Texte « couleur du thème » de l'éditeur : enregistré avec la teinte repère #e8ff47 (ancien jaune),
+   affiché dans la couleur du thème de chacun — l'ancien texte jaune suit donc aussi le thème. */
+font[color="#e8ff47" i],font[color="#E8FF47"],[style*="color: rgb(232, 255, 71)"],[style*="color:#e8ff47" i],[style*="color: #e8ff47" i]{color:var(--accent)!important}
+
+/* ===== MODE CLAIR (refonte déc. 2026) ===== */
+:root[data-theme="light"] .toast{color:var(--on-accent)}
+:root[data-theme="light"] .nav-btn.active{color:var(--accent)}
+/* fond personnalisé de l'admin : réservé au mode sombre */
+:root[data-theme="light"] #anv-bg-global{display:none!important}
+:root[data-theme="light"] body.anv-allbg{background:var(--black)!important}
+:root[data-theme="light"] body.anv-allbg .page{background:var(--black)!important}
+:root[data-theme="light"] body.anv-allbg .anv-band-nav,:root[data-theme="light"] body.anv-allbg .topbar{background:var(--dark)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+/* cartes et ombres douces plutôt que bordures dures */
+:root[data-theme="light"] .pf-fold,:root[data-theme="light"] .dsp-card,:root[data-theme="light"] #ob-card-a,:root[data-theme="light"] .wod-cal-detail,:root[data-theme="light"] .udtf{box-shadow:0 1px 2px rgba(0,0,0,.04),0 4px 14px rgba(0,0,0,.04)}
+:root[data-theme="light"] .wod-cal-session .wcs-score{background:color-mix(in srgb,var(--accent) 8%,transparent)}
+:root[data-theme="light"] .wod-cal-cell.manual{background:color-mix(in srgb,var(--accent) 22%,transparent)}
+:root[data-theme="light"] .wod-cal-cell.skipped{background:var(--red)}
+:root[data-theme="light"] .udt-vid{background:color-mix(in srgb,var(--accent) 7%,var(--card))}

@@ -25,9 +25,9 @@
     '.ob-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px}',
     '.ob-card h4{margin:0;font-family:"Bebas Neue",sans-serif;font-size:20px;letter-spacing:1.5px;font-weight:400;color:var(--accent)}',
     '.ob-card .hint{font-size:12px;color:var(--muted);margin-top:-6px}',
-    '.ob-card textarea{min-height:130px;resize:vertical;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg,#111);color:var(--text);font:14px/1.5 "DM Sans",sans-serif}',
+    '.ob-card textarea{min-height:130px;resize:vertical;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text);font:14px/1.5 "DM Sans",sans-serif}',
     '.ob-row{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}',
-    '.ob-row input{min-height:38px;padding:0 10px;border-radius:10px;border:1px solid var(--border);background:var(--bg,#111);color:var(--text);font:13px "DM Sans",sans-serif}',
+    '.ob-row input{min-height:38px;padding:0 10px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text);font:13px "DM Sans",sans-serif}',
     '.ob-meta{font-size:11px;color:var(--muted);min-height:14px}',
     '.ob-foot{font-size:12px;color:var(--muted);margin-top:12px}',
     /* carte athlète (Profil) */
@@ -40,7 +40,7 @@
     '#ob-card-a .ob-ai{background:var(--card2);border-radius:12px;padding:12px}',
     '#ob-card-a .ob-ai h5{margin:0 0 4px;font:700 11px "DM Sans",sans-serif;letter-spacing:1.5px;text-transform:uppercase;color:var(--accent)}',
     '#ob-card-a .ob-ai h5 span{color:var(--muted);font-weight:600;letter-spacing:0;text-transform:none}',
-    '#ob-card-a .ob-ai textarea{width:100%;box-sizing:border-box;min-height:70px;resize:vertical;margin:4px 0 8px;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg,#111);color:var(--text);font:15px/1.5 "DM Sans",sans-serif}',
+    '#ob-card-a .ob-ai textarea{width:100%;box-sizing:border-box;min-height:70px;resize:vertical;margin:4px 0 8px;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text);font:15px/1.5 "DM Sans",sans-serif}',
     '#ob-card-a .ob-n{font:600 12px "DM Sans",sans-serif;letter-spacing:0;color:var(--muted);margin-right:10px}',
     '#ob-card-a .ob-afoot{font-size:12px;color:var(--muted)}',
     '#ob-card-a .ob-ai small{display:block;margin-top:6px;font-size:11px;color:var(--muted);min-height:13px}'
