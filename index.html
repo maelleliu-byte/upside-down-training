@@ -134,7 +134,7 @@
 })();
 </script>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261212b">
+<link rel="stylesheet" href="styles.css?v=20261213b">
 <style>
 /* PATCH: blocs séances en mode clair */
 :root[data-theme="light"] .cal-rich{background:#ffffff !important;border-color:#dcdcd2 !important}
@@ -1309,7 +1309,7 @@
 <script src="vitrine-admin.js?v=20261201a"></script>
 <script src="open-read-session.js"></script>
 <script src="abos.js?v=20261130a"></script>
-<script src="wellness.js?v=20261213w"></script>
+<script src="wellness.js?v=20261213y"></script>
 <script src="kids-scaling.js?v=20261130c"></script>
 <script src="famille.js?v=20261207b"></script>
 <script src="charge.js?v=20261212a"></script>
@@ -1365,10 +1365,10 @@ function _loadScript(src) {
     <div class="wod-cal-grid" id="wod-cal-grid"></div>
 
     <div class="wod-cal-legend">
-      <span><span class="lg-dot" style="background:var(--accent)"></span>Fait</span>
-      <span><span class="lg-dot" style="background:var(--green)"></span>Manuel</span>
-      <span><span style="color:var(--red);font-weight:700">✕</span>Manqué</span>
-      <span><span class="lg-dot" style="background:var(--muted);opacity:.5"></span>Programmé</span>
+      <span><span class="lg-dot" style="background:color-mix(in srgb,var(--accent) 75%,transparent)"></span>Fait</span>
+      <span><span class="lg-dot" style="background:color-mix(in srgb,var(--accent) 38%,transparent)"></span>Manuel</span>
+      <span><span class="lg-dot" style="background:var(--red)"></span>Manqué</span>
+      <span><span class="lg-dot" style="border:1px dashed var(--muted)"></span>Prévu</span>
     </div>
 
     <div class="wod-cal-detail" id="wod-cal-detail"></div>

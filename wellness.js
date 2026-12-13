@@ -2388,14 +2388,38 @@ async function loadWodCalData(){
     const pRes=await sb.from('programmes').select('id,name,icon,color').in('id',progIdsFromScores);
     for(const p of (pRes.data||[]))progById[p.id]=p;
   }
+  // 1c bis) Scores posés sur une séance de l'espace perso (session_id = personal_sessions.id)
+  const missIds=sessIdsAll.filter(id=>!sessById[id]);
+  const persoScored={};
+  if(missIds.length){
+    const ps=await sb.from('personal_sessions').select('id,date,title,type,color,source_block_id,created_by').in('id',missIds);
+    for(const p of (ps.data||[]))persoScored[p.id]=p;
+  }
   // 1d) Reconstituer la forme attendue: s.sessions.programmes
   for(const s of scoresList){
     const sess=sessById[s.session_id];
     if(sess){
       s.sessions={...sess,programmes:progById[sess.programme_id]||null};
+    } else if(persoScored[s.session_id]){
+      const p=persoScored[s.session_id];
+      s.sessions={id:p.id,date:p.date,title:p.title,type:p.type,color:p.color,programmes:null,_perso:true};
+      s._source=p.source_block_id||null;
     } else {
       s.sessions=null;
     }
+  }
+  // 1d bis) Doublons : une séance de prog copiée dans l'espace perso est scorée deux fois
+  //         (séance de prog + copie perso). On garde une seule ligne, de préférence celle de la prog.
+  {
+    const keyOf=s=>s._source||s.session_id;
+    const best={};
+    for(const s of scoresList){
+      const k=keyOf(s);if(!k)continue;
+      const cur=best[k];
+      if(!cur||(cur.sessions&&cur.sessions._perso&&s.sessions&&!s.sessions._perso))best[k]=s;
+    }
+    const keep=new Set(Object.values(best));
+    for(let i=scoresList.length-1;i>=0;i--){const s=scoresList[i];if(keyOf(s)&&!keep.has(s))scoresList.splice(i,1);}
   }
 
   // 1e) Indexer par date effective (done_at > sessions.date > created_at)
@@ -2409,6 +2433,7 @@ async function loadWodCalData(){
     s._doneIso=doneIso;
     s._plannedIso=s.sessions?.date||null;
     if(s.session_id)doneSessionIds.add(s.session_id);
+    if(s._source)doneSessionIds.add(s._source);
     if(doneIso<firstIso||doneIso>lastIso)continue;
     (doneByDate[doneIso]=doneByDate[doneIso]||[]).push(s);
   }
@@ -2437,11 +2462,19 @@ async function loadWodCalData(){
 
   // 3) Séances personnelles
   const pRes=await sb.from('personal_sessions')
-    .select('id,date,title,type,color,content,score_type')
+    .select('id,date,title,type,color,content,score_type,source_block_id,created_by')
     .eq('athlete_id',currentUser.id).gte('date',firstIso).lte('date',lastIso);
   const persoByDate={};
   for(const p of (pRes.data||[])){
+    if(p.type==='separator')continue;
+    if(doneSessionIds.has(p.id)||(p.source_block_id&&doneSessionIds.has(p.source_block_id)))continue; // déjà affichée en « fait »
+    p._manual=p.created_by===currentUser.id&&!p.source_block_id;
     (persoByDate[p.date]=persoByDate[p.date]||[]).push(p);
+  }
+  // Une séance de prog recopiée dans l'espace perso ce jour-là n'apparaît qu'une fois (la copie perso)
+  for(const d in progByDate){
+    const src=new Set((persoByDate[d]||[]).map(p=>p.source_block_id).filter(Boolean));
+    if(src.size)progByDate[d]=progByDate[d].filter(s=>!src.has(s.id));
   }
   return {doneByDate,progByDate,persoByDate,doneSessionIds};
 }
@@ -2468,7 +2501,7 @@ async function renderWodCalendar(){
   // Stats
   let doneCount=0,manualCount=0,skipCount=0;
   for(const k in data.doneByDate)doneCount+=data.doneByDate[k].length;
-  for(const k in data.persoByDate)manualCount+=data.persoByDate[k].length;
+  for(const k in data.persoByDate)manualCount+=data.persoByDate[k].filter(p=>p._manual).length;
   for(const k in data.progByDate){
     if(k>todayIso)continue;
     // Une séance programmée n'est "skipped" que si elle n'a JAMAIS été faite
@@ -2494,14 +2527,18 @@ async function renderWodCalendar(){
     // sessions programmées qui n'ont pas été réalisées (même un autre jour)
     const progUnfinished=progAll.filter(s=>!s._wasDone);
     const perso=data.persoByDate[iso]||[];
-    let cls='wod-cal-cell',dot='';
-    if(done.length){cls+=' done';dot='<span class="wcd done"></span>';}
-    else if(perso.length){cls+=' manual';dot='<span class="wcd manual"></span>';}
-    else if(progUnfinished.length&&!isFuture&&!isToday){cls+=' skipped';dot='<span class="wcd skip">✕</span>';}
-    else if(progAll.length){cls+=' prog';dot='<span class="wcd prog"></span>';}
+    // Même rendu que le calendrier des disponibilités : case teintée + libellé court
+    const nMan=perso.filter(p=>p._manual).length;
+    let cls='wod-cal-cell',lbl='';
+    if(done.length){cls+=' done';lbl=done.length>1?`${done.length} faits`:'Fait';}
+    else if(nMan){cls+=' manual';lbl='Manuel';}
+    else if(progUnfinished.length&&!isFuture&&!isToday){cls+=' skipped';lbl='Manqué';}
+    else if(perso.length||progAll.length){cls+=' prog';lbl='Prévu';}
+    if(done.length>2)cls+=' many';
     if(isToday)cls+=' today';
+    if(iso<todayIso)cls+=' past';
     if(iso===wodCalState.selectedKey)cls+=' selected';
-    html+=`<div class="${cls}" onclick="selectWodCalDay('${iso}')"><div class="wcn">${dayNum}</div><div class="wcdot">${dot}</div></div>`;
+    html+=`<button type="button" class="${cls}" onclick="selectWodCalDay('${iso}')" aria-label="${dayNum} ${WC_MONTHS[m]}${lbl?' : '+lbl:''}"><span class="wcn">${dayNum}</span><span class="wcv">${lbl||'&nbsp;'}</span></button>`;
   }
   grid.innerHTML=html;
   renderWodCalDetail();
@@ -2543,54 +2580,51 @@ function renderWodCalDetail(){
 
   let html=`<div class="wod-cal-day-label">${dayLabel}</div>`;
 
-  // 1) Séances faites (wod_scores) ce jour-là (date de réalisation)
+  // Ligne de séance (style des cartes de l'admin) : barre de couleur, titre Bebas, pastilles, score dessous
+  const row=o=>`<div class="wod-cal-session ${o.cls||''}" onclick="${o.click}">
+      <span class="wcs-bar" style="background:${o.color}"></span>
+      <div class="wcs-body">
+        <div class="wcs-top"><div class="wcs-title">${wcEsc(o.title)}</div>${o.del||''}</div>
+        <div class="wcs-meta">${o.chips.map(c=>`<span class="wcs-chip"${c[1]?` style="color:${c[1]};border-color:color-mix(in srgb,${c[1]} 45%,transparent)"`:''}>${c[0]}</span>`).join('')}</div>
+        ${o.score?`<div class="wcs-score">${wcEsc(o.score)}</div>`:''}
+      </div></div>`;
+  const short=iso2=>{const [py,pm,pd]=iso2.split('-').map(Number);return `${WC_DAYS[new Date(py,pm-1,pd).getDay()].toLowerCase()} ${pd} ${WC_MONTHS[pm-1].slice(0,3)}`;};
+
+  // 1) Séances faites (wod_scores) ce jour-là (date de réalisation) — une ligne par séance
   for(const s of done){
     const sess=s.sessions||{};
     const prog=sess.programmes||{};
     const color=sess.color||prog.color||'var(--accent)';
     const score=s.score_text||s.score_value||'';
-    // Si la séance était programmée un autre jour, on l'indique
-    let extraMeta='';
-    if(s._plannedIso && s._plannedIso!==iso){
-      const [py,pm,pd]=s._plannedIso.split('-').map(Number);
-      const pdt=new Date(py,pm-1,pd);
-      extraMeta=` · <span style="color:var(--muted);font-size:11px">prévu ${WC_DAYS[pdt.getDay()].toLowerCase()} ${pd} ${WC_MONTHS[pm-1].slice(0,3)}</span>`;
-    }
-    html+=`<div class="wod-cal-session" onclick="openReadSession('${sess.id}','session')"><div class="wcs-icon" style="background:${color}22;color:${color}">${wcEsc(prog.icon||'✓')}</div>
-      <div class="wcs-body"><div class="wcs-title">${wcEsc(sess.title||'Séance')}</div>
-      <div class="wcs-meta">${wcEsc(prog.name||(sess.type||'').toUpperCase())} · <span style="color:var(--accent)">FAIT</span>${extraMeta}</div></div>
-      ${score?`<div class="wcs-score">${wcEsc(score)}</div>`:''}</div>`;
+    const chips=[[wcEsc(prog.name||(sess._perso?'Suivi perso':(sess.type||'Séance')))],['✓ Fait','var(--accent)']];
+    if(s._plannedIso&&s._plannedIso!==iso)chips.push([`prévu ${short(s._plannedIso)}`]);
+    html+=row({click:sess.id?`openReadSession('${sess.id}','${sess._perso?'personal':'session'}')`:'',color,title:sess.title||'Séance',chips,score,cls:sess.id?'':'no-link'});
   }
-  // 2) Séances perso (manuelles)
+  // 2) Séances de l'espace perso pas encore scorées (manuelles ou programmées par le coach)
   for(const p of perso){
-    html+=`<div class="wod-cal-session" onclick="openReadSession('${p.id}','personal')"><div class="wcs-icon" style="background:rgba(71,255,140,.16);color:var(--green)">●</div>
-      <div class="wcs-body"><div class="wcs-title">${wcEsc(p.title||'Séance perso')}</div>
-      <div class="wcs-meta">${wcEsc((p.type||'wod').toUpperCase())} · <span style="color:var(--green)">MANUEL</span></div></div>
-      <button class="wcs-del" onclick="event.stopPropagation();deleteWodCalManual('${p.id}')" title="Supprimer">✕</button></div>`;
+    const manual=p._manual;
+    const chips=manual?[[wcEsc((p.type||'wod'))],['Manuel','var(--green)']]
+      :[['Suivi perso'],[isFuture?'À venir':'Sans score','var(--muted)']];
+    html+=row({click:`openReadSession('${p.id}','personal')`,color:manual?'var(--green)':(p.color&&p.color!=='#e8ff47'?p.color:'var(--accent)'),title:p.title||'Séance perso',chips,cls:manual?'':'upcoming',
+      del:manual?`<button class="wcs-del" onclick="event.stopPropagation();deleteWodCalManual('${p.id}')" title="Supprimer" aria-label="Supprimer cette séance manuelle">✕</button>`:''});
   }
   // 3) Séances programmées ce jour mais faites un AUTRE jour (info "reportée")
   for(const s of progDoneElsewhere){
     const pInfo=s.programmes||{};
-    html+=`<div class="wod-cal-session" onclick="openReadSession('${s.id}','session')" style="opacity:.7"><div class="wcs-icon" style="background:rgba(71,200,255,.14);color:#47c8ff">↪</div>
-      <div class="wcs-body"><div class="wcs-title">${wcEsc(s.title||'Séance')}</div>
-      <div class="wcs-meta">${wcEsc(pInfo.name||'Programme')} · <span style="color:#47c8ff">FAITE UN AUTRE JOUR</span></div></div></div>`;
+    html+=row({click:`openReadSession('${s.id}','session')`,color:'#47c8ff',title:s.title||'Séance',chips:[[wcEsc(pInfo.name||'Programme')],['Faite un autre jour','#47c8ff']],cls:'moved'});
   }
   // 4) Séances programmées non faites (passé/aujourd'hui)
   if(!isFuture){
     for(const s of progUnfinished){
       const pInfo=s.programmes||{};
-      html+=`<div class="wod-cal-session skipped" onclick="openReadSession('${s.id}','session')"><div class="wcs-icon" style="background:rgba(255,68,68,.12);color:var(--red)">✕</div>
-        <div class="wcs-body"><div class="wcs-title">${wcEsc(s.title||'Séance')}</div>
-        <div class="wcs-meta">${wcEsc(pInfo.name||'Programme')} · <span style="color:var(--red)">NON FAIT</span></div></div></div>`;
+      html+=row({click:`openReadSession('${s.id}','session')`,color:'var(--red)',title:s.title||'Séance',chips:[[wcEsc(pInfo.name||'Programme')],['Non fait','var(--red)']],cls:'skipped'});
     }
   }
   // 5) Programme à venir
   if(isFuture && progAll.length){
     for(const s of progAll){
       const pInfo=s.programmes||{};
-      html+=`<div class="wod-cal-session upcoming" onclick="openReadSession('${s.id}','session')"><div class="wcs-icon" style="background:var(--card2);color:var(--muted)">○</div>
-        <div class="wcs-body"><div class="wcs-title">${wcEsc(s.title||'Séance')}</div>
-        <div class="wcs-meta">${wcEsc(pInfo.name||'Programme')} · <span style="color:var(--muted)">À VENIR</span></div></div></div>`;
+      html+=row({click:`openReadSession('${s.id}','session')`,color:s.color&&s.color!=='#e8ff47'?s.color:'var(--accent)',title:s.title||'Séance',chips:[[wcEsc(pInfo.name||'Programme')],['À venir','var(--muted)']],cls:'upcoming'});
     }
   }
   // 6) Rien
@@ -2600,7 +2634,7 @@ function renderWodCalDetail(){
 
   // Bouton ajout
   if(!isFuture){
-    const has=done.length||perso.length;
+    const has=done.length||perso.some(p=>p._manual);
     html+=`<button class="wod-cal-add-btn" onclick="openWodCalAddForm()">＋ ${has?'Ajouter une autre séance':'Ajouter une séance manuelle'}</button>`;
   }
 
