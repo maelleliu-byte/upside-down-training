@@ -2527,15 +2527,18 @@ async function renderWodCalendar(){
     // sessions programmées qui n'ont pas été réalisées (même un autre jour)
     const progUnfinished=progAll.filter(s=>!s._wasDone);
     const perso=data.persoByDate[iso]||[];
-    let cls='wod-cal-cell',dot='';
-    if(done.length){cls+=' done';dot='<span class="wcd done"></span>';}
-    else if(perso.some(p=>p._manual)){cls+=' manual';dot='<span class="wcd manual"></span>';}
-    else if(perso.length){cls+=' prog';dot='<span class="wcd prog"></span>';}
-    else if(progUnfinished.length&&!isFuture&&!isToday){cls+=' skipped';dot='<span class="wcd skip">✕</span>';}
-    else if(progAll.length){cls+=' prog';dot='<span class="wcd prog"></span>';}
+    // Même rendu que le calendrier des disponibilités : case teintée + libellé court
+    const nMan=perso.filter(p=>p._manual).length;
+    let cls='wod-cal-cell',lbl='';
+    if(done.length){cls+=' done';lbl=done.length>1?`${done.length} faits`:'Fait';}
+    else if(nMan){cls+=' manual';lbl='Manuel';}
+    else if(progUnfinished.length&&!isFuture&&!isToday){cls+=' skipped';lbl='Manqué';}
+    else if(perso.length||progAll.length){cls+=' prog';lbl='Prévu';}
+    if(done.length>2)cls+=' many';
     if(isToday)cls+=' today';
+    if(iso<todayIso)cls+=' past';
     if(iso===wodCalState.selectedKey)cls+=' selected';
-    html+=`<div class="${cls}" onclick="selectWodCalDay('${iso}')"><div class="wcn">${dayNum}</div><div class="wcdot">${dot}</div></div>`;
+    html+=`<button type="button" class="${cls}" onclick="selectWodCalDay('${iso}')" aria-label="${dayNum} ${WC_MONTHS[m]}${lbl?' : '+lbl:''}"><span class="wcn">${dayNum}</span><span class="wcv">${lbl||'&nbsp;'}</span></button>`;
   }
   grid.innerHTML=html;
   renderWodCalDetail();

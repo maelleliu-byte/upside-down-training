@@ -828,30 +828,23 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 .wod-cal-dowrow div{text-align:center;font-size:10px;color:var(--muted);font-weight:700;letter-spacing:1px;padding:4px 0}
 
 .wod-cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:10px;min-height:200px}
-.wod-cal-cell{aspect-ratio:1/1.05;border-radius:8px;border:1px solid transparent;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:4px 2px;cursor:pointer;position:relative;transition:transform .12s,background .15s}
+.wod-cal-cell{position:relative;min-height:54px;padding:5px 2px;border-radius:9px;border:1px solid transparent;background:transparent;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;font-family:'DM Sans',sans-serif;box-sizing:border-box;transition:outline-color .15s}
 .wod-cal-cell.empty{cursor:default;pointer-events:none}
-.wod-cal-cell .wcn{font-size:12px;font-weight:600;color:var(--muted);margin-top:2px}
-.wod-cal-cell .wcdot{height:8px;display:flex;align-items:center;justify-content:center;margin-bottom:2px}
-.wcd{display:inline-block;width:6px;height:6px;border-radius:50%}
-.wcd.done{background:var(--accent)}
-.wcd.manual{background:var(--green)}
-.wcd.prog{background:var(--muted);opacity:.5}
-.wcd.skip{width:auto;height:auto;background:transparent;color:var(--red);font-size:10px;font-weight:700;line-height:1}
-.wod-cal-cell.done{background:color-mix(in srgb,var(--accent) 10%,transparent);border-color:color-mix(in srgb,var(--accent) 30%,transparent)}
-.wod-cal-cell.done .wcn{color:var(--text)}
-.wod-cal-cell.manual{background:rgba(71,255,140,.08);border-color:rgba(71,255,140,.30);border-style:dashed}
-.wod-cal-cell.manual .wcn{color:var(--text)}
-.wod-cal-cell.skipped{background:rgba(255,68,68,.05);border-color:rgba(255,68,68,.25)}
-.wod-cal-cell.skipped .wcn{color:var(--text)}
-.wod-cal-cell.prog{border-color:var(--border);border-style:dashed}
-.wod-cal-cell.prog .wcn{color:var(--text)}
-.wod-cal-cell.today{outline:1.5px solid var(--orange);outline-offset:-2px}
-.wod-cal-cell.today .wcn{color:var(--orange)}
-.wod-cal-cell.selected{box-shadow:0 0 0 2px var(--accent);background:color-mix(in srgb,var(--accent) 6%,transparent)}
+.wod-cal-cell .wcn{font-size:10px;font-weight:500;opacity:.8}
+.wod-cal-cell .wcv{font-size:11.5px;font-weight:700;line-height:1.1;text-align:center}
+/* Fait = couleur du thème (plus foncé = plus de séances) · Manuel = thème clair · Manqué = rouge · Prévu = pointillés */
+.wod-cal-cell.done{background:color-mix(in srgb,var(--accent) 75%,transparent);color:#000}
+.wod-cal-cell.done.many{background:var(--accent)}
+.wod-cal-cell.manual{background:color-mix(in srgb,var(--accent) 38%,transparent);color:var(--text)}
+.wod-cal-cell.skipped{background:color-mix(in srgb,var(--red) 70%,transparent);color:#fff}
+.wod-cal-cell.prog{border:1px dashed var(--border2,var(--border));color:var(--muted)}
+.wod-cal-cell.past:not(.done):not(.manual):not(.skipped){opacity:.55}
+.wod-cal-cell.today{outline:2px solid var(--text);outline-offset:1px}
+.wod-cal-cell.selected{outline:2px solid var(--accent);outline-offset:1px}
 
-.wod-cal-legend{display:flex;flex-wrap:wrap;gap:10px;font-size:10px;color:var(--muted);padding:0 2px 12px}
+.wod-cal-legend{display:flex;flex-wrap:wrap;gap:10px;font-size:11px;color:var(--muted);padding:0 2px 12px}
 .wod-cal-legend span{display:inline-flex;align-items:center;gap:5px}
-.wod-cal-legend .lg-dot{width:6px;height:6px;border-radius:50%;display:inline-block}
+.wod-cal-legend .lg-dot{width:10px;height:10px;border-radius:3px;display:inline-block}
 
 .wod-cal-detail{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:10px}
 .wod-cal-day-label{font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:2px;color:var(--text);margin-bottom:12px;line-height:1}
