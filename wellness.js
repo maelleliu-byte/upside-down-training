@@ -2471,11 +2471,17 @@ async function loadWodCalData(){
     p._manual=p.created_by===currentUser.id&&!p.source_block_id;
     (persoByDate[p.date]=persoByDate[p.date]||[]).push(p);
   }
-  // Une séance de prog recopiée dans l'espace perso ce jour-là n'apparaît qu'une fois (la copie perso)
+  // Une séance de prog recopiée dans l'espace perso (quel que soit le jour) n'apparaît qu'une fois : la copie perso
+  const srcAll=new Set((pRes.data||[]).map(p=>p.source_block_id).filter(Boolean));
   for(const d in progByDate){
-    const src=new Set((persoByDate[d]||[]).map(p=>p.source_block_id).filter(Boolean));
-    if(src.size)progByDate[d]=progByDate[d].filter(s=>!src.has(s.id));
+    if(srcAll.size)progByDate[d]=progByDate[d].filter(s=>!srcAll.has(s.id));
   }
+  // Athlète en suivi perso (coach référent ou séances programmées par un coach) :
+  // les séances de prog générale non faites ne sont pas affichées (ni « Manqué », ni « Prévu »).
+  // Les séances de prog réellement faites restent visibles via les scores.
+  const prof=typeof currentProfile!=='undefined'?currentProfile:null;
+  const suiviPerso=!!(prof&&prof.coach_id)||(pRes.data||[]).some(p=>p.type!=='separator'&&!(p.created_by===currentUser.id&&!p.source_block_id));
+  if(suiviPerso){for(const d in progByDate)delete progByDate[d];}
   return {doneByDate,progByDate,persoByDate,doneSessionIds};
 }
 
