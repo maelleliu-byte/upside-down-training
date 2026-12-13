@@ -495,7 +495,26 @@ function margeHTML(src){
       <button data-marge="12" aria-pressed="${!!src.adj12}" ${store.busy?"disabled":""}>Test 12′ +${MARGE} %</button></div>
     ${on?`<p class="hint" style="margin:8px 0 0">Appliquée : ${esc(margeTxt(src,m))}. Saisi : ${valTxtM(src.raw3,m)} / ${valTxtM(src.raw12,m)}.</p>`:""}</div>`;
 }
-function reference(){const l=testsOf(store.mod);return l.length?asRef(l[l.length-1]):null}
+/* Valeur de travail fixée par le coach (PR « Puissance / Vitesse Critique » marqué estimation coach),
+   datée du dernier test ou après : elle reste la référence des zones, comme dans les séances */
+function workOverride(r){
+  const m=mod(),crit=m.run?"vitessecritique":"puissancecritique";
+  const l=store.prs.filter(p=>p.mv===m.mv&&norm(p.format)===crit&&p.est&&+p.value>0);
+  if(!l.length)return null;
+  const o=l.reduce((a,b)=>String(b.date)>String(a.date)?b:a);
+  return String(o.date)>=String(r.date)?o:null;
+}
+function reference(){
+  const l=testsOf(store.mod);if(!l.length)return null;
+  const r=asRef(l[l.length-1]);if(r.err)return r;
+  const o=workOverride(r);
+  if(o){r.testCp=r.cp;r.cp=+o.value;r.work=o;}
+  return r;
+}
+function workHTML(src){
+  if(!src||!src.work)return "";const m=mod();
+  return `<div class="banner">Valeur de travail fixée par le coach : <b>${esc(valTxtM(src.cp,m))}</b> (depuis le ${esc(dateFR(src.work.date))}). Le test du ${esc(dateFR(src.date))} donnait ${esc(valTxtM(src.testCp,m))}. Zones, fiches et séances utilisent la valeur de travail.</div>`;
+}
 function draft(){return mod().run?model(runIn(store.v3,3),runIn(store.v12,12)):model(num(store.v3),num(store.v12))}
 /* tests 3′ / 12′ saisis en séance (PR) : secondaires */
 function best(fmt){const m=mod();const rows=store.prs.filter(p=>p.mv===m.mv&&norm(p.format)===fmt);return rows.reduce((a,b)=>!a||+b.value>+a.value?b:a,null)}
@@ -678,7 +697,7 @@ function viewProfil(){
     return h;
   }
   const e=energy(src.ratio);
-  h+=src.fromPr?`<div class="banner warn">Pas encore de test standardisé : calculs à partir des tests saisis dans les PR (3′ du ${esc(dateFR(src.b3.date))}, 12′ du ${esc(dateFR(src.b12.date))}).</div>`:src.preview?`<div class="banner warn">Aperçu du test en cours : <b>pas encore enregistré</b>.</div>`:`<p class="lede">Profil de référence : test standardisé du ${esc(dateFR(src.row.date3))} (3′) et du ${esc(dateFR(src.row.date12))} (12′).</p>`+margeHTML(src);
+  h+=src.fromPr?`<div class="banner warn">Pas encore de test standardisé : calculs à partir des tests saisis dans les PR (3′ du ${esc(dateFR(src.b3.date))}, 12′ du ${esc(dateFR(src.b12.date))}).</div>`:src.preview?`<div class="banner warn">Aperçu du test en cours : <b>pas encore enregistré</b>.</div>`:`<p class="lede">Profil de référence : test standardisé du ${esc(dateFR(src.row.date3))} (3′) et du ${esc(dateFR(src.row.date12))} (12′).</p>`+workHTML(src)+margeHTML(src);
   h+=`<div class="kpis" style="margin-top:12px">
     <div class="card kpi main"><div><span>${m.run?"Vitesse critique":"Puissance critique"}</span><b>${m.run?fr(src.cp,1):Math.round(src.cp)} <small style="font-size:16px">${unitOf(m)}</small></b></div>${subTxt(src.cp)?`<div class="r"><b>${subTxt(src.cp)}</b><span>${m.run?"allure":"au 500 m"}</span></div>`:""}</div>
     <div class="card kpi"><b>${m.run?Math.round(src.wp)+" m":fr(src.wp/1000,1)+" kJ"}</b><span>${m.run?"D′":"W′"} (réserve)</span></div>
@@ -723,7 +742,7 @@ function viewZones(){
   let h=`${title("Zones d'intensité","Zones <span class=\"ac\">"+RC()+"</span> · "+esc(m.label))}<div style="margin-top:12px">${modChips()}</div>`;
   if(!src)return h+`<div class="empty">Ni test standardisé, ni tests 3′ / 12′ dans les PR pour cette modalité.</div>`;
   const p=src;
-  h+=`<p class="lede">${src.fromPr?"Pas de test standardisé : calculées sur les tests 3′ / 12′ saisis dans les PR.":src.preview?"Test en cours (non enregistré).":"Calculées sur le test standardisé du "+esc(dateFR(src.date))+"."} % de la ${RC()}.</p>`+(src.adj3||src.adj12?`<div class="banner">Marge de performance : ${esc(margeTxt(src,m))}.</div>`:"");
+  h+=`<p class="lede">${src.fromPr?"Pas de test standardisé : calculées sur les tests 3′ / 12′ saisis dans les PR.":src.preview?"Test en cours (non enregistré).":"Calculées sur le test standardisé du "+esc(dateFR(src.date))+"."} % de la ${RC()}.</p>`+workHTML(src)+(src.adj3||src.adj12?`<div class="banner">Marge de performance : ${esc(margeTxt(src,m))}.</div>`:"");
   const f=m.run?"VITESSE CRITIQUE":"PUISSANCE CRITIQUE";
   const fx=pc=>`${pc}%|${f}|${m.tok}|`;
   h+=`<div class="card zl">
