@@ -55,9 +55,9 @@
       grid-template-rows:auto auto auto 1fr;column-gap:24px;align-content:start;
       padding-left:max(20px,calc((100vw - 1320px)/2));padding-right:max(20px,calc((100vw - 1320px)/2))}
     #page-profil.active>.topbar{grid-column:1/-1;grid-row:1;margin-left:0;margin-right:0;padding-left:0;padding-right:0}
-    #page-profil.active>#charge-section{grid-column:1/-1;grid-row:2;margin:12px 0 20px;min-width:0}
-    #page-profil.active>#pf-top{grid-column:1;grid-row:3;min-width:0}
-    #page-profil.active>#pf-bottom{grid-column:2;grid-row:3;min-width:0;align-self:start;margin-bottom:16px}
+    #page-profil.active>#pf-top{grid-column:1;grid-row:2;min-width:0}
+    #page-profil.active>#pf-bottom{grid-column:2;grid-row:2;min-width:0;align-self:start;margin-bottom:16px}
+    #page-profil.active>#charge-section{grid-column:1/-1;grid-row:3;margin:20px 0 28px;min-width:0}
     #page-profil.active>#charge-section:empty{display:none}
     #page-profil.active>#charge-section::before{content:'Suivi de la charge';display:block;font:400 22px 'Bebas Neue',sans-serif;letter-spacing:2px;color:var(--text);
       padding:4px 0 8px 14px;margin-bottom:12px;border-bottom:2px solid color-mix(in srgb,var(--accent) 55%,transparent);
@@ -173,7 +173,7 @@
      L'ordre interne compte : « Mes profils » (tests) doit suivre Badges/Performances. */
   const GROUPS=[
     {id:'train',t:'Mon entraînement',open:true,ids:['pf-fold-perf','pf-fold-badges','pf-fold-tests']},
-    {id:'coach',t:'Mon suivi avec le coach',open:true,ids:['charge-section','ob-card-a','dsp-card','wr-profil-block']},
+    {id:'coach',t:'Mon suivi avec le coach',open:true,ids:['ob-card-a','dsp-card','wr-profil-block','charge-section']},
     {id:'perso',t:'Personnalisation',open:false,ids:['anv-look']},
     {id:'famille',t:'Ma famille',open:false,ids:['udtf-box']}
   ];
@@ -183,10 +183,10 @@
   };
   function groupify(){
     const top=document.getElementById('pf-top');if(!top)return;
-    // Ordi : le suivi de charge sort de la colonne et prend toute la largeur sous le profil
+    // Ordi : le suivi de charge sort de la colonne et prend toute la largeur, en bas de page (après le profil et le menu)
     const desk=window.matchMedia('(min-width:900px)').matches;
     const page=document.getElementById('page-profil'),charge=document.getElementById('charge-section');
-    if(desk&&charge&&page&&charge.parentNode!==page){const tb=page.querySelector(':scope>.topbar');if(tb)tb.insertAdjacentElement('afterend',charge);else page.prepend(charge);}
+    if(desk&&charge&&page&&(charge.parentNode!==page||page.lastElementChild!==charge))page.appendChild(charge);
     GROUPS.forEach(g=>{
       const els=g.ids.filter(id=>!(desk&&id==='charge-section')).map(id=>document.getElementById(id)).filter(Boolean);
       let grp=document.getElementById('pf-grp-'+g.id);
