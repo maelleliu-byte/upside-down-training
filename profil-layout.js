@@ -55,9 +55,13 @@
       grid-template-rows:auto auto auto 1fr;column-gap:24px;align-content:start;
       padding-left:max(20px,calc((100vw - 1320px)/2));padding-right:max(20px,calc((100vw - 1320px)/2))}
     #page-profil.active>.topbar{grid-column:1/-1;grid-row:1;margin-left:0;margin-right:0;padding-left:0;padding-right:0}
-    #page-profil.active>#pf-top{grid-column:1;grid-row:2/5;min-width:0}
-    #page-profil.active>#charge-section{grid-column:2;grid-row:2;margin:0 0 16px;min-width:0}
+    #page-profil.active>#charge-section{grid-column:1/-1;grid-row:2;margin:12px 0 20px;min-width:0}
+    #page-profil.active>#pf-top{grid-column:1;grid-row:3;min-width:0}
     #page-profil.active>#pf-bottom{grid-column:2;grid-row:3;min-width:0;align-self:start;margin-bottom:16px}
+    #page-profil.active>#charge-section:empty{display:none}
+    #page-profil.active>#charge-section::before{content:'Suivi de la charge';display:block;font:400 22px 'Bebas Neue',sans-serif;letter-spacing:2px;color:var(--text);
+      padding:4px 0 8px 14px;margin-bottom:12px;border-bottom:2px solid color-mix(in srgb,var(--accent) 55%,transparent);
+      background:linear-gradient(var(--accent),var(--accent)) left 10px/4px 18px no-repeat}
     #page-profil.active>#charge-section .chg-card{max-width:none}
     #pf-top>*{margin-left:0!important;margin-right:0!important}
     #pf-top>.profil-header{padding-left:0;padding-right:0}
@@ -179,8 +183,12 @@
   };
   function groupify(){
     const top=document.getElementById('pf-top');if(!top)return;
+    // Ordi : le suivi de charge sort de la colonne et prend toute la largeur sous le profil
+    const desk=window.matchMedia('(min-width:900px)').matches;
+    const page=document.getElementById('page-profil'),charge=document.getElementById('charge-section');
+    if(desk&&charge&&page&&charge.parentNode!==page){const tb=page.querySelector(':scope>.topbar');if(tb)tb.insertAdjacentElement('afterend',charge);else page.prepend(charge);}
     GROUPS.forEach(g=>{
-      const els=g.ids.map(id=>document.getElementById(id)).filter(Boolean);
+      const els=g.ids.filter(id=>!(desk&&id==='charge-section')).map(id=>document.getElementById(id)).filter(Boolean);
       let grp=document.getElementById('pf-grp-'+g.id);
       if(!grp){
         if(!els.length)return;
@@ -224,6 +232,7 @@
     ensure();
     const page=document.getElementById('page-profil');
     if(page)new MutationObserver(schedule).observe(page,{childList:true,subtree:true,characterData:true});
+    try{window.matchMedia('(min-width:900px)').addEventListener('change',schedule);}catch(e){}
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
