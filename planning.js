@@ -858,7 +858,15 @@ function intervalScoring(s){
   // et pas sur un bloc chronométré (ex. 6 SETS EVERY 5:00 row + thrusters : on garde le score au temps)
   if(!groups.length&&!/^(time|rounds|reps)$/.test(st)){
     const reE=/(\d+)\s*SETS?\s*(?:EVERY|E|REST|ON)\s*(\d{1,2}):(\d{2})/gi;
-    if((m=reE.exec(tq))&&+m[1]>=2&&+m[1]<=12)add(m,+m[1]);
+    if((m=reE.exec(tq))&&+m[1]>=2&&+m[1]<=12){
+      // Plusieurs efforts enchaînés dans chaque série (ex. « 800m » puis « 400m ») : une saisie par effort
+      const k=+m[1],after=tq.slice(m.index+m[0].length).split(/\n\s*_{5,}/)[0];
+      const segs=after.split('\n').map(l=>l.trim()).filter(l=>/^(\d+\s*m|\d{1,2}:\d{2}|\d+\s*'{1,2})$/i.test(l)).map(l=>l.replace(/\s+/g,''));
+      if(segs.length>=2&&segs.length<=4&&k*segs.length<=30){
+        covered.push([m.index,m.index+m[0].length]);
+        for(let j=0;j<k;j++)groups.push({at:m.index+j*0.001,n:segs.length,label:segs.join(' + '),serie:true,segs});
+      } else add(m,k);
+    }
   }
   // Pas d'intervalles (ex. 40:00 footing) : une seule ligne valeur + RPE
   // (sauf bloc chronométré / rounds / reps : on garde ce score, avec le RPE optionnel à côté)
@@ -866,7 +874,9 @@ function intervalScoring(s){
   groups.sort((x,y)=>x.at-y.at);
   const keep=[];let tot=0;
   for(const g of groups){if(tot+g.n>30)break;keep.push({n:g.n,label:g.label,serie:!!g.serie});tot+=g.n;}
-  return {n:tot,unit,stype,word,groups:keep};
+  // libellé de chaque saisie quand une série enchaîne plusieurs efforts (800m / 400m)
+  const labels=groups.some(g=>g.segs)?[].concat(...groups.slice(0,keep.length).map(g=>g.segs||Array(g.n).fill(''))):null;
+  return labels?{n:tot,unit,stype,word,groups:keep,labels}:{n:tot,unit,stype,word,groups:keep};
 }
 /* Bloc FORCE (hors VBT) : une ligne de saisie par série avec reps + charge + RPE.
    Parties repérées par leur format (« 4 SETS EVERY 4:00 », « 5 SETS REST 2:00 », « 3 SETS TO FIND »),
