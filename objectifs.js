@@ -1,149 +1,144 @@
-/* Objectifs — Admin › Suivi individuel › Objectifs
-   Court / moyen / long terme par athlète (table athlete_goals). */
+/* Objectifs — court / moyen / long terme par athlète (table athlete_goals).
+   · Coach : bouton « 🎯 Objectifs » dans l'espace perso de l'athlète (édition).
+   · Athlète : carte « Mes objectifs » dans son Profil (lecture seule, si au moins un objectif). */
 (function () {
-  var BTN_ID = 'anv-objectifs-btn', PANEL_ID = 'admin-anv-objectifs';
   var HZ = [
     { k: 'court', label: 'Court terme', hint: 'Les prochaines semaines' },
     { k: 'moyen', label: 'Moyen terme', hint: 'Les prochains mois' },
     { k: 'long', label: 'Long terme', hint: "L'année et au-delà" }
   ];
-  var S = { mine: null, q: '', found: [], sel: null, goals: {}, loading: false };
-
   function uid() { return typeof currentUser !== 'undefined' && currentUser ? currentUser.id : null; }
   function client() { return typeof sb !== 'undefined' ? sb : null; }
-  function isAdm() { return typeof currentProfile !== 'undefined' && currentProfile && currentProfile.role === 'admin'; }
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function toast(m) { if (typeof showToast === 'function') showToast(m); }
-  function initials(n) { return String(n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w[0].toUpperCase(); }).join(''); }
   function fmtD(s) { if (!s) return ''; var p = String(s).slice(0, 10).split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
-  function panel() { return document.getElementById(PANEL_ID); }
 
   var CSS = [
-    '#' + PANEL_ID + ' .ob-wrap{padding:0 20px 40px;max-width:1100px}',
-    '#' + PANEL_ID + ' .ob-h{font-family:"Bebas Neue",sans-serif;font-size:28px;letter-spacing:2px;margin:4px 0 2px}',
-    '#' + PANEL_ID + ' .ob-sub{font-size:13px;color:var(--muted);margin-bottom:16px}',
-    '#' + PANEL_ID + ' .ob-search{width:100%;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--border);background:var(--card);color:var(--text);font:15px "DM Sans",sans-serif;margin-bottom:10px}',
-    '#' + PANEL_ID + ' .ob-lbl{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin:10px 0 8px}',
-    '#' + PANEL_ID + ' .ob-ath{display:flex;flex-wrap:wrap;gap:8px}',
-    '#' + PANEL_ID + ' .ob-chip{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px 0 6px;border-radius:20px;border:1px solid var(--border);background:var(--card);color:var(--text);font:600 13px "DM Sans",sans-serif;cursor:pointer}',
-    '#' + PANEL_ID + ' .ob-chip .av{width:28px;height:28px;border-radius:14px;background:var(--card2);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}',
-    '#' + PANEL_ID + ' .ob-chip.on{background:var(--accent);border-color:var(--accent);color:#000}',
-    '#' + PANEL_ID + ' .ob-chip.on .av{background:rgba(0,0,0,.15);color:#000}',
-    '#' + PANEL_ID + ' .ob-who{display:flex;align-items:center;gap:12px;margin:22px 0 12px}',
-    '#' + PANEL_ID + ' .ob-who .athlete-avatar{flex:none}',
-    '#' + PANEL_ID + ' .ob-who b{font-family:"Bebas Neue",sans-serif;font-size:24px;letter-spacing:1.5px;font-weight:400}',
-    '#' + PANEL_ID + ' .ob-grid{display:grid;gap:12px}',
-    '@media (min-width:900px),(orientation:landscape) and (min-width:640px) and (max-height:600px){#' + PANEL_ID + ' .ob-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}',
-    '#' + PANEL_ID + ' .ob-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px}',
-    '#' + PANEL_ID + ' .ob-card h4{margin:0;font-family:"Bebas Neue",sans-serif;font-size:20px;letter-spacing:1.5px;font-weight:400;color:var(--accent)}',
-    '#' + PANEL_ID + ' .ob-card .hint{font-size:12px;color:var(--muted);margin-top:-6px}',
-    '#' + PANEL_ID + ' .ob-card textarea{min-height:130px;resize:vertical;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg,#111);color:var(--text);font:14px/1.5 "DM Sans",sans-serif}',
-    '#' + PANEL_ID + ' .ob-row{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}',
-    '#' + PANEL_ID + ' .ob-row input{min-height:38px;padding:0 10px;border-radius:10px;border:1px solid var(--border);background:var(--bg,#111);color:var(--text);font:13px "DM Sans",sans-serif}',
-    '#' + PANEL_ID + ' .ob-meta{font-size:11px;color:var(--muted);min-height:14px}',
-    '#' + PANEL_ID + ' .ob-empty{font-size:13px;color:var(--muted);padding:14px 0}'
+    '.ob-ov{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.6);display:flex;justify-content:center;align-items:flex-start;overflow-y:auto;padding:20px 12px}',
+    '.ob-sheet{width:100%;max-width:980px;background:var(--dark);border:1px solid var(--border);border-radius:16px;padding:18px}',
+    '.ob-sheet-h{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}',
+    '.ob-sheet-h b{font-family:"Bebas Neue",sans-serif;font-size:22px;letter-spacing:2px;font-weight:400;display:block}',
+    '.ob-sheet-h span{font-size:12px;color:var(--muted)}',
+    '.ob-x{width:40px;height:40px;border-radius:20px;border:1px solid var(--border);background:var(--card);color:var(--text);cursor:pointer;flex:none}',
+    '.ob-grid{display:grid;gap:12px}',
+    '@media (min-width:760px),(orientation:landscape) and (min-width:640px) and (max-height:600px){.ob-sheet .ob-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}',
+    '.ob-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px}',
+    '.ob-card h4{margin:0;font-family:"Bebas Neue",sans-serif;font-size:20px;letter-spacing:1.5px;font-weight:400;color:var(--accent)}',
+    '.ob-card .hint{font-size:12px;color:var(--muted);margin-top:-6px}',
+    '.ob-card textarea{min-height:130px;resize:vertical;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg,#111);color:var(--text);font:14px/1.5 "DM Sans",sans-serif}',
+    '.ob-row{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}',
+    '.ob-row input{min-height:38px;padding:0 10px;border-radius:10px;border:1px solid var(--border);background:var(--bg,#111);color:var(--text);font:13px "DM Sans",sans-serif}',
+    '.ob-meta{font-size:11px;color:var(--muted);min-height:14px}',
+    '.ob-foot{font-size:12px;color:var(--muted);margin-top:12px}',
+    /* carte athlète (Profil) */
+    '#ob-card-a{margin:0 20px 16px;background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden}',
+    '#ob-card-a .ob-ah{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:52px;padding:0 14px;background:none;border:none;color:var(--text);font-family:"Bebas Neue",sans-serif;font-size:18px;letter-spacing:2px;cursor:pointer;text-align:left}',
+    '#ob-card-a .ob-chev{font-size:14px;transition:transform .2s}',
+    '#ob-card-a.open .ob-chev{transform:rotate(180deg)}',
+    '#ob-card-a .ob-ab{display:none;padding:0 14px 14px;flex-direction:column;gap:10px}',
+    '#ob-card-a.open .ob-ab{display:flex}',
+    '#ob-card-a .ob-ai{background:var(--card2);border-radius:12px;padding:12px}',
+    '#ob-card-a .ob-ai h5{margin:0 0 4px;font:700 11px "DM Sans",sans-serif;letter-spacing:1.5px;text-transform:uppercase;color:var(--accent)}',
+    '#ob-card-a .ob-ai p{margin:0;font-size:14px;line-height:1.5;white-space:pre-wrap}',
+    '#ob-card-a .ob-ai small{display:block;margin-top:6px;font-size:11px;color:var(--muted)}'
   ].join('\n');
   function css() { if (!document.getElementById('ob-css')) { var s = document.createElement('style'); s.id = 'ob-css'; s.textContent = CSS; document.head.appendChild(s); } }
 
-  async function loadMine() {
-    var c = client(); if (!c || !uid()) return [];
-    var r = await c.from('profiles').select('id,full_name,email').eq('coach_id', uid()).order('full_name');
-    return (r.data || []).filter(function (p) { return p.id !== uid(); });
-  }
-  async function search(q) {
-    var c = client(); if (!c) return [];
-    var r = await c.from('profiles').select('id,full_name,email').ilike('full_name', '%' + q + '%').order('full_name').limit(20);
-    return r.data || [];
-  }
   async function loadGoals(id) {
     var r = await client().from('athlete_goals').select('*').eq('athlete_id', id);
     var g = {}; (r.data || []).forEach(function (x) { g[x.horizon] = x; }); return g;
   }
 
-  function chip(p) {
-    var on = S.sel && S.sel.id === p.id;
-    return '<button type="button" class="ob-chip' + (on ? ' on' : '') + '" data-ath="' + p.id + '"><span class="av">' + esc(initials(p.full_name || p.email)) + '</span>' + esc(p.full_name || p.email) + '</button>';
-  }
-  function render() {
-    var p = panel(); if (!p) return;
-    var list = S.q.length >= 2 ? S.found : (S.mine || []);
-    var h = '<div class="ob-wrap"><div class="ob-h">Objectifs</div><div class="ob-sub">Court, moyen et long terme pour chaque athlète suivi</div>' +
-      '<input class="ob-search" id="ob-q" type="search" placeholder="Rechercher un athlète…" value="' + esc(S.q) + '" autocomplete="off">' +
-      '<div class="ob-lbl">' + (S.q.length >= 2 ? 'Résultats' : 'Mes suivis individuels') + '</div>' +
-      (S.mine === null ? '<div class="ob-empty">Chargement…</div>' : list.length ? '<div class="ob-ath">' + list.map(chip).join('') + '</div>' : '<div class="ob-empty">Aucun athlète</div>');
-    if (S.sel) {
-      h += '<div class="ob-who"><div class="athlete-avatar">' + esc(initials(S.sel.full_name)) + '</div><b>' + esc(S.sel.full_name || S.sel.email) + '</b></div>';
-      if (S.loading) h += '<div class="ob-empty">Chargement…</div>';
-      else h += '<div class="ob-grid">' + HZ.map(function (z) {
-        var g = S.goals[z.k] || {};
-        return '<div class="ob-card"><h4>' + z.label + '</h4><div class="hint">' + z.hint + '</div>' +
-          '<textarea data-hz="' + z.k + '" placeholder="Objectif ' + z.label.toLowerCase() + '…">' + esc(g.text || '') + '</textarea>' +
-          '<label class="ob-row">Échéance <input type="date" data-due="' + z.k + '" value="' + esc(g.due || '') + '"></label>' +
-          '<div class="ob-meta" id="ob-meta-' + z.k + '">' + (g.updated_at ? 'Mis à jour le ' + fmtD(g.updated_at) : '') + '</div></div>';
-      }).join('') + '</div>';
+  /* ============ COACH : overlay depuis l'espace perso ============ */
+  var C = { ath: null, goals: null };
+  window.openObjectifsAthlete = async function (athleteId, name) {
+    var ath = athleteId ? { id: athleteId, full_name: name } : (window.currentPersoAthlete || (typeof currentPersoAthlete !== 'undefined' ? currentPersoAthlete : null));
+    if (!ath || !ath.id) return;
+    css();
+    C.ath = ath; C.goals = null;
+    var ov = document.getElementById('ob-ov');
+    if (!ov) {
+      ov = document.createElement('div'); ov.id = 'ob-ov'; ov.className = 'ob-ov';
+      ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Objectifs de l’athlète');
+      ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+      document.body.appendChild(ov);
     }
-    p.innerHTML = h + '</div>';
-    bind();
+    render();
+    try { C.goals = await loadGoals(ath.id); } catch (e) { console.error('[objectifs]', e); C.goals = {}; }
+    render();
+  };
+  function close() { saveAll(); var ov = document.getElementById('ob-ov'); if (ov) ov.remove(); }
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && document.getElementById('ob-ov')) close(); });
+
+  function render() {
+    var ov = document.getElementById('ob-ov'); if (!ov) return;
+    var h = '<div class="ob-sheet"><div class="ob-sheet-h"><div><b>Objectifs</b><span>' + esc(C.ath.full_name || C.ath.email || 'Athlète') + '</span></div>' +
+      '<button type="button" class="ob-x" id="ob-close" aria-label="Fermer">✕</button></div>';
+    if (!C.goals) { ov.innerHTML = h + '<div class="spinner"></div></div>'; ov.querySelector('#ob-close').onclick = close; return; }
+    h += '<div class="ob-grid">' + HZ.map(function (z) {
+      var g = C.goals[z.k] || {};
+      return '<div class="ob-card"><h4>' + z.label + '</h4><div class="hint">' + z.hint + '</div>' +
+        '<textarea data-hz="' + z.k + '" aria-label="Objectif ' + z.label.toLowerCase() + '" placeholder="Objectif ' + z.label.toLowerCase() + '…">' + esc(g.text || '') + '</textarea>' +
+        '<label class="ob-row">Échéance <input type="date" data-due="' + z.k + '" value="' + esc(g.due || '') + '"></label>' +
+        '<div class="ob-meta" id="ob-meta-' + z.k + '">' + (g.updated_at ? 'Mis à jour le ' + fmtD(g.updated_at) : '') + '</div></div>';
+    }).join('') + '</div><div class="ob-foot">Enregistré automatiquement. L’athlète voit ses objectifs dans son Profil.</div></div>';
+    ov.innerHTML = h;
+    ov.querySelector('#ob-close').onclick = close;
+    ov.querySelectorAll('[data-hz]').forEach(function (t) { t.onblur = function () { save(t.dataset.hz); }; });
+    ov.querySelectorAll('[data-due]').forEach(function (d) { d.onchange = function () { save(d.dataset.due); }; });
   }
-  var qTimer = null;
-  function bind() {
-    var p = panel();
-    var q = p.querySelector('#ob-q');
-    q.oninput = function () {
-      S.q = q.value.trim(); clearTimeout(qTimer);
-      qTimer = setTimeout(async function () {
-        if (S.q.length >= 2) S.found = await search(S.q);
-        render(); var n = panel().querySelector('#ob-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length);
-      }, 250);
-    };
-    p.querySelectorAll('[data-ath]').forEach(function (b) {
-      b.onclick = async function () {
-        var all = (S.mine || []).concat(S.found);
-        S.sel = all.find(function (x) { return x.id === b.dataset.ath; });
-        S.loading = true; render();
-        S.goals = await loadGoals(S.sel.id); S.loading = false; render();
-      };
-    });
-    p.querySelectorAll('[data-hz]').forEach(function (t) { t.onblur = function () { save(t.dataset.hz); }; });
-    p.querySelectorAll('[data-due]').forEach(function (d) { d.onchange = function () { save(d.dataset.due); }; });
-  }
+  function saveAll() { if (C.goals) HZ.forEach(function (z) { save(z.k); }); }
   async function save(k) {
-    if (!S.sel) return;
-    var p = panel(), t = p.querySelector('[data-hz="' + k + '"]'), d = p.querySelector('[data-due="' + k + '"]');
-    var text = t.value.trim(), due = d.value || null, old = S.goals[k] || {};
+    var ov = document.getElementById('ob-ov'); if (!ov || !C.ath || !C.goals) return;
+    var t = ov.querySelector('[data-hz="' + k + '"]'), d = ov.querySelector('[data-due="' + k + '"]');
+    if (!t || !d) return;
+    var text = t.value.trim(), due = d.value || null, old = C.goals[k] || {};
     if ((old.text || '') === text && (old.due || null) === due) return;
-    var row = { athlete_id: S.sel.id, horizon: k, text: text, due: due, updated_at: new Date().toISOString(), updated_by: uid() };
+    var row = { athlete_id: C.ath.id, horizon: k, text: text, due: due, updated_at: new Date().toISOString(), updated_by: uid() };
+    C.goals[k] = row;
     var r = await client().from('athlete_goals').upsert(row);
-    if (r.error) { toast('❌ ' + r.error.message); return; }
-    S.goals[k] = row;
+    if (r.error) { C.goals[k] = old; toast('❌ ' + r.error.message); return; }
     var m = document.getElementById('ob-meta-' + k); if (m) m.textContent = 'Enregistré ✓';
   }
 
-  async function open() {
-    css();
-    if (S.mine === null) { render(); S.mine = await loadMine(); }
-    render();
+  /* Bouton dans la barre de l'espace perso, à côté de « 📅 Dispos » */
+  function ensureBtn() {
+    var dsp = document.querySelector('.perso-suivi-btn[onclick^="openDisposAthlete"]');
+    if (!dsp || document.getElementById('ob-perso-btn')) return;
+    var b = document.createElement('button');
+    b.id = 'ob-perso-btn'; b.className = 'perso-suivi-btn'; b.type = 'button';
+    b.title = 'Objectifs de l’athlète : court, moyen et long terme';
+    b.textContent = '🎯 Objectifs';
+    b.onclick = function () { window.openObjectifsAthlete(); };
+    dsp.insertAdjacentElement('afterend', b);
   }
 
-  function ensureTab() {
-    var page = document.getElementById('page-admin'), bar = page && page.querySelector('.admin-tabs');
-    if (!bar) return;
-    var b = document.getElementById(BTN_ID);
-    if (!b) {
-      b = document.createElement('button');
-      b.type = 'button'; b.className = 'admin-tab-btn'; b.id = BTN_ID; b.textContent = 'Objectifs';
-      b.addEventListener('click', function () {
-        document.querySelectorAll('.admin-tab-btn').forEach(function (x) { x.classList.remove('active'); });
-        document.querySelectorAll('#page-admin .admin-panel').forEach(function (x) { x.classList.remove('active'); });
-        b.classList.add('active'); panel().classList.add('active');
-        open();
-      });
-      bar.appendChild(b);
+  /* ============ ATHLÈTE : carte « Mes objectifs » dans le Profil ============ */
+  var A = { goals: null, at: 0 };
+  function host() { return document.getElementById('pf-top') || document.getElementById('page-profil'); }
+  async function injectA() {
+    var h = host(); if (!h || !uid()) return;
+    if (!A.goals || Date.now() - A.at > 120000) {
+      A.at = Date.now();
+      try { A.goals = await loadGoals(uid()); } catch (e) { return; }
     }
-    var show = isAdm();
-    if ((b.style.display === 'none') === show) b.style.display = show ? '' : 'none';
-    if (!panel()) { var p = document.createElement('div'); p.className = 'admin-panel'; p.id = PANEL_ID; page.appendChild(p); }
+    var list = HZ.filter(function (z) { return A.goals[z.k] && A.goals[z.k].text; });
+    var cur = document.getElementById('ob-card-a');
+    if (!list.length) { if (cur) cur.remove(); return; }
+    var sig = JSON.stringify(list.map(function (z) { return [A.goals[z.k].text, A.goals[z.k].due]; }));
+    if (cur && h.contains(cur) && cur.dataset.sig === sig) return;
+    css();
+    var open = cur ? cur.classList.contains('open') : (function () { try { return localStorage.getItem('udt_ob_open') !== '0'; } catch (e) { return true; } })();
+    if (cur) cur.remove();
+    var c = document.createElement('div'); c.id = 'ob-card-a'; c.dataset.sig = sig; if (open) c.classList.add('open');
+    c.innerHTML = '<button type="button" class="ob-ah" aria-expanded="' + open + '">🎯 Mes objectifs<span class="ob-chev">▾</span></button><div class="ob-ab">' +
+      list.map(function (z) { var g = A.goals[z.k]; return '<div class="ob-ai"><h5>' + z.label + '</h5><p>' + esc(g.text) + '</p>' + (g.due ? '<small>Échéance : ' + fmtD(g.due) + '</small>' : '') + '</div>'; }).join('') + '</div>';
+    var first = h.firstElementChild; h.insertBefore(c, first ? first.nextSibling : null);
+    var head = c.querySelector('.ob-ah');
+    head.onclick = function () { var o = c.classList.toggle('open'); head.setAttribute('aria-expanded', o); try { localStorage.setItem('udt_ob_open', o ? '1' : '0'); } catch (e) {} };
   }
-  function init() { ensureTab(); setInterval(ensureTab, 1500); }
+
+  function tick() { ensureBtn(); injectA(); }
+  function init() { tick(); setInterval(tick, 1500); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
