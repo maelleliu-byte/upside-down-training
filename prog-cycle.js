@@ -96,7 +96,7 @@
     if (!o) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('div'); el.id = 'cyc-phase'; el.className = 'cyc-phase'; }
     if (el.nextElementSibling !== strip) strip.parentNode.insertBefore(el, strip);
-    var col = hex(o.color);
+    var col = 'var(--accent)';   // avancement du cycle = couleur du thème (pas la couleur du cycle)
     var pct = Math.max(4, Math.min(100, Math.round(o.n / (o.weeks || 1) * 100)));
     el.innerHTML = '<div class="cyc-row"><span class="cyc-nm" style="color:' + col + '">' + esc(o.name) + '</span>' +
       '<span class="cyc-wk">' + (o.start ? fmt(o.start) + ' → ' + fmt(o.end) + ' · ' : '') + 'Sem. <b>' + o.n + '</b>/' + (o.weeks || '?') + '</span></div>' +
