@@ -22,7 +22,7 @@ returns boolean language sql stable security definer set search_path = public as
   select exists (select 1 from profiles where id = auth.uid() and role = 'admin' and studio_id is null);
 $$;
 revoke all on function public.content_is_superadmin() from public;
-grant execute on function public.content_is_superadmin() to anon, authenticated;
+grant execute on function public.content_is_superadmin() to authenticated;
 
 -- Accès au module : admin Upside Down natif ou gestionnaire contenu
 create or replace function public.content_is_member()
@@ -31,7 +31,7 @@ returns boolean language sql stable security definer set search_path = public as
       or exists (select 1 from content_members where user_id = auth.uid());
 $$;
 revoke all on function public.content_is_member() from public;
-grant execute on function public.content_is_member() to anon, authenticated;
+grant execute on function public.content_is_member() to authenticated;
 
 drop policy if exists content_members_read on public.content_members;
 create policy content_members_read on public.content_members for select to authenticated
@@ -141,3 +141,8 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.content_busy(date, date) from public;
 grant execute on function public.content_busy(date, date) to authenticated;
+
+-- Aucun accès sans compte (Supabase donne EXECUTE à anon par défaut sur les nouvelles fonctions)
+revoke execute on function public.content_busy(date, date) from anon;
+revoke execute on function public.content_is_member() from anon;
+revoke execute on function public.content_is_superadmin() from anon;
