@@ -780,31 +780,18 @@
     render();
   }
 
-  /* ---------- page dédiée pour les gestionnaires boutique (pas d'accès à l'admin) ---------- */
-  function openMgrPage() {
-    if (typeof goPage === 'function') goPage('boutique');
-    injectCss(); loadAll();
-  }
+  /* ---------- gestionnaires boutique (pas d'accès à l'admin) : onglet « Shop » du bouton Admin (gestion-nav.js) ---------- */
+  var mgrReg = false;
   function ensureMgrPage() {
-    var adminPage = document.getElementById('page-admin');
-    var item = document.getElementById('bq-menu-item');
-    if (!mgr || superadmin()) { if (item) item.style.display = 'none'; return; }
-    var page = document.getElementById('page-boutique');
-    if (!page && adminPage) {
-      page = document.createElement('div'); page.className = 'page'; page.id = 'page-boutique'; page.style.display = 'none';
-      page.style.padding = '16px 16px 90px';
-      var p = document.createElement('div'); p.id = PANEL_ID; page.appendChild(p);
-      adminPage.parentNode.insertBefore(page, adminPage.nextSibling);
+    if (!window.UDGestion) return;
+    if (!mgrReg) {
+      mgrReg = true;
+      UDGestion.register('boutique', { label: 'Shop', order: 1, allowed: function () { return mgr && !superadmin(); }, open: function () { injectCss(); loadAll(); } });
     }
-    var profBtn = document.querySelector('#bottom-nav .nav-btn[data-page="profil"]');
-    if (!item && profBtn) {
-      item = document.createElement('button'); item.type = 'button'; item.className = 'nav-btn'; item.id = 'bq-menu-item';
-      item.dataset.page = 'boutique';
-      item.innerHTML = '<span class="nav-icon">🛍️</span><span class="nav-label">Shop</span>';
-      item.onclick = openMgrPage;
-      profBtn.parentNode.insertBefore(item, profBtn.nextSibling);
-    }
-    if (item) item.style.display = '';
+    if (!mgr || superadmin()) { UDGestion.sync(); return; }
+    var h = UDGestion.host('boutique');
+    if (h && !panel()) { var p = document.createElement('div'); p.id = PANEL_ID; h.appendChild(p); }
+    UDGestion.sync();
   }
 
   /* ---------- onglet admin (même principe que les autres modules) ---------- */

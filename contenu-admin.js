@@ -1080,27 +1080,18 @@
   function panelVisible() { var p = panel(); return !!(p && p.offsetParent); }
   function open(v) { view = v || view; injectCss(); bind(); loadAll(); }
 
-  /* ---------- page dédiée pour les gestionnaires (pas d'accès à l'admin) ---------- */
+  /* ---------- membres non admin : onglet « Contenu » du bouton Admin (gestion-nav.js) ---------- */
+  var mgrReg = false;
   function ensureMgrPage() {
-    var adminPage = document.getElementById('page-admin');
-    var item = document.getElementById('ct-menu-item');
-    if (!isMember || superadmin()) { if (item) item.style.display = 'none'; return; }
-    var page = document.getElementById('page-contenu');
-    if (!page && adminPage) {
-      page = document.createElement('div'); page.className = 'page'; page.id = 'page-contenu'; page.style.display = 'none';
-      page.style.padding = '16px 12px 90px';
-      adminPage.parentNode.insertBefore(page, adminPage.nextSibling);
+    if (!window.UDGestion) return;
+    if (!mgrReg) {
+      mgrReg = true;
+      UDGestion.register('contenu', { label: 'Contenu', order: 2, allowed: function () { return isMember && !superadmin(); }, open: function () { open(); } });
     }
-    if (page && !panel()) { var p = document.createElement('div'); p.id = PANEL_ID; page.appendChild(p); }
-    var profBtn = document.querySelector('#bottom-nav .nav-btn[data-page="profil"]');
-    if (!item && profBtn) {
-      item = document.createElement('button'); item.type = 'button'; item.className = 'nav-btn'; item.id = 'ct-menu-item';
-      item.dataset.page = 'contenu';
-      item.innerHTML = '<span class="nav-icon">📅</span><span class="nav-label">Contenu</span>';
-      item.onclick = function () { if (typeof goPage === 'function') goPage('contenu'); open(); };
-      profBtn.parentNode.insertBefore(item, profBtn.nextSibling);
-    }
-    if (item) item.style.display = '';
+    if (!isMember || superadmin()) { UDGestion.sync(); return; }
+    var h = UDGestion.host('contenu');
+    if (h && !panel()) { var p = document.createElement('div'); p.id = PANEL_ID; h.appendChild(p); }
+    UDGestion.sync();
   }
 
   /* ---------- onglets admin (repris par le menu admin-nav.js) ---------- */
