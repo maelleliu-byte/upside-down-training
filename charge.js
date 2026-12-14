@@ -1,7 +1,7 @@
 /* =========================================================================
    CHARGE D'ENTRAÎNEMENT — modèle sRPE (Foster)
    Saisie par bloc (RPE × minutes), agrégation par jour.
-   Échauffement + Mobilité exclus par défaut, l'athlète peut basculer.
+   Échauffement exclu par défaut (l'athlète peut basculer) ; la mobilité compte (RPE souvent bas).
    Tables : training_load_days / training_load_blocks
    Fonctions : training_load_series() / training_load_weeks()
    Chargé APRÈS wellness.js (on surcharge renderSessions une dernière fois).
@@ -20,7 +20,7 @@
   const TYPEMAP={
     wod:['CF',true], strength:['STR',true], weightlifting:['WL',true], gymnastics:['GYM',true],
     skill:['GYM',true], renforcement:['BODY',true], bodybuilding:['BODY',true], engine:['ERG',true],
-    run:['CAP',true], warmup:['BODY',false], mobility:['BODY',false]
+    run:['CAP',true], warmup:['BODY',false], mobility:['BODY',true]
   };
   const RPEC=['#2E8B57','#3F9A55','#6AA84F','#9DB443','#C9A93A','#D98A2B','#D7712C','#CF5A30','#C24A3D','#A8322B'];
 
@@ -77,6 +77,8 @@
     color:var(--muted);font-size:12px;cursor:pointer}
   .chg-mod[aria-pressed="true"]{border-color:${TEAL};color:${TEAL};font-weight:700}
   .chg-rpe{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
+  .chg-lbl-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .chg-guide-lnk{background:none;border:0;padding:6px 0;color:var(--accent);font:600 12px 'DM Sans',sans-serif;text-transform:none;letter-spacing:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
   .chg-rpe button{padding:9px 0;border-radius:8px;border:1px solid var(--border);background:transparent;
     color:var(--text);font-size:13px;font-weight:700;cursor:pointer}
   .chg-rpeh{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:4px}
@@ -365,7 +367,7 @@
             style="width:100%;background:var(--card2,transparent);border:1px solid var(--border);color:var(--text);padding:10px;border-radius:8px;font-size:14px">`:''}
         <div class="chg-lbl">Modalité</div>
         <div class="chg-mods">${MODS.map(([k,l])=>`<button class="chg-mod" data-mod="${k}" aria-pressed="${mod===k}">${l}</button>`).join('')}</div>
-        <div class="chg-lbl">RPE de séance</div>
+        <div class="chg-lbl chg-lbl-row"><span>RPE de séance</span><button type="button" class="chg-guide-lnk" onclick="window.openChargeGuide&&openChargeGuide()">Comment remplir ?</button></div>
         <div class="chg-rpe">${[1,2,3,4,5,6,7,8,9,10].map(n=>
           `<button data-rpe="${n}" ${n===rpe?`style="background:${RPEC[n-1]};border-color:${RPEC[n-1]};color:#fff"`:''}>${n}</button>`).join('')}</div>
         <div class="chg-rpeh"><span>Très facile</span><span>Modéré</span><span>Maximal</span></div>
@@ -375,7 +377,7 @@
           <div class="chg-ua"><b data-ua>${fmt(ua)}</b><span>RPE × min = UA</span></div>
         </div>
         <label class="chg-count"><input type="checkbox" data-counts ${counts?'checked':''}>
-          <span>Compte dans la charge${defCounts?'':' (échauffement / mobilité : décoché par défaut)'}</span></label>
+          <span>Compte dans la charge${defCounts?'':' (échauffement : décoché par défaut)'}</span></label>
         <button class="chg-save" data-save>${saved?'Mettre à jour':'Enregistrer'}</button>
       </div>
     </div>`;
@@ -450,9 +452,9 @@
   const TIME_HINT={
     strength:'1re série → dernière rep, repos compris',weightlifting:'1re série → dernière rep, repos compris',
     gymnastics:'1re série → dernière rep, repos compris',skill:'1re série → dernière rep, repos compris',
-    wod:'temps du WOD + récup entre les blocs',engine:'temps total : warm-up + séance + récup',
+    wod:'temps du WOD (For Time : ton temps · AMRAP/EMOM : durée annoncée · intervalles : repos entre les rounds compris)',engine:'temps total : warm-up + séance + récup',
     run:'temps total : warm-up + séance + récup',bodybuilding:'temps total du bloc',renforcement:'temps total du bloc',
-    warmup:'temps total du bloc',mobility:'temps total du bloc'
+    warmup:'temps total du bloc',mobility:'temps total du bloc · RPE souvent bas (1 à 3)'
   };
   const mmss=(m,s)=>(+m||0)+(+s||0)/60;
   /* Repère « prévu par le format », à titre indicatif seulement */
@@ -504,12 +506,12 @@
           <div class="chg-thint">${TIME_HINT[s.type]||'temps total du bloc'}${est?` · prévu par le format : ~${est} min`:''}</div></div>
         <div class="chg-ua"><b data-ua>${fmt(ua)}</b><span>RPE × min = UA</span></div>
       </div>
-      <div class="chg-lbl">RPE du bloc</div>
+      <div class="chg-lbl chg-lbl-row"><span>RPE du bloc</span><button type="button" class="chg-guide-lnk" onclick="window.openChargeGuide&&openChargeGuide()">Comment remplir ?</button></div>
       <div class="chg-rpe">${[1,2,3,4,5,6,7,8,9,10].map(n=>
         `<button type="button" data-rpe="${n}" ${n===rpe?`style="background:${RPEC[n-1]};border-color:${RPEC[n-1]};color:#fff"`:''}>${n}</button>`).join('')}</div>
       <div class="chg-rpeh"><span>Très facile</span><span>Modéré</span><span>Maximal</span></div>
       <label class="chg-count"><input type="checkbox" data-counts ${counts?'checked':''}>
-        <span>Compte dans la charge${(TYPEMAP[s.type]||['CF',true])[1]?'':' (échauffement / mobilité : décoché par défaut)'}</span></label>
+        <span>Compte dans la charge${(TYPEMAP[s.type]||['CF',true])[1]?'':' (échauffement : décoché par défaut)'}</span></label>
       </div>
     </div>`;
   }
