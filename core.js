@@ -798,7 +798,8 @@ function selectProg(id){currentProg=programmes.find(p=>p.id===id);activateProgTa
 function activateProgTab(id){
   document.querySelectorAll('.prog-tab').forEach(t=>{
     const p=programmes.find(p=>p.id===t.dataset.id);if(!p)return;
-    if(t.dataset.id===id){t.style.borderColor=p.color;t.style.color=p.color;t.style.background=p.color+'18';}
+    // onglet actif = couleur du thème choisi (pas la couleur de la prog en vitrine)
+    if(t.dataset.id===id){t.style.borderColor='var(--accent)';t.style.color='var(--accent)';t.style.background='color-mix(in srgb,var(--accent) 10%,transparent)';}
     else{t.style.cssText='';}
   });
   if(currentProg)document.getElementById('prog-topbar-title').textContent=currentProg.name.toUpperCase();
