@@ -40,6 +40,7 @@
     { id: 'contenu', label: 'Création de contenu', items: [
       { key: '#ct-btn-plan', label: 'Planning contenu' },
       { key: '#ct-btn-ideas', label: "Banque d'idées" },
+      { key: '#ct-btn-lib', label: 'Bibliothèque' },
       { key: '#ct-btn-team', label: 'Projets et équipe' }] },
     { id: 'boutique', label: 'Boutique', items: [
       { key: '#bq-admin-tab-btn', label: 'Stock, commandes et devis' }] }
