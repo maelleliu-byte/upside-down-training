@@ -886,15 +886,21 @@ function strengthSetSlots(s){
   if(/^(time|rounds|text)$/.test(s.score_type||''))return null;
   const txt=String(s.content||'').replace(/<br\s*\/?>/gi,'\n').replace(/<\/(div|p|li)>/gi,'\n').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ');
   const lines=txt.split('\n').map(l=>l.replace(/\s+/g,' ').trim());
-  const parts=[];let cur=null;
+  const parts=[];let cur=null,head=null,par=0,blk=[];
+  // Supersets (une partie par mouvement) : séances à partir du 21/12/2026, l'historique garde son découpage
+  const ss=String(s.date||'')>='2026-12-21';
+  const movLbl=t=>t.replace(/\b(START|AT|FROM|TO|OR|RPE|RIR|UNBROKEN|ENTRE|\d+%).*$/i,'').replace(/\d+(?:[.,]\d+)?(?:\/\d+(?:[.,]\d+)?)?\s*(?:KG|"|''?)?\s*$/i,'').trim().toUpperCase().slice(0,32);
   for(const l of lines){
     if(!l)continue;
-    if(/^_{5,}$/.test(l)){cur=null;continue;}
+    if(/^_{5,}$/.test(l)){cur=null;head=null;blk=[];continue;}
+    // « SETS IMPAIRS » / « SETS PAIRS » : alternance de deux mouvements dans le même bloc
+    const sp=head&&l.match(/^(?:SETS?|S[EÉ]RIES?)\s+(IMPAIRE?S?|PAIRE?S?)\s*:?$/i);
+    if(sp){par=/^IMP/i.test(sp[1])?1:2;continue;}
     // « 4x3 BACK SQUAT REPOS 2:30 » : séries, reps et mouvement sur la même ligne
     const hx=l.match(/^(\d+)\s*[x×]\s*(\d+)\s+([A-Za-zÀ-ÿ][^%@]*)/i);
     if(hx&&+hx[1]>=1&&+hx[1]<=12){cur={n:+hx[1],reps:hx[2],label:hx[3].replace(/\b(REPOS|REST|EVERY|START|AT|RPE)\b.*$/i,'').trim().toUpperCase().slice(0,32)};parts.push(cur);continue;}
     const h=l.replace(/^[^0-9A-Za-z]+/,'').match(/^(\d+)\s*(?:SETS?|S[EÉ]RIES?)\b/i);
-    if(h){const n=+h[1];cur=(n>=1&&n<=12)?{n,reps:'',label:''}:null;if(cur)parts.push(cur);continue;}
+    if(h){const n=+h[1];cur=(n>=1&&n<=12)?{n,reps:'',label:''}:null;head=cur?n:null;par=0;blk=[];if(cur)parts.push(cur);continue;}
     // « SET 1 : 2 BACK SQUAT … » / « SET 3 & 4 : 1 BACK SQUAT … » : reps propres à chaque série
     const ps=cur&&l.match(/^SETS?\s+(\d+)(?:\s*(?:&|ET|À|A|-|,)\s*(\d+))?\s*:\s*(\d+)\s+([A-Za-zÀ-ÿ][^%@]*)/i);
     if(ps){
@@ -903,11 +909,15 @@ function strengthSetSlots(s){
       if(!cur.label)cur.label=ps[4].replace(/\b(START|AT|FROM|TO|OR|RPE|CHARGE|\d+%).*$/i,'').replace(/\d+(?:[.,]\d+)?\s*$/,'').trim().toUpperCase().slice(0,32);
       continue;
     }
-    if(cur&&!cur.label){
-      // « 3 BACK SQUAT », « 1.1 BENCH PRESS » (cluster), « 2+1 CLEAN », « 8/8 … »
-      const m=l.match(/^(\d+(?:\s*[.+\/]\s*\d+)*)\s*(RM\b)?\s*([A-Za-zÀ-ÿ][^%@]*)/i);
-      if(m){cur.reps=m[1].includes('/')?'':m[1].replace(/\s+/g,'');
-        cur.label=m[3].replace(/\b(START|AT|FROM|TO|OR|RPE|\d+%).*$/i,'').replace(/\d+(?:[.,]\d+)?\s*$/,'').trim().toUpperCase().slice(0,32);}
+    if(cur){
+      // « 3 BACK SQUAT », « 1.1 BENCH PRESS » (cluster), « 2+1 CLEAN », « 8/8 … », « 12m SLED PUSH »
+      const m=l.match(/^(\d+(?:\s*[.+\/]\s*\d+)*)\s*(RM\b|M\b|CAL\b)?\s*([A-Za-zÀ-ÿ][^%@]*)/i);
+      if(m&&!/^(MIN|SEC|REST|REPOS|RIR|RPE|X)\b/i.test(m[3])){
+        const reps=m[1].includes('/')?'':m[1].replace(/\s+/g,'')+(/^M$/i.test(m[2]||'')?'m':'');
+        // Superset (mouvements enchaînés dans la même série) : une partie par mouvement
+        if(cur.label&&head&&ss){const lb=movLbl(m[3]);if(!lb||blk.includes(lb))continue;const n=par?(par===1?Math.ceil(head/2):Math.floor(head/2)):head;cur={n,reps,label:lb};blk.push(lb);parts.push(cur);}
+        else if(!cur.label){cur.reps=reps;cur.label=movLbl(m[3]);blk.push(cur.label);if(par&&head)cur.n=par===1?Math.ceil(head/2):Math.floor(head/2);}
+      }
     }
   }
   const keep=parts.filter(p=>p.label);
