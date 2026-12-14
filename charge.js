@@ -367,7 +367,7 @@
             style="width:100%;background:var(--card2,transparent);border:1px solid var(--border);color:var(--text);padding:10px;border-radius:8px;font-size:14px">`:''}
         <div class="chg-lbl">Modalité</div>
         <div class="chg-mods">${MODS.map(([k,l])=>`<button class="chg-mod" data-mod="${k}" aria-pressed="${mod===k}">${l}</button>`).join('')}</div>
-        <div class="chg-lbl chg-lbl-row"><span>RPE de séance</span><button type="button" class="chg-guide-lnk" onclick="window.openChargeGuide&&openChargeGuide()">Comment remplir ?</button></div>
+        <div class="chg-lbl chg-lbl-row"><span>RPE de séance</span><button type="button" class="chg-guide-lnk" onclick="window.openChargeGuide&&openChargeGuide()">Comment renseigner son RPE ?</button></div>
         <div class="chg-rpe">${[1,2,3,4,5,6,7,8,9,10].map(n=>
           `<button data-rpe="${n}" ${n===rpe?`style="background:${RPEC[n-1]};border-color:${RPEC[n-1]};color:#fff"`:''}>${n}</button>`).join('')}</div>
         <div class="chg-rpeh"><span>Très facile</span><span>Modéré</span><span>Maximal</span></div>
@@ -503,10 +503,10 @@
       <div class="chg-time">
         <div class="f"><div class="chg-lbl" style="margin-top:0">Mon temps de séance (min)</div>
           <input type="number" inputmode="numeric" min="1" max="600" data-min value="${min}" placeholder="${est||''}">
-          <div class="chg-thint">${TIME_HINT[s.type]||'temps total du bloc'}${est?` · prévu par le format : ~${est} min`:''}</div></div>
+          ${est?`<div class="chg-thint">Prévu par le format : ~${est} min</div>`:''}</div>
         <div class="chg-ua"><b data-ua>${fmt(ua)}</b><span>RPE × min = UA</span></div>
       </div>
-      <div class="chg-lbl chg-lbl-row"><span>RPE du bloc</span><button type="button" class="chg-guide-lnk" onclick="window.openChargeGuide&&openChargeGuide()">Comment remplir ?</button></div>
+      <div class="chg-lbl chg-lbl-row"><span>RPE du bloc</span><button type="button" class="chg-guide-lnk" onclick="window.openChargeGuide&&openChargeGuide()">Comment renseigner son RPE ?</button></div>
       <div class="chg-rpe">${[1,2,3,4,5,6,7,8,9,10].map(n=>
         `<button type="button" data-rpe="${n}" ${n===rpe?`style="background:${RPEC[n-1]};border-color:${RPEC[n-1]};color:#fff"`:''}>${n}</button>`).join('')}</div>
       <div class="chg-rpeh"><span>Très facile</span><span>Modéré</span><span>Maximal</span></div>

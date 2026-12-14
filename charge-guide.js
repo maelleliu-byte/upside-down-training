@@ -1,6 +1,6 @@
 /* =========================================================================
-   GUIDE « COMMENT REMPLIR MA CHARGE ? » — ouvert depuis la saisie de la charge
-   (lien « Comment remplir ? » à côté du RPE). Règles UDT :
+   GUIDE « COMMENT RENSEIGNER SON RPE ? » — ouvert depuis la saisie de la charge
+   (lien « Comment renseigner son RPE ? » à côté du RPE). Règles UDT :
    - charge du bloc = RPE × minutes (UA), on additionne les blocs ;
    - force / sauts / haltéro / gym / bodybuilding : durée du bloc, récup comprises ;
    - WOD : temps du WOD seulement (For Time = ton temps, AMRAP/EMOM = durée
@@ -27,7 +27,7 @@
     '.cg-f i{font:400 28px "Bebas Neue",sans-serif;color:var(--muted);font-style:normal}',
     '.cg-f .ua{background:color-mix(in srgb,var(--accent) 14%,transparent);border-radius:12px;padding:8px 2px}',
     '.cg-f .ua b{color:var(--accent)}',
-    '.cg-r{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}',
+    '.cg-r-unused{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}',
     '.cg-r div{background:var(--card2);border-radius:12px;padding:10px 12px;font-size:13px}',
     '.cg-r b{display:block;font:400 17px "Bebas Neue",sans-serif;letter-spacing:1px;color:var(--accent)}',
     '.cg-s{margin-top:22px;padding-top:18px;border-top:1px solid var(--border)}',
@@ -65,7 +65,7 @@
     '.cg-t div{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:10px 12px;font-size:13px}',
     '.cg-t b{display:block;margin-bottom:2px}',
     '.cg-ok{display:block;width:100%;margin-top:18px;min-height:46px;border-radius:12px;border:0;background:var(--accent);color:var(--on-accent,#000);font:700 14px "DM Sans",sans-serif;cursor:pointer}',
-    '@media(max-width:560px){.cg-f{grid-template-columns:1fr auto 1fr;row-gap:4px}.cg-f .eq{grid-column:1/-1}.cg-f .ua{grid-column:1/-1}.cg-r,.cg-t{grid-template-columns:1fr}.cg-sl{grid-template-columns:1fr 1fr}}'
+    '@media(max-width:560px){.cg-f{grid-template-columns:1fr auto 1fr;row-gap:4px}.cg-f .eq{grid-column:1/-1;text-align:center;line-height:.8}.cg-f .ua{grid-column:1/-1}.cg-r,.cg-t{grid-template-columns:1fr}.cg-sl{grid-template-columns:1fr 1fr}}'
   ].join('\n');
 
   function bar(parts) { return '<div class="cg-bar" aria-hidden="true">' + parts.map(function (p) { return '<span class="' + p[0] + '" style="flex:' + p[1] + (p[3] ? ';opacity:' + p[3] : '') + '">' + (p[2] || '') + '</span>'; }).join('') + '</div>'; }
@@ -98,21 +98,23 @@
       return '<div class="cg-dr' + (off ? ' off' : '') + '"><span>' + b[0] + '<small>' + (off ? 'non compté' : 'RPE ' + b[1] + ' × ' + b[2] + ' min') + '</small></span><div class="t" style="width:' + w + '%"></div><span class="v">' + (off ? '—' : ua + ' UA') + '</span></div>';
     }).join('');
     return '<div class="cg" role="dialog" aria-modal="true" aria-labelledby="cg-t">' +
-      '<div class="cg-top"><h2 id="cg-t">Comment remplir ma charge</h2><button type="button" class="cg-x" aria-label="Fermer">✕</button></div>' +
+      '<div class="cg-top"><h2 id="cg-t">Comment renseigner son RPE</h2><button type="button" class="cg-x" aria-label="Fermer">✕</button></div>' +
       '<p class="cg-lead">Après chaque bloc : une note d\'effort (RPE) et une durée. L\'app multiplie les deux : c\'est la charge du bloc, en unités arbitraires (UA). Les blocs s\'additionnent sur la journée, par modalité.</p>' +
       '<div class="cg-f" role="img" aria-label="RPE 7 multiplié par 20 minutes égale 140 UA"><div><b>7</b><small>RPE du bloc</small></div><i>×</i><div><b>20</b><small>minutes</small></div><i class="eq">=</i><div class="ua"><b>140 UA</b><small>charge du bloc</small></div></div>' +
-      '<div class="cg-r"><div><b>Un bloc = une saisie</b>Force, WOD, course, mobilité… chaque bloc a son RPE et sa durée.</div><div><b>Note à chaud</b>Juste après le bloc (ou dans les 30 min), en pensant au bloc entier, pas seulement à la fin.</div><div><b>Échauffement</b>Non compté, sauf en endurance.</div></div>' +
+      '<div class="cg-s" style="border-top:0;padding-top:0;margin-top:16px"><h2>Les règles d\'or</h2><div class="cg-t">' +
+      '<div><b>Un bloc = une saisie</b>Force, WOD, course, mobilité… chaque bloc a son RPE et sa durée.</div>' +
+      '<div><b>Note à chaud</b>Juste après le bloc (ou dans les 30 min), en pensant au bloc entier, pas seulement à la fin.</div>' +
+      '<div><b>Échauffement</b>Jamais compté, sauf en endurance où il fait partie de la séance.</div>' +
+      '<div><b>Bloc écourté</b>Mets la durée réellement faite, pas celle prévue.</div>' +
+      '<div><b>Honnête, pas héroïque</b>RPE 10 = tu n\'aurais pas pu faire une rep de plus.</div>' +
+      '<div><b>Séance hors prog</b>Ajoute-la aussi (footing, match, rando) : tout ce qui fatigue compte.</div>' +
+      '<div style="grid-column:1/-1"><b>Sois régulier</b>Toujours la même façon de compter : c\'est la constance qui rend ta courbe de charge fiable.</div></div></div>' +
       '<div class="cg-s"><h2>Quelle durée compter ?</h2><div class="cg-key"><span class="w">Travail</span><span class="r">Récupération</span><span class="x">Non compté</span></div>' +
       BLOCKS.map(function (b) { return '<div class="cg-b"><h3>' + b[0] + '</h3><p>' + b[1] + '</p>' + b[2] + '<div class="cg-ex">' + b[3] + '</div></div>'; }).join('') + '</div>' +
       '<div class="cg-s"><h2>L\'échelle RPE</h2>' +
       '<div class="cg-sc">' + RPEC.map(function (c, i) { return '<div style="background:' + c + '">' + (i + 1) + '</div>'; }).join('') + '</div>' +
-      '<div class="cg-sl"><div><b>1–2</b>Très facile, tu parles sans effort</div><div><b>3–4</b>Facile, respiration aisée</div><div><b>5–6</b>Modéré à soutenu, phrases courtes</div><div><b>7–8</b>Dur, quelques mots seulement</div><div><b>9–10</b>Très dur à maximal, plus rien en réserve</div></div></div>' +
+      '<div class="cg-sl"><div><b>1–2</b>Très facile</div><div><b>3–4</b>Facile</div><div><b>5–6</b>Modéré</div><div><b>7–8</b>Soutenu / dur</div><div><b>9–10</b>Très dur / maximal</div></div></div>' +
       '<div class="cg-s"><h2>Exemple d\'une journée</h2><div class="cg-d">' + day + '</div><div class="cg-tot"><span>Charge du jour</span><b>' + tot + ' UA</b></div><p class="cg-lead" style="margin:6px 0 0;font-size:12px">Exemple fictif, pour illustrer le calcul.</p></div>' +
-      '<div class="cg-s"><h2>Les règles d\'or</h2><div class="cg-t">' +
-      '<div><b>Sois régulier</b>Toujours la même façon de compter : c\'est la constance qui rend la courbe fiable.</div>' +
-      '<div><b>Honnête, pas héroïque</b>RPE 10 = tu n\'aurais pas pu faire une rep de plus.</div>' +
-      '<div><b>Bloc écourté</b>Mets la durée réellement faite, pas celle prévue.</div>' +
-      '<div><b>Séance hors prog</b>Ajoute-la aussi (footing, match, rando) : tout ce qui fatigue compte.</div></div></div>' +
       '<button type="button" class="cg-ok">J\'ai compris</button></div>';
   }
 
