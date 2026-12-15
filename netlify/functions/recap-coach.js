@@ -6,8 +6,16 @@
 const { notify } = require('./lib/notify');
 const { createClient } = require('@supabase/supabase-js');
 
-// Coachs qui reçoivent les récaps (pour l'instant : Alexis)
-const RECAP_COACHS = ['8aa7e69d-bfda-4db5-81b5-9f9e7d960644'];
+// Chaque coach référent reçoit le récap de SES athlètes uniquement (profiles.coach_id = coach).
+// Studios (coachs avec un studio_id) : désactivés tant que INCLURE_STUDIOS = false.
+const INCLURE_STUDIOS = false;
+async function recapCoachs(sb) {
+  const { data: ath } = await sb.from('profiles').select('coach_id').not('coach_id', 'is', null);
+  const ids = [...new Set((ath || []).map((a) => a.coach_id))];
+  if (!ids.length) return [];
+  const { data: coachs } = await sb.from('profiles').select('id,studio_id').in('id', ids);
+  return (coachs || []).filter((c) => INCLURE_STUDIOS || !c.studio_id).map((c) => c.id);
+}
 
 function parisParts(d) {
   const f = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hour12: false });
@@ -50,11 +58,13 @@ exports.handler = async (event) => {
   const day = q.d && forced ? q.d : p.iso;
   const report = [];
 
-  for (const coach of RECAP_COACHS) {
+  const coachs = q.coach && forced ? [q.coach] : await recapCoachs(sb);
+  for (const coach of coachs) {
     const { data, error } = await sb.rpc('coach_day_recap', { p_coach: coach, p_day: day });
     if (error) { report.push(`${coach}: ${error.message}`); continue; }
     const ath = data || [];
     const planned = ath.filter((a) => !a.absent && !a.off && (a.sessions || []).some(needsLoad));
+    if (!planned.length) { report.push(`${coach}: aucun athlète avec séance ce jour`); continue; }
 
     if (mode === 'matin') {
       const filled = planned.filter((a) => forme(a).filled);
