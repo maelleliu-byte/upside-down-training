@@ -21,12 +21,14 @@ exports.handler = async () => {
     sb.from('push_subscriptions').select('*').in('user_id', users)
   ]);
   const P = Object.fromEntries((prefs || []).map((p) => [p.user_id, p.prefs || {}]));
+  const MANDATORY = new Set(['reminder', 'coach_message', 'planning']);
   const S = {};
   (subs || []).forEach((s) => { (S[s.user_id] = S[s.user_id] || []).push(s); });
 
   const sent = [], skipped = [], expired = new Set();
   for (const r of ready) {
-    const on = (P[r.user_id] || {})[r.kind] !== false && (P[r.user_id] || {}).push !== false;
+    // Charge d'entraînement, messages du coach et planning : toujours envoyés (non désactivables).
+    const on = MANDATORY.has(r.kind) || ((P[r.user_id] || {})[r.kind] !== false && (P[r.user_id] || {}).push !== false);
     const list = S[r.user_id] || [];
     if (!on || !list.length) { skipped.push(r.id); continue; }
     const payload = JSON.stringify({ title: r.title, body: r.body, icon: '/icon-192.png', badge: '/icon-192.png', tag: r.tag || r.kind + '-' + r.id, url: r.url || '/?notifs=1' });

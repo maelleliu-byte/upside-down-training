@@ -15,13 +15,14 @@
     comment: ['Commentaires sur mes scores', 'chat', 'athlete'],
     coach_message: ['Messages de mon coach', 'chat', 'athlete'],
     planning: ['Modifications de mon planning', 'calendar', 'athlete'],
-    reminder: ['Rappels : charge et score à compléter', 'bell', 'athlete'],
+    reminder: ['Rappels : charge d’entraînement et score à compléter', 'bell', 'athlete'],
     recap_morning: ['État de forme du matin (9 h)', 'sun', 'coach'],
     missing: ['Charge / scores non renseignés (21 h)', 'warn', 'coach'],
     recap_day: ['Récap du jour (21 h)', 'chart', 'coach'],
     dispos: ['Disponibilités des athlètes', 'calendar', 'coach'],
     avancement: ['Avancement de la programmation (dimanche)', 'clip', 'coach']
   };
+  var LOCKED = { coach_message: 1, planning: 1, reminder: 1 };
   var S = { items: null, unread: 0, tab: 'list', prefs: null, open: false };
 
   function uid() { return typeof currentUser !== 'undefined' && currentUser ? currentUser.id : null; }
@@ -78,6 +79,7 @@
     '.nt-sw input:checked{background:var(--accent);border-color:var(--accent)}',
     '.nt-sw input:checked::after{transform:translateX(18px);background:var(--on-accent,#000)}',
     '.nt-sw input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}',
+    '.nt-lock{cursor:default}.nt-lock em{flex:none;font-style:normal;font:700 11px "DM Sans",sans-serif;color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);padding:4px 9px;border-radius:8px}',
     '.nt-box{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:4px 12px;margin-bottom:10px}',
     '#push-notif-menu-item{display:none!important}'
   ].join('\n');
@@ -187,12 +189,13 @@
       var grp = function (role, title) {
         var keys = Object.keys(KINDS).filter(function (k) { return KINDS[k][2] === role; });
         return '<div class="nt-g">' + title + '</div><div class="nt-box">' + keys.map(function (k) {
+          if (LOCKED[k]) return '<div class="nt-sw nt-lock"><span>' + KINDS[k][0] + '</span><em>Toujours activé</em></div>';
           return '<label class="nt-sw"><span>' + KINDS[k][0] + '</span><input type="checkbox" data-pref="' + k + '"' + (P[k] === false ? '' : ' checked') + '></label>';
         }).join('') + '</div>';
       };
       h += grp('athlete', 'Mon activité');
       if (isAdm()) h += grp('coach', 'Coach');
-      h += '<p style="color:var(--muted);font-size:12px;margin:8px 2px 0">Un type désactivé ne t’envoie plus de notification sur le téléphone ; il reste visible dans Activité.</p>';
+      h += '<p style="color:var(--muted);font-size:12px;margin:8px 2px 0">Les rappels de charge, les messages du coach et les modifications de planning sont toujours envoyés. Un type désactivé ne t’envoie plus de notification sur le téléphone ; il reste visible dans Activité.</p>';
     }
     ov.innerHTML = h + '</div>';
     ov.querySelector('.nt-x').onclick = close;
