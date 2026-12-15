@@ -5,6 +5,11 @@
 [functions."rappel-avancement"]
   schedule = "0 10,11 * * 0"
 
+# Récaps coach : 9 h (forme du matin) et 21 h (oublis + récap du jour), heure de Paris
+# (7/8 h et 19/20 h UTC selon l'heure d'été/hiver ; la fonction ne garde que 9 h et 21 h à Paris)
+[functions."recap-coach"]
+  schedule = "0 7,8,19,20 * * *"
+
 [build.environment]
   SECRETS_SCAN_OMIT_PATHS = "index.html,core.js,admin.js,planning.js,wellness.js,abos.js,styles.css,debug.html,register.html"
   SECRETS_SCAN_OMIT_KEYS = "SUPABASE_URL,SUPABASE_SERVICE_KEY"
