@@ -52,6 +52,7 @@
   var who = null, activeProj = null, openSw = null, loading = false, loadedOnce = false;
   var F = { format: [], style: [], stage: [], people: [], project: [] }, search = '', sideSearch = '';
   var act = null, dragInfo = null, pop = null;
+  var myTpl = null, appliedWeeks = {}, tplReady = false;
 
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
@@ -116,7 +117,7 @@
     P + ' .ct-switch{display:inline-flex;background:rgba(0,0,0,.34);border:1px solid rgba(246,244,232,.1);border-radius:999px;padding:3px;gap:3px}',
     P + ' .ct-switch button{background:none;border:0;color:rgba(246,244,232,.62);font:700 13px "Space Grotesk",system-ui;padding:7px 14px;border-radius:999px;cursor:pointer}',
     P + ' .ct-switch button.on{background:#14A595;color:#fff}',
-    P + ' .ct-nav{display:flex;gap:6px;align-items:center}',
+    P + ' .ct-nav{display:flex;gap:6px;align-items:center;flex-wrap:wrap}',
     P + ' .ct-nav b{font:700 14px "Space Grotesk",system-ui;min-width:170px;text-align:center}',
     P + ' .ct-nb{background:rgba(0,0,0,.34);border:1px solid rgba(246,244,232,.1);color:#F6F4E8;border-radius:8px;padding:6px 11px;font:700 13px "Space Grotesk",system-ui;cursor:pointer}',
     P + ' .ct-nb.t{color:#7FF0DF}',
@@ -262,6 +263,9 @@
     '#ct-pop .act button{flex:1;border:0;border-radius:8px;padding:9px;font:700 13px "Space Grotesk",system-ui;cursor:pointer}',
     '#ct-pop .ok{background:#0F8F80;color:#fff}#ct-pop .del{background:rgba(229,72,59,.15);color:#ffb3ab}',
     '#ct-ov{position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:9998;display:none}#ct-ov.on{display:block}',
+    '#ct-modal .ct-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(246,244,232,.08)}#ct-modal .ct-row:last-child{border-bottom:none}',
+    '#ct-modal .ct-tag{font-size:12px;padding:3px 7px;border-radius:5px;background:rgba(246,244,232,.07);color:rgba(246,244,232,.8)}#ct-modal .ct-tag.d{background:none;border:1px dashed rgba(246,244,232,.25)}',
+    '#ct-modal .ct-card2{background:rgba(0,0,0,.34);border:1px solid rgba(246,244,232,.1);border-radius:12px}#ct-modal .ct-hint{color:rgba(246,244,232,.55);font-size:12.5px}',
     '#ct-modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(620px,94vw);max-height:90vh;overflow:auto;background:#1a1a1a;color:#F6F4E8;border-radius:12px;z-index:9999;padding:22px;display:none;font-family:Inter,system-ui,sans-serif;font-size:14px}',
     '#ct-modal.on{display:block}',
     '#ct-modal h3{font-family:Anton,sans-serif;font-weight:400;text-transform:uppercase;font-size:24px;margin:2px 0 4px;padding-right:30px;transform:skewX(-9deg);transform-origin:left}',
@@ -300,11 +304,16 @@
       c.from('content_projects').select('*').order('sort').order('name'),
       c.from('content_ideas').select('*').order('updated_at', { ascending: false }).limit(2000),
       c.from('content_templates').select('*').order('sort').order('created_at'),
-      c.from('content_comments').select('idea_id').limit(10000)
+      c.from('content_comments').select('idea_id').limit(10000),
+      me() ? c.from('content_week_templates').select('*').eq('user_id', me()).maybeSingle() : null,
+      me() ? c.from('content_week_applied').select('week').eq('user_id', me()) : null
     ]).then(function (r) {
       r.slice(0, 3).forEach(function (x) { if (x.error) throw x.error; });
       members = r[0].data || []; projects = r[1].data || []; ideas = r[2].data || [];
       templates = (r[3] && !r[3].error && r[3].data) || [];
+      tplReady = !!(r[5] && !r[5].error);
+      myTpl = tplReady ? r[5].data || null : null;
+      if (r[6] && !r[6].error) (r[6].data || []).forEach(function (x) { appliedWeeks[x.week] = true; });
       commentCounts = {}; ((r[4] && !r[4].error && r[4].data) || []).forEach(function (x) { commentCounts[x.idea_id] = (commentCounts[x.idea_id] || 0) + 1; });
       if (!who) who = members.map(function (m) { return m.user_id; });
       else who = who.filter(function (id) { return member(id); });
@@ -326,10 +335,87 @@
   }
   function loadAll(silent) {
     if (!silent) { loading = true; draw(); }
-    return loadBase().then(loadSlots).then(function () { loading = false; loadedOnce = true; draw(); })
+    return loadBase().then(loadSlots).then(autoFill).then(function () { loading = false; loadedOnce = true; draw(); })
       .catch(function (e) { loading = false; draw(); fail(e); });
   }
-  function reloadSlots() { return loadSlots().then(draw).catch(fail); }
+  function reloadSlots() { return loadSlots().then(autoFill).then(draw).catch(fail); }
+
+  /* ---------- semaine type : recopiée à l'ouverture de chaque nouvelle semaine, puis ajustée à la main ---------- */
+  function tplBlocks() { return (myTpl && Array.isArray(myTpl.blocks)) ? myTpl.blocks : []; }
+  function tplRows(week) {
+    return tplBlocks().filter(function (b) { return b.wd >= 0 && b.wd <= 6 && b.dur_min >= 30; }).map(function (b) {
+      return { day: ymd(addDays(week, b.wd)), start_min: b.start_min, dur_min: b.dur_min, kind: KINDS[b.kind] ? b.kind : 'libre', title: b.title || '',
+        project_id: b.project_id && proj(b.project_id) ? b.project_id : null, private: !!b.private, people: [me()], created_by: me() };
+    });
+  }
+  function autoFill() {
+    if (mode !== 'week' || !myTpl || !myTpl.auto || !tplBlocks().length || !member(me())) return Promise.resolve();
+    var w = ymd(weekStart), first = myTpl.from_week && myTpl.from_week > ymd(monday(new Date())) ? myTpl.from_week : ymd(monday(new Date()));
+    if (w < first || appliedWeeks[w]) return Promise.resolve();
+    appliedWeeks[w] = true;
+    var c = client();
+    return c.from('content_week_applied').insert({ user_id: me(), week: w }).then(function (r) {
+      if (r.error) { if (r.error.code !== '23505') appliedWeeks[w] = false; return; }
+      return c.from('content_slots').insert(tplRows(weekStart)).then(function (x) {
+        if (x.error) throw x.error;
+        toast('Ta semaine type est posée : ajuste-la selon tes horaires');
+        return loadSlots();
+      });
+    }).catch(fail);
+  }
+  function tplLabel(b) { return b.kind === 'libre' ? (b.title || 'Bloc libre') : KINDS[b.kind].l + (b.title ? ' · ' + b.title : ''); }
+  function openWeekTpl() {
+    var m = modalShell(), mine = function () { return slots.filter(function (s) { return s.created_by === me() && s.people.indexOf(me()) !== -1; }); };
+    function render() {
+      var bl = tplBlocks().slice().sort(function (a, b) { return a.wd - b.wd || a.start_min - b.start_min; });
+      var days = JOURS.map(function (j, i) {
+        var l = bl.filter(function (b) { return b.wd === i; });
+        return '<div class="ct-row" style="align-items:flex-start"><b style="width:38px;font-family:Anton,sans-serif;font-weight:400;text-transform:uppercase">' + j + '</b><div style="flex:1;display:flex;flex-wrap:wrap;gap:5px">' +
+          (l.length ? l.map(function (b) { var c = projColor(b.project_id); return '<span class="ct-tag" style="background:' + c + ';color:' + ink(c) + '">' + hm(b.start_min) + '–' + hm(b.start_min + b.dur_min) + ' ' + esc(tplLabel(b)) + (b.private ? ' 🔒' : '') + '</span>'; }).join('') : '<span class="ct-tag d">rien</span>') + '</div></div>';
+      }).join('');
+      m.innerHTML = '<button type="button" class="x" data-mx>×</button><h3>Ma semaine type</h3>' +
+        '<div class="meta" style="font-size:13.5px;color:rgba(246,244,232,.75)">Ta semaine idéale. Elle se pose toute seule dans le planning quand tu ouvres une nouvelle semaine' + (myTpl && myTpl.from_week && myTpl.from_week > ymd(new Date()) ? ' (à partir du ' + parseYmd(myTpl.from_week).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) + ')' : '') + ', puis tu glisses, étires ou supprimes les blocs selon tes horaires. Les blocs 🔒 sont privés : les autres voient « Occupé ».</div>' +
+        '<div class="ct-card2" style="margin:14px 0 0;padding:6px 12px">' + (bl.length ? days : '<div class="ct-hint" style="padding:8px 0">Pas encore de semaine type. Place tes blocs sur une semaine, puis « Garder cette semaine comme semaine type ».</div>') + '</div>' +
+        '<label style="display:flex;gap:8px;align-items:center;margin-top:12px;cursor:pointer"><input type="checkbox" id="cw-auto"' + (!myTpl || myTpl.auto ? ' checked' : '') + ' style="width:auto"> Poser automatiquement chaque nouvelle semaine</label>' +
+        '<div class="act"><button type="button" class="del" data-wclear>Vider mes blocs de cette semaine</button><span style="display:flex;gap:8px;flex-wrap:wrap">' +
+        '<button type="button" class="ct-btn" style="background:none;border:1px solid rgba(246,244,232,.25)" data-wsave>Garder cette semaine comme semaine type</button>' +
+        (bl.length ? '<button type="button" class="ct-btn" data-wapply>Poser sur cette semaine</button>' : '') + '</span></div>';
+    }
+    function saveTpl(patch) {
+      var row = Object.assign({ user_id: me(), blocks: tplBlocks(), auto: myTpl ? myTpl.auto : true, from_week: myTpl ? myTpl.from_week : null }, patch, { updated_at: new Date().toISOString() });
+      return client().from('content_week_templates').upsert(row, { onConflict: 'user_id' }).select('*').single().then(function (r) { if (r.error) throw r.error; myTpl = r.data; });
+    }
+    render();
+    m.onchange = function (e) { if (e.target.id === 'cw-auto') saveTpl({ auto: e.target.checked }).then(function () { toast(myTpl.auto ? 'Pose automatique activée' : 'Pose automatique coupée'); }).catch(fail); };
+    m.onclick = function (e) {
+      var t = e.target.closest('[data-mx],[data-wsave],[data-wapply],[data-wclear]'); if (!t) return;
+      if (t.hasAttribute('data-mx')) { closeModal(); return; }
+      var w = ymd(weekStart), c = client();
+      if (t.hasAttribute('data-wsave')) {
+        var l = mine(); if (!l.length) { toast('Aucun bloc à toi cette semaine.', true); return; }
+        if (tplBlocks().length && !confirm('Remplacer ta semaine type par les ' + l.length + ' blocs de cette semaine ?')) return;
+        saveTpl({ blocks: l.map(function (s) { return { wd: (parseYmd(s.day).getDay() + 6) % 7, start_min: s.start_min, dur_min: s.dur_min, kind: s.kind, title: s.title || '', project_id: s.project_id, private: !!s.private }; }) })
+          .then(function () { appliedWeeks[w] = true; return c.from('content_week_applied').upsert({ user_id: me(), week: w }, { onConflict: 'user_id,week', ignoreDuplicates: true }); })
+          .then(function () { render(); toast('Semaine type enregistrée'); }).catch(fail);
+        return;
+      }
+      if (t.hasAttribute('data-wapply')) {
+        var n = mine().length;
+        if (n && !confirm('Tu as déjà ' + n + ' bloc' + (n > 1 ? 's' : '') + ' cette semaine. La semaine type s\'ajoute par-dessus. Continuer ?')) return;
+        appliedWeeks[w] = true;
+        c.from('content_slots').insert(tplRows(weekStart)).then(function (r) {
+          if (r.error) throw r.error;
+          return c.from('content_week_applied').upsert({ user_id: me(), week: w }, { onConflict: 'user_id,week', ignoreDuplicates: true });
+        }).then(function () { closeModal(); toast('Semaine type posée'); return reloadSlots(); }).catch(fail);
+        return;
+      }
+      if (t.hasAttribute('data-wclear')) {
+        var ids = mine().map(function (s) { return s.id; }); if (!ids.length) { toast('Aucun bloc à toi cette semaine.', true); return; }
+        if (!confirm('Supprimer tes ' + ids.length + ' blocs de cette semaine ? Ceux des autres ne bougent pas.')) return;
+        c.from('content_slots').delete().in('id', ids).then(function (r) { if (r.error) throw r.error; closeModal(); toast('Semaine vidée'); return reloadSlots(); }).catch(fail);
+      }
+    };
+  }
 
   /* ---------- rendu général ---------- */
   function draw() {
@@ -358,7 +444,8 @@
   function drawPlan() {
     var h = '<div class="ct-head"><div class="ct-switch"><button type="button" data-mode="week" class="' + (mode === 'week' ? 'on' : '') + '">Semaine</button><button type="button" data-mode="month" class="' + (mode === 'month' ? 'on' : '') + '">Mois</button></div>' +
       '<div class="ct-nav"><button type="button" class="ct-nb" data-nav="-1">‹</button><b>' + (mode === 'week' ? weekLabel() : MOIS[monthRef.getMonth()].replace(/^./, function (c) { return c.toUpperCase(); }) + ' ' + monthRef.getFullYear()) +
-      '</b><button type="button" class="ct-nb" data-nav="1">›</button><button type="button" class="ct-nb t" data-nav="0">Aujourd\'hui</button></div>';
+      '</b><button type="button" class="ct-nb" data-nav="1">›</button><button type="button" class="ct-nb t" data-nav="0">Aujourd\'hui</button>' +
+      (mode === 'week' && tplReady && member(me()) ? '<button type="button" class="ct-nb t" data-wtpl>Ma semaine type</button>' : '') + '</div>';
     if (mode === 'week') h += '<div class="ct-who">' + members.map(function (m) { return '<button type="button" class="ct-chip ' + (who.indexOf(m.user_id) !== -1 ? 'on' : '') + '" data-who="' + m.user_id + '">' + esc(m.name) + '</button>'; }).join('') + '</div>';
     h += '</div>';
     if (!members.length) return h + '<div class="ct-card2"><h3>Personne dans l\'équipe pour l\'instant</h3><div class="ct-hint">Ajoute les gestionnaires dans l\'onglet « Projets et équipe » : chacun aura sa colonne dans le planning.</div></div>';
@@ -710,7 +797,7 @@
     var m = $('#ct-modal'); if (!m) { m = document.createElement('div'); m.id = 'ct-modal'; document.body.appendChild(m); }
     ov.classList.add('on'); m.classList.add('on'); return m;
   }
-  function closeModal() { var o = $('#ct-ov'), m = $('#ct-modal'); if (o) o.classList.remove('on'); if (m) { m.classList.remove('on'); m.innerHTML = ''; m.onclick = null; m.oninput = null; } }
+  function closeModal() { var o = $('#ct-ov'), m = $('#ct-modal'); if (o) o.classList.remove('on'); if (m) { m.classList.remove('on'); m.innerHTML = ''; m.onclick = null; m.oninput = null; m.onchange = null; } }
   function selectOpts(list, cur) { return '<option value="">—</option>' + list.map(function (x) { return '<option' + (x === cur ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + (cur && list.indexOf(cur) === -1 ? '<option selected>' + esc(cur) + '</option>' : ''); }
   function openIdea(id) {
     var src = idea(id); if (!src) return;
@@ -968,10 +1055,11 @@
   /* ---------- évènements ---------- */
   function onClick(e) {
     var p = panel(); if (!p || !p.contains(e.target)) return;
-    var t = e.target.closest('[data-view],[data-mode],[data-nav],[data-who],[data-mday],[data-proj],[data-goday],[data-fk],[data-qadd],[data-open],[data-pcol],[data-parch],[data-padd],[data-mdel],[data-msearch],[data-madd],[data-tk],[data-tf],[data-tadd],[data-tcopy],[data-tidea],[data-tdel]');
+    var t = e.target.closest('[data-view],[data-mode],[data-nav],[data-who],[data-mday],[data-proj],[data-goday],[data-fk],[data-qadd],[data-open],[data-pcol],[data-parch],[data-padd],[data-mdel],[data-msearch],[data-madd],[data-tk],[data-tf],[data-tadd],[data-tcopy],[data-tidea],[data-tdel],[data-wtpl]');
     if (!t) { if (view === 'plan' && mode === 'week') onLaneClick(e); return; }
     var c = client();
     if (t.dataset.view) { view = t.dataset.view; draw(); return; }
+    if (t.hasAttribute('data-wtpl')) { openWeekTpl(); return; }
     if (t.dataset.tk) { TK = t.dataset.tk; TF = 'Tout'; draw(); return; }
     if (t.dataset.tf) { TF = t.dataset.tf; draw(); return; }
     if (t.hasAttribute('data-tadd')) { openTplForm(); return; }
