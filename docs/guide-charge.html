@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Renseigner ta charge d'entraînement</title>
+<meta name="claude:search" content="Guide pour les athlètes sur la saisie de la charge d'entraînement par bloc : RPE multiplié par la durée en minutes donne des unités arbitraires. Explique quelle durée compter pour la force, le bodybuilding, les WOD et l'endurance, avec une échelle RPE en couleurs et un exemple de journée en graphique. Style sombre de l'application UDT, titres condensés et couleur teal.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fafaf7,#080808);--card:light-dark(#ffffff,#141414);--card2:light-dark(#f1f1ec,#1c1c1c);--ink:light-dark(#141414,#f0f0f0);--mut:light-dark(#62625c,#8d8d8d);--line:light-dark(#e2e2dc,#262626);--ac:light-dark(#0f7f73,#2dd4bf);--on:light-dark(#fff,#000);--rest:light-dark(#b9d9d4,#17433d);--off:light-dark(#dcdcd6,#2a2a2a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'DM Sans',system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'Bebas Neue',Impact,sans-serif;font-weight:400;letter-spacing:1.5px;line-height:1.05;margin:0}
+h2{font-size:32px;margin-bottom:6px}
+.wrap{max-width:860px;margin:0 auto;padding:0 18px}
+section{padding:34px 0;border-top:1px solid var(--line)}
+.lead{color:var(--mut);margin:0 0 18px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{padding-top:36px;padding-bottom:30px}
+.hero h1{font-size:clamp(40px,9vw,58px)}
+.hero p{color:var(--mut);max-width:60ch;margin:10px 0 24px}
+.formula{display:grid;grid-template-columns:1fr auto 1fr auto 1.2fr;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+.formula div{text-align:center}
+.formula b{display:block;font:400 clamp(38px,9vw,60px)/1 'Bebas Neue',sans-serif;letter-spacing:1px}
+.formula small{display:block;color:var(--mut);font-size:13px;margin-top:4px}
+.formula .op{font:400 34px 'Bebas Neue',sans-serif;color:var(--mut)}
+.formula .ua b{color:var(--ac)}
+.formula .ua{background:color-mix(in srgb,var(--ac) 12%,transparent);border-radius:12px;padding:10px 4px}
+.rules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.rules div{background:var(--card2);border-radius:12px;padding:12px;font-size:14px}
+.rules b{display:block;font:400 19px 'Bebas Neue',sans-serif;letter-spacing:1px;color:var(--ac)}
+@media(max-width:600px){.formula{grid-template-columns:1fr auto 1fr;row-gap:6px}.formula .eq{grid-column:1/-1}.formula .ua{grid-column:1/-1}.rules{grid-template-columns:1fr}}
+</style>
+<header class="wrap hero">
+  <h1>Renseigner ta charge d'entraînement</h1>
+  <p>Après chaque bloc, tu donnes une note d'effort (RPE) et une durée. L'app multiplie les deux : c'est ta charge du bloc, en unités arbitraires (UA). Bien remplie, elle permet à ton coach de doser tes semaines.</p>
+  <div class="formula" role="img" aria-label="RPE 7 multiplié par 20 minutes égale 140 UA">
+    <div><b>7</b><small>RPE du bloc</small></div>
+    <div class="op">×</div>
+    <div><b>20</b><small>minutes</small></div>
+    <div class="op eq">=</div>
+    <div class="ua"><b>140 UA</b><small>charge du bloc</small></div>
+  </div>
+  <div class="rules">
+    <div><b>Un bloc = une saisie</b>Force, WOD, course… chaque bloc a son RPE et sa durée.</div>
+    <div><b>Note juste après</b>Donne ton RPE à la fin du bloc en pensant au bloc entier, pas seulement à la dernière minute.</div>
+    <div><b>Échauffement</b>Non compté (sauf en endurance, voir plus bas).</div>
+  </div>
+</header>
+
+<style>
+.blk{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:10px}
+.blk h3{font-size:24px}
+.blk .rule{font-size:14px;color:var(--mut);margin:2px 0 12px}
+.bar{display:flex;height:34px;border-radius:9px;overflow:hidden;font:700 11px 'DM Sans',sans-serif}
+.bar span{display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;padding:0 4px}
+.w{background:var(--ac);color:var(--on)}
+.r{background:var(--rest);color:var(--ink)}
+.x{background:repeating-linear-gradient(135deg,var(--off) 0 6px,transparent 6px 12px);color:var(--mut);border:1px dashed var(--line)}
+.brace{display:flex;margin-top:6px;font-size:12.5px;color:var(--mut)}
+.brace i{font-style:normal;border-top:2px solid var(--ac);padding-top:4px;text-align:center}
+.brace i.no{border-color:transparent}
+.ex{margin-top:10px;font-size:14px;background:var(--card2);border-radius:10px;padding:10px 12px}
+.ex b{color:var(--ac)}
+.key{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mut);margin-bottom:6px}
+.key span::before{content:'';display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.key .kw::before{background:var(--ac)}.key .kr::before{background:var(--rest)}.key .kx::before{background:var(--off);outline:1px dashed var(--mut)}
+</style>
+<section class="wrap" id="duree">
+  <h2>Quelle durée compter ?</h2>
+  <p class="lead">Ce qui est souligné compte dans la durée. Le reste ne compte pas.</p>
+  <div class="key"><span class="kw">Travail</span><span class="kr">Récupération</span><span class="kx">Non compté</span></div>
+
+  <div class="blk">
+    <h3>Force · sauts · haltéro</h3>
+    <div class="rule">Durée totale du bloc : séries + récupérations entre les séries.</div>
+    <div class="bar" aria-hidden="true"><span class="x" style="flex:2">Échauff.</span><span class="w" style="flex:1">S1</span><span class="r" style="flex:2">récup</span><span class="w" style="flex:1">S2</span><span class="r" style="flex:2">récup</span><span class="w" style="flex:1">S3</span><span class="r" style="flex:2">récup</span><span class="w" style="flex:1">S4</span></div>
+    <div class="brace" aria-hidden="true"><i class="no" style="flex:2"></i><i style="flex:10">compté</i></div>
+    <div class="ex">5 séries toutes les 3:00 = <b>15 min</b> · RPE 8 → <b>120 UA</b></div>
+  </div>
+
+  <div class="blk">
+    <h3>Bodybuilding · renfo</h3>
+    <div class="rule">Comme la force : durée du bloc, récupérations comprises.</div>
+    <div class="bar" aria-hidden="true"><span class="w" style="flex:2">Tour 1</span><span class="r" style="flex:1">45"</span><span class="w" style="flex:2">Tour 2</span><span class="r" style="flex:1">45"</span><span class="w" style="flex:2">Tour 3</span></div>
+    <div class="brace" aria-hidden="true"><i style="flex:8">compté</i></div>
+    <div class="ex">3 tours, repos 45" = <b>12 min</b> · RPE 6 → <b>72 UA</b></div>
+  </div>
+
+  <div class="blk">
+    <h3>WOD</h3>
+    <div class="rule">Seulement le temps du WOD. For Time : ton temps total. AMRAP / EMOM : la durée annoncée. Intervalles : travail + repos entre les rounds.</div>
+    <div class="bar" aria-hidden="true"><span class="x" style="flex:4">Échauffement + mise en place</span><span class="w" style="flex:5">AMRAP 15:00</span></div>
+    <div class="brace" aria-hidden="true"><i class="no" style="flex:4"></i><i style="flex:5">compté</i></div>
+    <div class="bar" style="margin-top:12px" aria-hidden="true"><span class="w" style="flex:4">4:00</span><span class="r" style="flex:2">2:00</span><span class="w" style="flex:4">4:00</span><span class="r" style="flex:2">2:00</span><span class="w" style="flex:4">4:00</span></div>
+    <div class="brace" aria-hidden="true"><i style="flex:16">compté (repos entre les rounds inclus)</i></div>
+    <div class="ex">For Time fini en 11:11 = <b>11 min</b> · RPE 9 → <b>99 UA</b></div>
+  </div>
+
+  <div class="blk">
+    <h3>Endurance · course · engine</h3>
+    <div class="rule">Tout compte : échauffement + séance + récupérations (et retour au calme).</div>
+    <div class="bar" aria-hidden="true"><span class="w" style="flex:3;opacity:.7">Échauff.</span><span class="w" style="flex:2">Fract.</span><span class="r" style="flex:1"></span><span class="w" style="flex:2">Fract.</span><span class="r" style="flex:1"></span><span class="w" style="flex:2">Fract.</span><span class="w" style="flex:2;opacity:.7">Calme</span></div>
+    <div class="brace" aria-hidden="true"><i style="flex:13">compté</i></div>
+    <div class="ex">Séance de 50 min échauffement compris · RPE 6 → <b>300 UA</b></div>
+  </div>
+</section>
+
+<style>
+.scale{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}
+.scale div{border-radius:9px;padding:10px 2px;text-align:center;color:#fff;font:400 26px/1 'Bebas Neue',sans-serif}
+.lbls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:10px;font-size:13px}
+.lbls div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.lbls b{display:block;font-size:13px}
+.lbls span{color:var(--mut)}
+@media(max-width:600px){.lbls{grid-template-columns:1fr 1fr}}
+</style>
+<section class="wrap" id="rpe">
+  <h2>L'échelle RPE (0 à 10)</h2>
+  <p class="lead">La même que dans l'app. Note l'effort du bloc entier, pas la fin la plus dure.</p>
+  <div class="scale" aria-label="Échelle RPE de 1 à 10, du vert au rouge">
+    <div style="background:#2E8B57">1</div><div style="background:#3F9A55">2</div><div style="background:#6AA84F">3</div><div style="background:#9DB443">4</div><div style="background:#C9A93A">5</div><div style="background:#D98A2B">6</div><div style="background:#D7712C">7</div><div style="background:#CF5A30">8</div><div style="background:#C24A3D">9</div><div style="background:#A8322B">10</div>
+  </div>
+  <div class="lbls">
+    <div><b>1–2</b><span>Très facile, tu parles sans effort</span></div>
+    <div><b>3–4</b><span>Facile, respiration aisée</span></div>
+    <div><b>5–6</b><span>Modéré à soutenu, phrases courtes</span></div>
+    <div><b>7–8</b><span>Dur, quelques mots seulement</span></div>
+    <div><b>9–10</b><span>Très dur à maximal, plus rien en réserve</span></div>
+  </div>
+</section>
+
+<style>
+.day{display:grid;gap:8px}
+.drow{display:grid;grid-template-columns:7.5em 1fr 4.5em;align-items:center;gap:10px;font-size:14px}
+.drow .t{height:26px;border-radius:7px;background:var(--ac)}
+.drow .v{text-align:right;font-weight:700}
+.drow.off .t{background:repeating-linear-gradient(135deg,var(--off) 0 6px,transparent 6px 12px);border:1px dashed var(--line)}
+.drow.off{color:var(--mut)}
+.total{display:flex;justify-content:space-between;align-items:baseline;margin-top:14px;padding-top:12px;border-top:2px solid var(--ac)}
+.total b{font:400 40px/1 'Bebas Neue',sans-serif;color:var(--ac)}
+.note{font-size:12.5px;color:var(--mut);margin-top:8px}
+</style>
+<section class="wrap" id="exemple">
+  <h2>Une journée complète : 315 UA</h2>
+  <p class="lead">Chaque bloc a sa charge, l'app les additionne pour la journée puis la semaine.</p>
+  <div class="day" id="day"></div>
+  <div class="total"><span>Charge du jour</span><b id="tot"></b></div>
+  <p class="note">Exemple fictif, pour illustrer le calcul.</p>
+</section>
+
+<style>
+.tips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tips div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:14px}
+.tips b{display:block;margin-bottom:2px}
+@media(max-width:600px){.tips{grid-template-columns:1fr}}
+footer{padding:30px 0 50px;color:var(--mut);font-size:13px}
+</style>
+<section class="wrap" id="regles">
+  <h2>Les règles d'or</h2>
+  <div class="tips">
+    <div><b>Sois régulier</b>Toujours la même façon de compter : c'est la constance qui rend la courbe fiable.</div>
+    <div><b>Honnête, pas héroïque</b>Un RPE 10, c'est que tu n'aurais pas pu faire une rep de plus.</div>
+    <div><b>Bloc raté ou écourté</b>Mets la durée réellement faite, pas celle prévue.</div>
+    <div><b>Séance hors prog</b>Ajoute-la aussi (footing, match, rando) : tout ce qui fatigue compte.</div>
+  </div>
+</section>
+<footer class="wrap">Upside Down Training · Charge d'entraînement = RPE × durée (méthode sRPE de Foster)</footer>
+
+<script>
+{
+  const B=[['Échauffement',0,15,true],['Force — back squat',8,15],['WOD — AMRAP 15',9,15],['Bodybuilding',6,10]];
+  const max=Math.max(...B.map(b=>b[1]*b[2]||0));
+  let tot=0;
+  document.getElementById('day').innerHTML=B.map(([n,r,m,off])=>{
+    const ua=off?0:r*m;tot+=ua;
+    const w=off?100*(m*3)/max:100*ua/max;
+    return `<div class="drow${off?' off':''}"><span>${n}<br><small style="color:var(--mut)">${off?'non compté':`RPE ${r} × ${m} min`}</small></span><div class="t" style="width:${Math.max(6,Math.min(100,w))}%"></div><span class="v">${off?'—':ua+' UA'}</span></div>`;
+  }).join('');
+  document.getElementById('tot').textContent=tot+' UA';
+}
+</script>
+</body>
+</html>

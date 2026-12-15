@@ -3,7 +3,7 @@
 //  - 21 h (Paris) : 1) alerte « charge / score non renseignés » au coach + relance de chaque athlète concerné
 //                   2) récap du jour → ouvre Admin › Récap du jour (une ligne par athlète)
 // Les données viennent de la fonction SQL coach_day_recap(coach, jour).
-const webpush = require('web-push');
+const { notify } = require('./lib/notify');
 const { createClient } = require('@supabase/supabase-js');
 
 // Coachs qui reçoivent les récaps (pour l'instant : Alexis)
@@ -33,13 +33,8 @@ function forme(a) {
 const list = (arr, n = 4) => arr.slice(0, n).join(', ') + (arr.length > n ? ` +${arr.length - n}` : '');
 
 async function push(sb, userId, payload) {
-  const { data: subs } = await sb.from('push_subscriptions').select('*').eq('user_id', userId);
-  const res = await Promise.allSettled((subs || []).map((s) =>
-    webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload))));
-  const expired = [];
-  res.forEach((r, k) => { if (r.status === 'rejected' && r.reason && (r.reason.statusCode === 410 || r.reason.statusCode === 404)) expired.push(subs[k].endpoint); });
-  if (expired.length) await sb.from('push_subscriptions').delete().in('endpoint', expired);
-  return `${res.filter((r) => r.status === 'fulfilled').length}/${(subs || []).length}`;
+  await notify(sb, userId, { kind: payload.kind, title: payload.title, body: payload.body, tag: payload.tag, url: payload.url });
+  return 'ok';
 }
 
 exports.handler = async (event) => {
@@ -52,7 +47,6 @@ exports.handler = async (event) => {
   const dry = forced && q.dry === '1';
 
   const sb = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
-  webpush.setVapidDetails('mailto:contact@upside-training.fr', process.env.VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY);
   const day = q.d && forced ? q.d : p.iso;
   const report = [];
 
@@ -70,7 +64,7 @@ exports.handler = async (event) => {
       if (watch.length) body += ` À surveiller : ${list(watch.map((a) => `${first(a.name)} (${forme(a).low[0]})`), 3)}.`;
       else if (filled.length) body += ' Rien à signaler.';
       if (waiting.length) body += ` En attente : ${list(waiting)}.`;
-      const payload = { title: watch.length ? `État de forme · ${watch.length} à surveiller` : 'État de forme du matin', body, icon: '/icon-192.png', badge: '/icon-192.png', tag: `forme-${day}`, url: `/?admin=recap&d=${day}` };
+      const payload = { kind: 'recap_morning', title: watch.length ? `État de forme · ${watch.length} à surveiller` : 'État de forme du matin', body, icon: '/icon-192.png', badge: '/icon-192.png', tag: `forme-${day}`, url: `/?admin=recap&d=${day}` };
       report.push(`${coach} matin: ${dry ? 'dry' : await push(sb, coach, payload)} — ${body}`);
       continue;
     }
@@ -84,13 +78,13 @@ exports.handler = async (event) => {
 
     if (miss.length) {
       const body = `${miss.length} athlète${miss.length > 1 ? 's' : ''} à compléter : ` + list(miss.map((x) => `${first(x.a.name)} (${[x.ml.length ? `${x.ml.length} charge${x.ml.length > 1 ? 's' : ''}` : '', x.ms.length ? `${x.ms.length} score${x.ms.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' + ')})`), 3) + '. Je les ai relancés.';
-      const payload = { title: 'Charge / scores non renseignés', body, icon: '/icon-192.png', badge: '/icon-192.png', tag: `oublis-${day}`, url: `/?admin=recap&d=${day}` };
+      const payload = { kind: 'missing', title: 'Charge / scores non renseignés', body, icon: '/icon-192.png', badge: '/icon-192.png', tag: `oublis-${day}`, url: `/?admin=recap&d=${day}` };
       report.push(`${coach} oublis: ${dry ? 'dry' : await push(sb, coach, payload)} — ${body}`);
       // relance de chaque athlète concerné
       for (const x of miss) {
         const titles = [...new Set([...x.ml, ...x.ms].map((s) => s.title || 'Séance'))];
         const what = [x.ml.length ? 'ta charge (RPE + durée)' : '', x.ms.length ? 'ton score' : ''].filter(Boolean).join(' et ');
-        const ap = { title: 'Pense à compléter ta séance', body: `Il te reste ${what} à renseigner : ${list(titles, 3)}.`, icon: '/icon-192.png', badge: '/icon-192.png', tag: `rappel-saisie-${day}`, url: '/' };
+        const ap = { kind: 'reminder', title: 'Pense à compléter ta séance', body: `Il te reste ${what} à renseigner : ${list(titles, 3)}.`, icon: '/icon-192.png', badge: '/icon-192.png', tag: `rappel-saisie-${day}`, url: '/' };
         report.push(`  → ${first(x.a.name)}: ${dry ? 'dry' : await push(sb, x.a.id, ap)}`);
       }
     }
@@ -101,7 +95,7 @@ exports.handler = async (event) => {
     let body = `${done.length}/${planned.length} athlètes ont tout renseigné · ${ua} UA au total.`;
     if (watch.length) body += ` Forme à surveiller : ${list(watch.map((a) => first(a.name)), 3)}.`;
     body += ' Touchez pour le détail par athlète.';
-    const payload = { title: 'Récap du jour', body, icon: '/icon-192.png', badge: '/icon-192.png', tag: `recap-${day}`, url: `/?admin=recap&d=${day}` };
+    const payload = { kind: 'recap_day', title: 'Récap du jour', body, icon: '/icon-192.png', badge: '/icon-192.png', tag: `recap-${day}`, url: `/?admin=recap&d=${day}` };
     report.push(`${coach} récap: ${dry ? 'dry' : await push(sb, coach, payload)} — ${body}`);
   }
   console.log('[recap-coach]', mode, day, report);

@@ -638,6 +638,10 @@ function _udtOpenDeepLink(url) {
     window.openAvancement();
     return true;
   }
+  if (u.searchParams.get('notifs') && typeof window.openNotifications === 'function') {
+    window.openNotifications();
+    return true;
+  }
   const scoreId = u.searchParams.get('score');
   if (scoreId && typeof openScoreFromNotif === 'function') {
     openScoreFromNotif(scoreId, u.searchParams.get('n'));

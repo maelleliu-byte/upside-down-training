@@ -1,7 +1,7 @@
-// Notification push au coach référent quand un athlète modifie ses disponibilités.
+// Notification (centre de notifs + push via push-outbox) au coach référent quand un athlète modifie ses disponibilités.
 // Appelée par l'app (dispos.js) avec le jeton de session de l'athlète : on vérifie qui écrit,
 // puis on prévient profiles.coach_id. Le texte est limité (5 lignes courtes) et nettoyé.
-const webpush = require('web-push');
+const { notify } = require('./lib/notify');
 const { createClient } = require('@supabase/supabase-js');
 
 exports.handler = async (event) => {
@@ -26,22 +26,7 @@ exports.handler = async (event) => {
   const { data: prof } = await sb.from('profiles').select('full_name,coach_id').eq('id', athleteId).maybeSingle();
   if (!prof || !prof.coach_id || prof.coach_id === athleteId) return { statusCode: 200, body: 'no coach' };
 
-  webpush.setVapidDetails('mailto:contact@upside-training.fr', process.env.VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY);
   const name = (prof.full_name || 'Un athlète').trim();
-  const payload = JSON.stringify({
-    title: `📅 Dispos · ${name}`,
-    body: lines.join(' · '),
-    icon: '/icon-192.png',
-    badge: '/icon-192.png',
-    tag: `dispos-${athleteId}`,
-    url: `/?dispos=${athleteId}`,
-  });
-
-  const { data: subs } = await sb.from('push_subscriptions').select('*').eq('user_id', prof.coach_id);
-  const results = await Promise.allSettled((subs || []).map((s) =>
-    webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload)));
-  const expired = [];
-  results.forEach((r, k) => { if (r.status === 'rejected' && r.reason && r.reason.statusCode === 410) expired.push(subs[k].endpoint); });
-  if (expired.length) await sb.from('push_subscriptions').delete().in('endpoint', expired);
-  return { statusCode: 200, body: JSON.stringify({ sent: results.filter((r) => r.status === 'fulfilled').length }) };
+  await notify(sb, prof.coach_id, { kind: 'dispos', title: `Dispos · ${name}`, body: lines.join(' · '), tag: `dispos-${athleteId}`, url: `/?dispos=${athleteId}`, actor: athleteId });
+  return { statusCode: 200, body: 'ok' };
 };

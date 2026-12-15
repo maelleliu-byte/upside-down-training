@@ -54,3 +54,6 @@
   for = "/*.js"
   [headers.values]
     X-Robots-Tag = "noindex"
+
+[functions."push-outbox"]
+  schedule = "*/2 * * * *"

@@ -1,7 +1,7 @@
 // Rappel « Avancement » : le dimanche à 12 h (heure de Paris), notification push au coach
 // si toutes les progs de la semaine qui commence le lendemain ne sont pas validées (vert) ou « pas cette semaine » (gris).
 // Planifié dans netlify.toml (10 h et 11 h UTC le dimanche : on ne garde que l'exécution qui tombe à 12 h à Paris).
-const webpush = require('web-push');
+const { notify } = require('./lib/notify');
 const { createClient } = require('@supabase/supabase-js');
 
 function parisParts(d) {
@@ -25,7 +25,6 @@ exports.handler = async (event) => {
   }
 
   const sb = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
-  webpush.setVapidDetails('mailto:contact@upside-training.fr', process.env.VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY);
 
   // Semaine qui commence demain (lundi)
   const tomorrow = new Date(Date.UTC(p.y, p.m - 1, p.d + 1));
@@ -53,22 +52,8 @@ exports.handler = async (event) => {
 
     const names = left.map((i) => i.label);
     const body = `Semaine ${wk.week} : ${left.length} prog${left.length > 1 ? 's' : ''} à valider — ${names.slice(0, 5).join(', ')}${names.length > 5 ? '…' : ''}`;
-    const payload = JSON.stringify({
-      title: '📋 Avancement de la programmation',
-      body,
-      icon: '/icon-192.png',
-      badge: '/icon-192.png',
-      tag: `avancement-${wk.year}-${wk.week}`,
-      url: '/?admin=avancement',
-    });
-
-    const { data: subs } = await sb.from('push_subscriptions').select('*').eq('user_id', coachId);
-    const results = await Promise.allSettled((subs || []).map((s) =>
-      webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload)));
-    const expired = [];
-    results.forEach((r, k) => { if (r.status === 'rejected' && r.reason && r.reason.statusCode === 410) expired.push(subs[k].endpoint); });
-    if (expired.length) await sb.from('push_subscriptions').delete().in('endpoint', expired);
-    report.push(`${coachId}: ${left.length} restantes, ${results.filter((r) => r.status === 'fulfilled').length}/${(subs || []).length} notifs envoyées`);
+    await notify(sb, coachId, { kind: 'avancement', title: 'Avancement de la programmation', body, tag: `avancement-${wk.year}-${wk.week}`, url: '/?admin=avancement' });
+    report.push(`${coachId}: ${left.length} restantes`);
   }
   console.log('[rappel-avancement]', wk, report);
   return { statusCode: 200, body: JSON.stringify({ week: wk, report }) };
