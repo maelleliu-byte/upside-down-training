@@ -21,6 +21,7 @@
       { key: '#anv-avancement-btn', label: 'Avancement' }] },
     { id: 'indiv', label: 'Suivi individuel', items: [
       { key: 'perso', label: 'Espaces perso' },
+      { key: '#anv-recap-btn', label: 'Récap du jour' },
       { key: '#chg-admin-tab-btn', label: "Charge d'entraînement" },
       { key: '#anv-suivicfg-btn', label: 'Configuration du suivi' },
       { key: '#anv-athlete-btn', label: 'Créer un athlète' }] },

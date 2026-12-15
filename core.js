@@ -630,8 +630,16 @@ function _udtOpenDeepLink(url) {
     window.openDisposFromLink(u.searchParams.get('dispos'));
     return true;
   }
+  if (u.searchParams.get('admin') === 'recap' && typeof window.openRecapDay === 'function') {
+    window.openRecapDay(u.searchParams.get('d'));
+    return true;
+  }
   if (u.searchParams.get('admin') === 'avancement' && typeof window.openAvancement === 'function') {
     window.openAvancement();
+    return true;
+  }
+  if (u.searchParams.get('notifs') && typeof window.openNotifications === 'function') {
+    window.openNotifications();
     return true;
   }
   const scoreId = u.searchParams.get('score');
