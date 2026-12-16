@@ -638,6 +638,14 @@ function _udtOpenDeepLink(url) {
     window.openAvancement();
     return true;
   }
+  if (u.searchParams.get('video') && typeof window.openSessionVideo === 'function') {
+    window.openSessionVideo(u.searchParams.get('video'));
+    return true;
+  }
+  if (u.searchParams.get('admin') === 'rdv' && typeof window.openRendezVous === 'function') {
+    window.openRendezVous();
+    return true;
+  }
   if (u.searchParams.get('notifs') && typeof window.openNotifications === 'function') {
     window.openNotifications();
     return true;

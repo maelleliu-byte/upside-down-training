@@ -45,6 +45,8 @@ self.addEventListener('notificationclick', function(event) {
   event.notification.close();
   const url = event.notification.data?.url || '/';
   const target = new URL(url, self.location.origin).href;
+  // Lien externe (ex. visio d'un rendez-vous de suivi) : ouvert directement
+  if (!target.startsWith(self.location.origin)) { event.waitUntil(clients.openWindow ? clients.openWindow(target) : Promise.resolve()); return; }
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function(clientList) {
       const same = clientList.filter(c => c.url && c.url.startsWith(self.location.origin));
