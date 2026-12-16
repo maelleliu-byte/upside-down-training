@@ -85,6 +85,7 @@
   }
 
   /* sd = sets_data d'un score (tableau ou JSON). Renvoie '' si ce n'est pas un score par intervalles. */
+  window.__ivCtx = window.__ivCtx || {};
   window.ivRecapHtml = function (sd, opts) {
     try { if (typeof sd === 'string') sd = JSON.parse(sd); } catch (e) { return ''; }
     if (!Array.isArray(sd) || sd.length < 2 || !sd.some(function (x) { return x && 'rpe' in x; })) return '';
@@ -169,7 +170,12 @@
     var rd = '';
     if (dW != null && dR != null && fv) {
       var p = dW / fv;
-      if (Math.abs(p) <= 0.03 && dR >= 1.5) rd = 'Valeur stable, RPE qui monte de ' + fr(dR) + ' : l\'effort s\'accumule, normal en fin de séance au seuil.';
+      if (Math.abs(p) <= 0.03 && dR >= 1.5) {
+        // Type de séance lu dans le titre / contenu (VO2max, seuil, tempo…) ; sinon formulation neutre
+        var cx0 = String(opts.ctx || (opts.sid && window.__ivCtx && window.__ivCtx[opts.sid]) || '').replace(/<[^>]+>/g, ' ').toUpperCase();
+        var kind = /VO2|VMA|PMA/.test(cx0) ? 'sur une séance VO2max' : /SEUIL|THRESHOLD/.test(cx0) ? 'sur une séance au seuil' : /TEMPO/.test(cx0) ? 'sur une séance tempo' : /SPRINT|ANAEROBI|LACTIQUE/.test(cx0) ? 'sur une séance très intense' : 'au fil des intervalles';
+        rd = 'Valeur stable, RPE qui monte de ' + fr(dR) + ' : l\'effort s\'accumule, normal ' + kind + '.';
+      }
       else if (Math.abs(p) <= 0.03) rd = 'Valeur et RPE stables : effort bien réparti sur tous les intervalles.';
       else if (p < -0.03 && dR >= 0) rd = 'Valeur qui baisse à RPE égal ou plus haut : départ trop rapide ou fatigue.';
       else if (p > 0.03 && dR <= 1) rd = 'Valeur qui monte sans faire grimper le RPE : marge sous le pied, la cible peut monter.';

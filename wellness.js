@@ -109,6 +109,7 @@ async function openReadSession(id, source){
 // Espace perso : score + détail (séries, VBT, FC, note, wellness) affichés
 // directement sous « Voir le classement » dans la fiche séance.
 async function _readModalAppendRetour(body,data){
+  if(data&&data.id){window.__ivCtx=window.__ivCtx||{};window.__ivCtx[data.id]=(data.title||'')+' '+(data.content||'');}
   const [scR,ntR,wR]=await Promise.all([
     sb.from('wod_scores').select('id,session_id,score_value,score_text,score_type,level,sets_data,created_at,ef,vbt')
       .eq('athlete_id',data.athlete_id).eq('session_id',data.id).order('created_at',{ascending:false}).limit(1),
@@ -704,7 +705,7 @@ function _persoDrawerInner(sc,nt,w){
         setsHtml=`<div class="sets">${sd.map(s=>`S${s.set}: ${s.value}${s.unit||'kg'}`).join(' · ')}</div>`;
       }
       // intervalles avec RPE : graphique valeurs + courbe RPE (iv-recap.js) à la place de la ligne S1…Sn
-      const iv=(Array.isArray(sd)&&typeof ivRecapHtml==='function')?ivRecapHtml(sd,{noTitle:true}):'';
+      const iv=(Array.isArray(sd)&&typeof ivRecapHtml==='function')?ivRecapHtml(sd,{noTitle:true,sid:sc.session_id}):'';
       if(iv)setsHtml=`<div class="perso-r-iv" style="margin-top:4px">${iv}</div>`;
     }catch(e){}
     rows.push(`<div class="perso-r-row"><div class="lbl">Score</div><div class="val">${scoreHtml}${setsHtml}</div></div>`);

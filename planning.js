@@ -167,6 +167,7 @@ async function buildSessionCard(s){
   // renderContentWithCharges normalise tout en <br> — pas besoin de test isHtml
   let contentHtml=(window.udtAllure&&window.udtAllure.renderAs)?window.udtAllure.renderAs(s.athlete_id||null,s.title||'',()=>renderContentWithCharges(s.content||'')):renderContentWithCharges(s.content||'');
   const isMulti=s.multi_score&&s.score_count>0;
+  if(s.id){window.__ivCtx=window.__ivCtx||{};window.__ivCtx[s.id]=(s.title||'')+' '+(s.content||'');}
   const isText=s.score_type==='text';
   // Bloc FORCE en séries : une ligne par série, reps + charge + RPE
   const strl=(!isMulti&&!isText)?strengthSetSlots(s):null;
@@ -307,7 +308,7 @@ ${s.type==='wod'?`        <div class="level-selector">
         <button class="btn-score" style="width:100%;margin-top:6px;background:${cardColor};color:${isLightColor(cardColor)?'#000':'#fff'}" onclick="submitScore('${s.id}','${s.score_type||'reps'}',${!!isStrength},${s.sets||0},${!!isMulti},${isText?'true':'false'},${s.score_count||0})">✓ Valider</button>`}
         </div>
       </details>
-      <div id="ivr-${s.id}">${myScore&&typeof ivRecapHtml==='function'?ivRecapHtml(myScore.sets_data):''}</div>
+      <div id="ivr-${s.id}">${myScore&&typeof ivRecapHtml==='function'?ivRecapHtml(myScore.sets_data,{sid:s.id}):''}</div>
       <button class="btn-open-scores" onclick="openScoresModal('${s.id}','${s.score_type||'reps'}',${s.sets||0})">
         🏆 Voir le classement${scoreCountBadge}
       </button>
@@ -338,7 +339,7 @@ function markMyScoreDone(sessionId,payload){
   d.querySelector('.ms-sum').innerHTML=myScoreSummary({score_text:payload.score_text,score_value:payload.score_value,level:payload.level,rpe:payload.rpe},isWod);
   d.classList.add('ms-done');d.open=false;
   if(typeof window.chgPaintBand==='function')window.chgPaintBand(sessionId);
-  const rb=document.getElementById('ivr-'+sessionId);if(rb&&typeof ivRecapHtml==='function')rb.innerHTML=ivRecapHtml(payload.sets_data);
+  const rb=document.getElementById('ivr-'+sessionId);if(rb&&typeof ivRecapHtml==='function')rb.innerHTML=ivRecapHtml(payload.sets_data,{sid:sessionId});
 }
 
 /* Pré-remplissage de « Mon score » avec le score déjà enregistré.
@@ -744,7 +745,7 @@ async function loadScores(sessionId,scoreType,sets){
   el.innerHTML=sorted.map((sc,i)=>{
     const isMe=sc.athlete_id===currentUser?.id;
     const setsDetail=sc.sets_data?JSON.parse(typeof sc.sets_data==='string'?sc.sets_data:JSON.stringify(sc.sets_data)):null;
-    const ivHtml=setsDetail&&typeof ivRecapHtml==='function'?ivRecapHtml(setsDetail,{noTitle:true}):'';
+    const ivHtml=setsDetail&&typeof ivRecapHtml==='function'?ivRecapHtml(setsDetail,{noTitle:true,sid:sc.session_id||sessionId}):'';
     const setsHtml=!setsDetail?'':ivHtml?ivHtml:setsDetail.some(x=>x&&x.part)?'':`<div class="score-sets-detail">${setsDetail.map(s=>`S${s.set}: ${s.value}kg`).join(' · ')}</div>`;
     return `<div class="score-row" style="${isMe?'border:1px solid color-mix(in srgb,var(--accent) 20%,transparent)':''}" id="sr-${sc.id}">
       <div class="score-rank ${rankIcons[i]||''}">${i+1}</div>
@@ -1331,7 +1332,7 @@ async function renderScoresModal(sessionId, scoreType, sets){
     ${sorted.map((sc,i)=>{
       const isMe=sc.athlete_id===currentUser?.id;
       const setsDetail=sc.sets_data?JSON.parse(typeof sc.sets_data==='string'?sc.sets_data:JSON.stringify(sc.sets_data)):null;
-      const ivHtml=setsDetail&&typeof ivRecapHtml==='function'?ivRecapHtml(setsDetail,{noTitle:true}):'';
+      const ivHtml=setsDetail&&typeof ivRecapHtml==='function'?ivRecapHtml(setsDetail,{noTitle:true,sid:sc.session_id||sessionId}):'';
       const isEffort=Array.isArray(setsDetail)&&setsDetail.some(x=>x&&'rpe' in x);
       const setsHtml=ivHtml?(_isPerso?`<div class="sc-ivr">${ivHtml}</div>`:`<details class="sc-ivr"><summary>📈 Graphique de séance</summary>${ivHtml}</details>`)
         :(!setsDetail||isEffort||setsDetail.some(x=>x&&x.part))?'':`<div class="score-sets-detail">${setsDetail.map(s=>`S${s.set}: ${s.value}kg`).join(' · ')}</div>`;
