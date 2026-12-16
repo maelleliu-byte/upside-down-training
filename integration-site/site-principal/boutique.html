@@ -535,7 +535,7 @@ function load(){
    Avec ?apercu=1 dans un cadre de l'app : aperçu en direct, piloté par messages (postMessage). */
 var VT=null,VT_SORT=null,VT_LOCK=false,VT_SECS=['hero','collection','winter','info','pro'];
 var PREVIEW=/[?&]apercu=1/.test(location.search)&&window.parent!==window;
-function vtOrigin(o){return o==='https://app.upsidedown-training.fr'||/^https:\/\/[a-z0-9-]+--upside-down-training\.netlify\.app$/.test(o)||/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o);}
+function vtOrigin(o){return o==='https://app.upsidedown-training.fr'||/^https:\/\/([a-z0-9-]+--)?upside-down-training\.netlify\.app$/.test(o)||/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o);}
 function vtReveal(){$('#page-shop').classList.remove('vt-wait');}
 function vtPhoto(x){return typeof x==='string'?{u:x,y:30}:(x||{});}
 function applyVitrine(c){
