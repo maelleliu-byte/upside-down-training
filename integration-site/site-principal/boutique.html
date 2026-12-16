@@ -558,11 +558,24 @@ function applyVitrine(c){
 function sortP(ids){P.sort(function(a,b){var i=ids.indexOf(a.id),j=ids.indexOf(b.id);return (i<0?1e4:i)-(j<0?1e4:j)||a.sort-b.sort;});}
 function loadVitrine(){
   setTimeout(vtReveal,1500);
-  return fetch(SB_URL+'/rest/v1/shop_vitrine?id=eq.1&select=config',{headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY}})
-    .then(function(r){return r.ok?r.json():[];})
-    .then(function(rows){if(!VT_LOCK&&rows[0])applyVitrine(rows[0].config);})
+  return vtFetch().then(function(rows){if(!VT_LOCK&&rows[0]){VT_AT=rows[0].updated_at;applyVitrine(rows[0].config);}})
     .catch(function(){}).then(vtReveal);
 }
+var VT_AT=null;
+function vtFetch(){
+  return fetch(SB_URL+'/rest/v1/shop_vitrine?id=eq.1&select=config,updated_at',{headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY},cache:'no-store'})
+    .then(function(r){return r.ok?r.json():[];});
+}
+/* Mise à jour en direct : quand la vitrine est publiée depuis l'app, les onglets /shop ouverts
+   se mettent à jour seuls (vérification toutes les 5 s tant que l'onglet est visible, et au retour sur l'onglet). */
+function vtWatch(){
+  if(PREVIEW||document.hidden)return;
+  vtFetch().then(function(rows){
+    var r=rows[0];if(!r||r.updated_at===VT_AT)return;
+    VT_AT=r.updated_at;applyVitrine(r.config);load();
+  }).catch(function(){});
+}
+if(!PREVIEW){setInterval(vtWatch,5000);document.addEventListener('visibilitychange',vtWatch);window.addEventListener('focus',vtWatch);}
 if(PREVIEW){
   document.body.classList.add('vt-preview');
   window.addEventListener('message',function(e){

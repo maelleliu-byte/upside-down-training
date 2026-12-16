@@ -71,6 +71,12 @@
     '#bq-vt .vt-ic{background:none;border:1px solid rgba(246,244,232,.16);color:#F6F4E8;border-radius:6px;min-width:30px;height:30px;font-size:14px;cursor:pointer;padding:0 8px}',
     '#bq-vt .vt-ic:hover{border-color:#F6F4E8}#bq-vt .vt-ic[disabled]{opacity:.25;pointer-events:none}',
     '#bq-vt .vt-ic.eye{font-size:12px}',
+    '#bq-vt .vt-grip{background:none;border:none;color:rgba(246,244,232,.45);font-size:18px;line-height:1;width:28px;height:32px;flex:none;cursor:grab;touch-action:none;border-radius:6px;user-select:none;-webkit-user-select:none}',
+    '#bq-vt .vt-grip:hover,#bq-vt .vt-grip:focus-visible{color:#F6F4E8;background:rgba(246,244,232,.08)}',
+    '#bq-vt .vt-dragging{position:relative;z-index:2;box-shadow:0 8px 24px rgba(0,0,0,.55);background:#262626;border-radius:8px;opacity:.97}',
+    '#bq-vt .vt-dragging .vt-grip{cursor:grabbing;color:#14A595}',
+    '#bq-vt.vt-drag-on,#bq-vt.vt-drag-on *{cursor:grabbing!important;user-select:none}',
+    '#bq-vt.vt-drag-on iframe{pointer-events:none}',
     '#bq-vt .vt-b{padding:4px 14px 14px;border-top:1px solid rgba(246,244,232,.08)}',
     '#bq-vt .vt-f{display:flex;flex-direction:column;gap:5px;margin-top:10px}#bq-vt .vt-f label{font-size:12.5px;color:rgba(246,244,232,.62)}',
     '#bq-vt input[type=text],#bq-vt textarea{font:inherit;font-size:14px;background:#F6F4E8;color:#161616;border:1px solid transparent;border-radius:6px;padding:8px 10px;width:100%}',
@@ -84,7 +90,7 @@
     '#bq-vt .vt-ck{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:13.5px}',
     '#bq-vt .vt-hint{font-size:12px;color:rgba(246,244,232,.5);margin-top:4px}',
     '#bq-vt .vt-prods{margin-top:12px}',
-    '#bq-vt .vt-p{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid rgba(246,244,232,.07)}',
+    '#bq-vt .vt-p{display:flex;align-items:center;gap:8px;padding:6px 4px 6px 0;border-bottom:1px solid rgba(246,244,232,.07)}',
     '#bq-vt .vt-p:last-child{border-bottom:none}',
     '#bq-vt .vt-p .n{flex:1;font-size:13.5px;min-width:0}#bq-vt .vt-p .n small{display:block;color:rgba(246,244,232,.5);font-size:11.5px}',
     '#bq-vt .vt-p .th{width:34px;height:42px;border-radius:4px;background:#e9e9e6 center/cover;flex:none}',
@@ -168,8 +174,8 @@
     var left = '<div class="vt-top"><span class="vt-state' + (d ? ' on' : '') + '">' + (busy ? 'Enregistrement…' : d ? 'Modifications non publiées' : 'À jour avec le site') + '</span>' +
       '<span style="display:flex;gap:8px"><button type="button" class="bq-ln" data-vt-undo' + (d && !busy ? '' : ' disabled') + '>Annuler</button>' +
       '<button type="button" class="bq-btn" data-vt-pub' + (d && !busy ? '' : ' disabled') + '>Publier</button></span></div>' +
-      '<div class="bq-sub" style="margin-bottom:10px">Range les sections avec ↑ ↓, masque-les avec l’œil, clique sur une section pour changer ses textes et ses photos. Tu peux aussi cliquer directement dans l’aperçu.</div>' +
-      cfg.order.map(drawSec).join('');
+      '<div class="bq-sub" style="margin-bottom:10px">Range les sections en les glissant avec ⠿, masque-les avec l’œil, clique sur une section pour changer ses textes et ses photos. Tu peux aussi cliquer directement dans l’aperçu.</div>' +
+      '<div data-dnd-list="order">' + cfg.order.map(drawSec).join('') + '</div>';
     var right = '<div class="vt-pv"><div class="vt-dev"><button type="button" data-dev="desk" class="' + (device === 'desk' ? 'on' : '') + '">Ordinateur</button><button type="button" data-dev="mob" class="' + (device === 'mob' ? 'on' : '') + '">Téléphone</button></div>' +
       '<div class="vt-fw" data-fw></div></div>';
     if (!root) { host.innerHTML = '<div id="bq-vt"><div class="vt-grid"><div data-left></div>' + right + '</div></div>'; root = $('#bq-vt', host); }
@@ -186,10 +192,8 @@
 
   function drawSec(id) {
     var off = cfg.hidden.indexOf(id) >= 0, i = cfg.order.indexOf(id), isOpen = open === id;
-    var h = '<div class="vt-sec' + (isOpen ? ' open' : '') + (off ? ' off' : '') + '" data-sec="' + id + '">' +
-      '<div class="vt-h" data-open="' + id + '"><span class="vt-name">' + esc(SECS[id]) + '</span>' +
-      '<button type="button" class="vt-ic" data-mv="' + id + '" data-d="-1" aria-label="Monter"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
-      '<button type="button" class="vt-ic" data-mv="' + id + '" data-d="1" aria-label="Descendre"' + (i === cfg.order.length - 1 ? ' disabled' : '') + '>↓</button>' +
+    var h = '<div class="vt-sec' + (isOpen ? ' open' : '') + (off ? ' off' : '') + '" data-sec="' + id + '" data-dnd="' + id + '">' +
+      '<div class="vt-h" data-open="' + id + '">' + grip(SECS[id]) + '<span class="vt-name">' + esc(SECS[id]) + '</span>' +
       '<button type="button" class="vt-ic eye" data-eye="' + id + '">' + (off ? 'Masquée' : 'Affichée') + '</button></div>';
     if (!isOpen) return h + '</div>';
     h += '<div class="vt-b">';
@@ -209,17 +213,67 @@
     if (id === 'hero') h += '<label class="vt-ck"><input type="checkbox" data-bw' + (cfg.hero.bw !== false ? ' checked' : '') + '> Photos en noir et blanc</label>';
     if (id === 'info') h += '<div class="vt-f"><label>Une info par ligne</label><textarea data-lines style="min-height:110px">' + esc(cfg.info.lines.join('\n')) + '</textarea><div class="vt-hint">« conditions de vente » devient automatiquement un lien vers les CGV.</div></div>';
     if (id === 'collection') {
-      h += '<div class="vt-prods"><label class="bq-sub">Ordre des articles</label>' + ids.map(function (pid, j) {
+      h += '<div class="vt-prods"><label class="bq-sub">Ordre des articles · glisse avec ⠿</label><div data-dnd-list="ids">' + ids.map(function (pid, j) {
         var p = prod(pid); if (!p) return '';
         var st = p.status === 'hidden' ? 'Masqué (pas sur le site)' : p.status === 'coming_soon' ? 'Bientôt en stock' : 'En vente';
-        return '<div class="vt-p' + (p.status === 'hidden' ? ' hid' : '') + '"><span class="num">' + (j + 1) + '</span><span class="th" style="background-image:url(\'' + esc(abs((p.images || [])[0])) + '\')"></span>' +
+        return '<div class="vt-p' + (p.status === 'hidden' ? ' hid' : '') + '" data-dnd="' + pid + '">' + grip(p.name) + '<span class="num">' + (j + 1) + '</span><span class="th" style="background-image:url(\'' + esc(abs((p.images || [])[0])) + '\')"></span>' +
           '<span class="n">' + esc(p.name) + '<small>' + st + '</small></span>' +
           '<button type="button" class="vt-ic" data-pt="' + pid + '" aria-label="Mettre en premier" title="Mettre en premier"' + (j === 0 ? ' disabled' : '') + '>⤒</button>' +
-          '<button type="button" class="vt-ic" data-pm="' + pid + '" data-d="-1" aria-label="Monter"' + (j === 0 ? ' disabled' : '') + '>↑</button>' +
-          '<button type="button" class="vt-ic" data-pm="' + pid + '" data-d="1" aria-label="Descendre"' + (j === ids.length - 1 ? ' disabled' : '') + '>↓</button></div>';
-      }).join('') + '</div><div class="vt-hint">Pour masquer un article ou changer ses photos : onglet Stock, fiche du produit.</div>';
+          '</div>';
+      }).join('') + '</div></div><div class="vt-hint">Pour masquer un article ou changer ses photos : onglet Stock, fiche du produit.</div>';
     }
     return h + '</div></div>';
+  }
+
+  /* ---------- glisser-déposer (souris, doigt, et flèches du clavier sur la poignée) ---------- */
+  function grip(label) { return '<button type="button" class="vt-grip" data-grip aria-label="Déplacer ' + esc(label) + ' (glisser, ou flèches haut et bas)" title="Glisser pour déplacer">⠿</button>'; }
+  function listOf(name) { return name === 'order' ? cfg.order : ids; }
+  function commit(name, keys) { var a = listOf(name); a.splice.apply(a, [0, a.length].concat(keys)); render(); changed(); }
+  function sortable(list) {
+    var name = list.dataset.dndList;
+    $$(':scope > [data-dnd]', list).forEach(function (item) {
+      var g = $('[data-grip]', item); if (!g) return;
+      g.onclick = function (e) { e.stopPropagation(); };
+      g.onkeydown = function (e) {
+        if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+        e.preventDefault(); var a = listOf(name).slice(); move(a, item.dataset.dnd, e.key === 'ArrowUp' ? -1 : 1);
+        var key = item.dataset.dnd; commit(name, a);
+        var ng = $('[data-dnd-list="' + name + '"] > [data-dnd="' + key + '"] [data-grip]', host); if (ng) ng.focus();
+      };
+      g.onpointerdown = function (e) {
+        if (e.button > 0) return;
+        e.preventDefault(); e.stopPropagation();
+        var root = $('#bq-vt', host), startY = e.clientY, scrollTimer = null, lastY = e.clientY, base = item.getBoundingClientRect().top;
+        item.classList.add('vt-dragging'); root.classList.add('vt-drag-on');
+        function place(y) {
+          // on garde l'élément sous le doigt, puis on le change de place dès qu'il dépasse le milieu d'un voisin
+          var sibs = $$(':scope > [data-dnd]', list).filter(function (x) { return x !== item; });
+          item.style.transform = '';
+          var before = null;
+          for (var k = 0; k < sibs.length; k++) { var r = sibs[k].getBoundingClientRect(); if (y < r.top + r.height / 2) { before = sibs[k]; break; } }
+          if (before !== item.nextElementSibling) list.insertBefore(item, before);
+          var now = item.getBoundingClientRect().top;
+          item.style.transform = 'translateY(' + (y - startY - (now - base)) + 'px)';
+        }
+        function edgeScroll() {
+          clearInterval(scrollTimer); scrollTimer = null;
+          var d = lastY < 70 ? -12 : lastY > window.innerHeight - 70 ? 12 : 0;
+          if (d) scrollTimer = setInterval(function () { window.scrollBy(0, d); place(lastY); }, 16);
+        }
+        // écoute sur la fenêtre : déplacer l'élément dans la page ferait perdre la capture du pointeur
+        var pid = e.pointerId;
+        function mv(ev) { if (ev.pointerId !== pid) return; ev.preventDefault(); lastY = ev.clientY; place(ev.clientY); edgeScroll(); }
+        function up(ev) {
+          if (ev.pointerId !== pid) return;
+          window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+          clearInterval(scrollTimer);
+          item.classList.remove('vt-dragging'); item.style.transform = ''; root.classList.remove('vt-drag-on');
+          var keys = $$(':scope > [data-dnd]', list).map(function (x) { return x.dataset.dnd; });
+          if (keys.join() !== listOf(name).join()) commit(name, keys);
+        }
+        window.addEventListener('pointermove', mv, { passive: false }); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+      };
+    });
   }
 
   function move(arr, v, d) { var i = arr.indexOf(v), j = i + d; if (i < 0 || j < 0 || j >= arr.length) return; arr.splice(i, 1); arr.splice(j, 0, v); }
@@ -230,7 +284,6 @@
     var pub = $('[data-vt-pub]', root); if (pub) pub.onclick = publish;
     var und = $('[data-vt-undo]', root); if (und) und.onclick = discard;
     $$('[data-open]', root).forEach(function (h) { h.onclick = function (e) { if (e.target.closest('button')) return; open = open === h.dataset.open ? null : h.dataset.open; render(); push(false, true); }; });
-    $$('[data-mv]', root).forEach(function (b) { b.onclick = function () { move(cfg.order, b.dataset.mv, +b.dataset.d); render(); changed(); }; });
     $$('[data-eye]', root).forEach(function (b) { b.onclick = function () { var id = b.dataset.eye, i = cfg.hidden.indexOf(id); if (i < 0) cfg.hidden.push(id); else cfg.hidden.splice(i, 1); render(); changed(); }; });
     $$('[data-txt]', root).forEach(function (el) { el.oninput = function () { var k = el.dataset.txt.split('.'); cfg[k[0]][k[1]] = el.value; changed(); }; });
     var ln = $('[data-lines]', root); if (ln) ln.oninput = function () { cfg.info.lines = ln.value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean); changed(); };
@@ -238,7 +291,7 @@
     $$('[data-y]', root).forEach(function (r) { r.oninput = function () { var p = cfg[r.dataset.y].photos[+r.dataset.i]; p.y = +r.value; var im = r.parentNode.querySelector('.im'); im.style.backgroundPosition = '50% ' + p.y + '%'; changed(); }; });
     $$('[data-pick]', root).forEach(function (b) { b.onclick = function () { picker(b.dataset.pick, +b.dataset.i); }; });
     $$('[data-pt]', root).forEach(function (b) { b.onclick = function () { var i = ids.indexOf(b.dataset.pt); ids.splice(i, 1); ids.unshift(b.dataset.pt); render(); changed(); }; });
-    $$('[data-pm]', root).forEach(function (b) { b.onclick = function () { move(ids, b.dataset.pm, +b.dataset.d); render(); changed(); }; });
+    $$('[data-dnd-list]', root).forEach(sortable);
   }
 
   /* ---------- choix d'une photo ---------- */
