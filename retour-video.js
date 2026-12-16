@@ -9,7 +9,7 @@
 (function () {
   if (window.openSessionVideo) return;
   var KEEP_DAYS = 33, MAX_MB = 250;
-  var MINE = {}, ON = null, busy = {};
+  var MINE = {}, ON = null, busy = {}, PERSO = {};
 
   function uid() { return typeof currentUser !== 'undefined' && currentUser ? currentUser.id : null; }
   function prof() { return typeof currentProfile !== 'undefined' ? currentProfile : null; }
@@ -41,7 +41,10 @@
     '.rvid-act .pri{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#000)}',
     '.rvid-act .del{color:var(--red)}',
     '.rvid-hint{color:var(--muted);font-size:12px;margin-top:8px}',
-    '.rvid-list{margin-top:10px}',
+    '.rvid-list{margin:0 0 12px}',
+    '.rvid-pill{display:inline-flex;align-items:center;gap:5px;margin:6px 0 2px;min-height:28px;padding:0 9px;border-radius:8px;border:1px solid color-mix(in srgb,var(--accent) 45%,var(--border));background:color-mix(in srgb,var(--accent) 8%,transparent);color:var(--text);font:700 11px "DM Sans",sans-serif;cursor:pointer}',
+    '.rvid-pill svg{width:14px;height:14px}',
+    '.rvid-pill.todo{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#000)}',
     '.rvid-list .read-retour-t{margin-bottom:6px}'
   ].join('\n');
   function css() { if (!document.getElementById('rvid-css')) { var s = document.createElement('style'); s.id = 'rvid-css'; s.textContent = CSS; document.head.appendChild(s); } }
@@ -63,12 +66,15 @@
     css();
     var ids = cards.map(function (c) { return c.id.slice(3); }).filter(function (i) { return !(i in MINE); });
     if (ids.length) {
+      // Retours vidéo uniquement sur les séances du suivi individuel (espace perso), pas sur les programmations
+      var pr = await sb.from('personal_sessions').select('id').in('id', ids);
+      (pr.data || []).forEach(function (x) { PERSO[x.id] = 1; });
       ids.forEach(function (i) { MINE[i] = []; });
       var r = await sb.from('session_videos').select('id,personal_session_id,session_id,coach_reply,created_at').eq('athlete_id', uid())
         .or('personal_session_id.in.(' + ids.join(',') + '),session_id.in.(' + ids.join(',') + ')');
       (r.data || []).forEach(function (v) { var k = v.personal_session_id || v.session_id; (MINE[k] = MINE[k] || []).push(v); });
     }
-    cards.forEach(function (c) { if (!c.querySelector('.rvid-btn')) place(c); });
+    cards.forEach(function (c) { if (PERSO[c.id.slice(3)] && !c.querySelector('.rvid-btn')) place(c); });
   }
   function place(card) {
     var id = card.id.slice(3), list = MINE[id] || [];
@@ -93,8 +99,8 @@
     var b = card.querySelector('.rvid-btn'); if (b) { b.disabled = true; b.innerHTML = CAM + 'Envoi en cours… ne ferme pas l’app'; }
     try {
       var ps = await sb.from('personal_sessions').select('id,date,title').eq('id', id).maybeSingle();
-      var ses = ps.data, isPerso = !!ses;
-      if (!ses) ses = (await sb.from('sessions').select('id,date,title').eq('id', id).maybeSingle()).data || { date: new Date().toISOString().slice(0, 10), title: '' };
+      var ses = ps.data, isPerso = true;
+      if (!ses) throw new Error('séance introuvable');
       var ext = (file.name.split('.').pop() || 'mp4').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'mp4';
       var path = uid() + '/' + Date.now() + '-' + id.slice(0, 8) + '.' + ext;
       var up = await sb.storage.from('session-videos').upload(path, file, { contentType: file.type || 'video/mp4', upsert: false });
@@ -124,18 +130,18 @@
     var r = await sb.from('session_videos').select('*').eq('id', id).maybeSingle(), v = r.data;
     var box = ov.querySelector('.rvid');
     if (!v) { box.innerHTML = '<div class="rvid-top"><h2>Vidéo indisponible</h2><button type="button" class="rvid-x" aria-label="Fermer">✕</button></div><p class="rvid-hint">Elle a peut-être été supprimée (conservation ' + KEEP_DAYS + ' jours).</p>'; box.querySelector('.rvid-x').onclick = close; return; }
-    var mine = v.athlete_id === uid(), coach = !mine && isAdm();
+    var mine = v.athlete_id === uid(), coach = isAdm();
     var nm = '';
-    if (coach) { var pr = await sb.from('profiles').select('full_name').eq('id', v.athlete_id).maybeSingle(); nm = (pr.data && pr.data.full_name) || ''; }
+    if (coach && !mine) { var pr = await sb.from('profiles').select('full_name').eq('id', v.athlete_id).maybeSingle(); nm = (pr.data && pr.data.full_name) || ''; }
     var su = await sb.storage.from('session-videos').createSignedUrl(v.path, 3600);
     box.innerHTML = '<div class="rvid-top"><h2>' + esc(nm || 'Retour vidéo') + '<small>' + esc(v.session_title || 'Séance') + ' · ' + dFr(v.date) + '</small></h2><button type="button" class="rvid-x" aria-label="Fermer">✕</button></div>' +
       (su.data ? '<video src="' + esc(su.data.signedUrl) + '" controls playsinline preload="metadata"></video>' : '<p class="rvid-hint">Lecture impossible.</p>') +
-      (v.coach_reply ? '<div class="rvid-note coach"><b>Retour du coach</b>' + esc(v.coach_reply).replace(/\n/g, '<br>') + '</div>' : (mine ? '<div class="rvid-note"><b>En attente</b>Ton coach n’a pas encore répondu.</div>' : '')) +
+      (v.coach_reply ? '<div class="rvid-note coach"><b>Retour du coach</b>' + esc(v.coach_reply).replace(/\n/g, '<br>') + '</div>' : (mine && !coach ? '<div class="rvid-note"><b>En attente</b>Ton coach n’a pas encore répondu.</div>' : '')) +
       (coach ? '<textarea id="rvid-rep" placeholder="Ton analyse : positions, placement, points à corriger…">' + esc(v.coach_reply || '') + '</textarea>' : '') +
       '<div class="rvid-act">' + (mine ? '<button type="button" class="del" id="rvid-del">Supprimer</button><button type="button" id="rvid-more">Envoyer une autre vidéo</button>' : '') + (coach ? '<button type="button" class="pri" id="rvid-send">' + (v.coach_reply ? 'Mettre à jour la réponse' : 'Envoyer ma réponse') + '</button>' : '') + '</div>' +
       '<p class="rvid-hint">Supprimée automatiquement le ' + dExp(v) + '.</p>';
     box.querySelector('.rvid-x').onclick = close;
-    if (coach && !v.coach_seen_at) sb.from('session_videos').update({ coach_seen_at: new Date().toISOString() }).eq('id', v.id).then(function () {});
+    if (coach && !mine && !v.coach_seen_at) sb.from('session_videos').update({ coach_seen_at: new Date().toISOString() }).eq('id', v.id).then(function () {});
     var send = box.querySelector('#rvid-send');
     if (send) send.onclick = async function () {
       var txt = box.querySelector('#rvid-rep').value.trim(); if (!txt) return toast('Écris ta réponse');
@@ -161,25 +167,54 @@
   window.openSessionVideo = openSessionVideo;
 
   /* ---------- côté coach : vidéos dans la fiche séance de l'espace perso ---------- */
+  var CL = { sid: null };
   async function coachList() {
     var body = document.getElementById('read-modal-body'); if (!body || !isAdm()) return;
     var s = typeof readModalSession !== 'undefined' ? readModalSession : null;
-    if (!s || !s.athlete_id || body.querySelector('.rvid-list') || !body.querySelector('.read-retour')) return;
-    var mark = document.createElement('div'); mark.className = 'rvid-list'; body.querySelector('.read-retour').insertAdjacentElement('afterend', mark);
-    var r = await sb.from('session_videos').select('id,created_at,coach_reply').eq('athlete_id', s.athlete_id).or('personal_session_id.eq.' + s.id + ',session_id.eq.' + (s.source_block_id || s.id));
+    if (!s || !s.athlete_id || body.querySelector('.rvid-list')) return;
+    var mark = document.createElement('div'); mark.className = 'rvid-list'; mark.hidden = true;
+    body.insertAdjacentElement('afterbegin', mark);
+    var r = await sb.from('session_videos').select('id,created_at,coach_reply').eq('athlete_id', s.athlete_id).eq('personal_session_id', s.id).order('created_at');
     var list = r.data || [];
-    if (!list.length) { mark.remove(); var m2 = document.createElement('div'); m2.className = 'rvid-list'; m2.hidden = true; body.appendChild(m2); return; }
+    if (!list.length || !mark.isConnected) return;
     css();
-    mark.innerHTML = '<div class="read-retour-t">🎥 Retours vidéo</div>' + list.map(function (v) {
-      return '<button type="button" class="rvid-btn has" data-v="' + v.id + '">' + CAM + 'Vidéo du ' + new Date(v.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + (v.coach_reply ? ' · répondu' : ' <span class="rp">À analyser</span>') + '</button>';
+    mark.hidden = false;
+    mark.innerHTML = list.map(function (v) {
+      return '<button type="button" class="rvid-btn has" data-v="' + v.id + '">' + CAM + 'Retour vidéo du ' + new Date(v.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + (v.coach_reply ? ' · répondu' : ' <span class="rp">À analyser</span>') + '</button>';
     }).join('');
     mark.querySelectorAll('[data-v]').forEach(function (b) { b.onclick = function () { openSessionVideo(b.dataset.v); }; });
   }
 
+  /* ---------- côté coach : pastille vidéo sur les cartes du calendrier de l'espace perso ---------- */
+  var CAL = { ath: null, at: 0, map: {} };
+  async function calBadges() {
+    var area = document.getElementById('perso-calendar-area'); if (!area || !isAdm()) return;
+    var a = null; try { a = currentPersoAthlete; } catch (e) {}
+    if (!a) return;
+    var cards = area.querySelectorAll('.cal-rich[data-sid]:not([data-rv])');
+    if (!cards.length) return;
+    if (CAL.ath !== a.id || Date.now() - CAL.at > 60000) {
+      CAL.ath = a.id; CAL.at = Date.now(); CAL.map = {};
+      var r = await sb.from('session_videos').select('id,personal_session_id,coach_reply').eq('athlete_id', a.id);
+      (r.data || []).forEach(function (v) { if (v.personal_session_id) (CAL.map[v.personal_session_id] = CAL.map[v.personal_session_id] || []).push(v); });
+    }
+    css();
+    area.querySelectorAll('.cal-rich[data-sid]:not([data-rv])').forEach(function (c) {
+      c.setAttribute('data-rv', '1');
+      var vs = CAL.map[c.dataset.sid]; if (!vs) return;
+      var todo = vs.some(function (v) { return !v.coach_reply; });
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'rvid-pill' + (todo ? ' todo' : '');
+      b.innerHTML = CAM + (vs.length > 1 ? vs.length + ' vidéos' : 'Vidéo') + (todo ? ' · à analyser' : ' · répondu');
+      b.onclick = function (e) { e.stopPropagation(); openSessionVideo(vs[vs.length - 1].id, function () { CAL.at = 0; }); };
+      c.appendChild(b);
+    });
+  }
+
   function init() {
     var t = null;
-    new MutationObserver(function () { clearTimeout(t); t = setTimeout(function () { scan(); coachList(); }, 250); }).observe(document.body, { childList: true, subtree: true });
-    setTimeout(scan, 1500);
+    new MutationObserver(function () { clearTimeout(t); t = setTimeout(function () { scan(); coachList(); calBadges(); }, 250); }).observe(document.body, { childList: true, subtree: true });
+    setTimeout(function () { scan(); calBadges(); }, 1500);
     try {
       var q = new URLSearchParams(location.search), id = q.get('video');
       if (id) {
