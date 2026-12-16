@@ -285,6 +285,13 @@ form{display:flex;flex-direction:column;gap:18px}
 .status-line{font-size:13px;color:var(--muted);border-left:2px solid var(--accent);padding-left:10px}
 .links a.cur{color:var(--text);border-bottom-color:var(--text)}
 @media(max-width:760px){.links .hide-m{display:none}}
+/* vitrine (agencement choisi dans l'app) */
+#page-shop.vt-wait{visibility:hidden}
+[data-sec].vt-off{display:none!important}
+.hero2.vt-color .ph div{filter:none}
+.vt-preview [data-sec]{position:relative;cursor:pointer}
+.vt-preview [data-sec]:hover{outline:2px dashed rgba(20,165,149,.7);outline-offset:-2px}
+.vt-preview [data-sec].vt-sel{outline:2px solid #14A595;outline-offset:-2px}
 </style>
 </head>
 <body>
@@ -302,41 +309,47 @@ form{display:flex;flex-direction:column;gap:18px}
 </div></nav>
 
 <!-- ═══════════ SHOP ═══════════ -->
-<main class="page active" id="page-shop">
-  <header class="hero2">
+<main class="page active vt-wait" id="page-shop">
+  <!-- Sections réordonnables / masquables depuis l'app : Admin → Boutique → Vitrine (table shop_vitrine).
+       Le contenu ci-dessous sert de secours si la base ne répond pas. -->
+  <header class="hero2" data-sec="hero">
     <div class="txt">
-      <h1 class="big">Shop</h1>
-      <p>T-shirts, collection hiver et accessoires de gym. Pensés et portés à la salle, à Besançon.</p>
-      <div><a class="btn" href="#collection">Voir la collection</a></div>
+      <h1 class="big" data-k="hero.title">Shop</h1>
+      <p data-k="hero.text">T-shirts, collection hiver et accessoires de gym. Pensés et portés à la salle, à Besançon.</p>
+      <div><a class="btn" href="#collection" data-k="hero.button">Voir la collection</a></div>
     </div>
-    <div class="ph">
+    <div class="ph" data-ph="hero">
       <div style="background-image:url(/img/shop/spicy-4.jpg)"></div>
       <div style="background-image:url(/img/shop/hoodie-0.jpg)"></div>
     </div>
   </header>
 
-  <div class="wrap" id="collection">
+  <div class="wrap" id="collection" data-sec="collection">
     <div class="shop-top">
-      <h2>Collection</h2>
+      <h2 data-k="collection.title">Collection</h2>
       <div class="filters" id="filters"></div>
     </div>
     <div class="grid" id="grid"><div class="loading">Chargement de la collection…</div></div>
+  </div>
 
+  <div class="wrap" data-sec="winter">
     <div class="winter" id="winter" style="display:none">
       <div>
-        <div class="label">Collection hiver · bientôt en stock</div>
-        <h2 style="margin-top:8px;font-size:26px">Legging, brassière, hoodie, short</h2>
-        <p>Des pièces stretch pensées pour les WODs : squat proof, coupe deep squat, coloris violet, bleu et marron. Les précommandes sont terminées : les pièces arrivent bientôt en stock.</p>
-        <button class="tlink" onclick="setFilter('hiver')">Voir la collection hiver →</button>
+        <div class="label" data-k="winter.label">Collection hiver · bientôt en stock</div>
+        <h2 style="margin-top:8px;font-size:26px" data-k="winter.title">Legging, brassière, hoodie, short</h2>
+        <p data-k="winter.text">Des pièces stretch pensées pour les WODs : squat proof, coupe deep squat, coloris violet, bleu et marron. Les précommandes sont terminées : les pièces arrivent bientôt en stock.</p>
+        <button class="tlink" onclick="setFilter('hiver')"><span data-k="winter.button">Voir la collection hiver</span> →</button>
       </div>
-      <div class="pics">
+      <div class="pics" data-ph="winter">
         <div style="background-image:url(/img/shop/legging-1.jpg)"></div>
         <div style="background-image:url(/img/shop/brassiere-0.jpg)"></div>
         <div style="background-image:url(/img/shop/short-0.jpg)"></div>
       </div>
     </div>
+  </div>
 
-    <div class="info-line">
+  <div class="wrap" data-sec="info">
+    <div class="info-line" id="infoLine">
       <span>Retrait gratuit chez CrossFit Sandglass, Corcelles-Ferrières</span>
       <span>Livraison 6 €, offerte dès 100 € d'achat</span>
       <span>Paiement sécurisé par SumUp</span>
@@ -344,14 +357,14 @@ form{display:flex;flex-direction:column;gap:18px}
     </div>
   </div>
 
-  <section class="pro-band"><div class="wrap">
+  <section class="pro-band" data-sec="pro"><div class="wrap">
     <div>
-      <div class="label">Professionnels</div>
-      <h2 style="margin-top:8px;font-size:26px">Vos textiles à votre logo</h2>
-      <p>Box, clubs, associations, entreprises : t-shirts, sweats, leggings, shorts, chaussettes et poignets, en flocage, sérigraphie ou broderie.</p>
-      <a class="tlink" href="/pro" data-page="pro">Voir le catalogue pro et demander un devis →</a>
+      <div class="label" data-k="pro.label">Professionnels</div>
+      <h2 style="margin-top:8px;font-size:26px" data-k="pro.title">Vos textiles à votre logo</h2>
+      <p data-k="pro.text">Box, clubs, associations, entreprises : t-shirts, sweats, leggings, shorts, chaussettes et poignets, en flocage, sérigraphie ou broderie.</p>
+      <a class="tlink" href="/pro" data-page="pro"><span data-k="pro.link">Voir le catalogue pro et demander un devis</span> →</a>
     </div>
-    <div class="row">
+    <div class="row" data-ph="pro">
       <div style="background-image:url(/img/shop/vert-sapin-0.jpg)"></div>
       <div style="background-image:url(/img/shop/dwyl-0.jpg)"></div>
       <div style="background-image:url(/img/shop/poignets-0.jpg)"></div>
@@ -510,11 +523,63 @@ function load(){
   .then(function(r){if(!r.ok)throw new Error(r.status);return r.json();})
   .then(function(rows){
     P=rows.map(function(p){p.variants.sort(function(a,b){return a.sort-b.sort;});p.images=(p.images||[]).map(img);(p.colors||[]).forEach(function(c){c.image=img(c.image);});return p;});
+    if(VT_SORT)sortP(VT_SORT);
     loadCart();renderFilters();renderGrid();
-    $('#winter').style.display=P.some(function(p){return p.category==='hiver'&&soon(p);})?'':'none';
+    if(!VT)$('#winter').style.display=P.some(function(p){return p.category==='hiver'&&soon(p);})?'':'none';
   })
   .catch(function(){$('#grid').innerHTML='<div class="loading">La collection ne s’affiche pas pour le moment. Réessaie dans un instant.</div>';});
 }
+/* ── Vitrine : agencement de la page choisi dans l'app (Admin → Boutique → Vitrine) ──
+   Table shop_vitrine (une seule ligne, lecture publique) : ordre des sections, sections masquées,
+   textes, photos et cadrage. Sans réponse de la base, la page garde le contenu écrit plus haut.
+   Avec ?apercu=1 dans un cadre de l'app : aperçu en direct, piloté par messages (postMessage). */
+var VT=null,VT_SORT=null,VT_LOCK=false,VT_SECS=['hero','collection','winter','info','pro'];
+var PREVIEW=/[?&]apercu=1/.test(location.search)&&window.parent!==window;
+function vtOrigin(o){return o==='https://app.upsidedown-training.fr'||/^https:\/\/[a-z0-9-]+--upside-down-training\.netlify\.app$/.test(o)||/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o);}
+function vtReveal(){$('#page-shop').classList.remove('vt-wait');}
+function vtPhoto(x){return typeof x==='string'?{u:x,y:30}:(x||{});}
+function applyVitrine(c){
+  if(!c||!c.order)return;VT=c;
+  var main=$('#page-shop'),order=c.order.filter(function(id){return VT_SECS.indexOf(id)>=0;});
+  VT_SECS.forEach(function(id){if(order.indexOf(id)<0)order.push(id);});
+  order.forEach(function(id){var el=$('[data-sec="'+id+'"]',main);if(el)main.appendChild(el);});
+  VT_SECS.forEach(function(id){var el=$('[data-sec="'+id+'"]',main);if(el)el.classList.toggle('vt-off',(c.hidden||[]).indexOf(id)>=0);});
+  $$('[data-k]',main).forEach(function(e){var k=e.dataset.k.split('.'),v=c[k[0]]&&c[k[0]][k[1]];if(typeof v==='string'&&v.trim())e.textContent=v;});
+  ['hero','winter','pro'].forEach(function(id){
+    var ph=c[id]&&c[id].photos,box=$('[data-ph="'+id+'"]',main);if(!ph||!box)return;
+    $$(':scope>div',box).forEach(function(d,i){var f=vtPhoto(ph[i]);if(!f.u)return;
+      d.style.backgroundImage='url("'+img(f.u).replace(/["\\]/g,'')+'")';d.style.backgroundPosition='50% '+(f.y==null?30:+f.y)+'%';});
+  });
+  $('.hero2',main).classList.toggle('vt-color',!!(c.hero&&c.hero.bw===false));
+  if(c.info&&c.info.lines&&c.info.lines.length)$('#infoLine').innerHTML=c.info.lines.map(function(l){
+    return '<span>'+esc(l).replace(/conditions (générales )?de vente/i,function(m){return '<a href="'+CGV_URL+'" style="color:inherit">'+m+'</a>';})+'</span>';}).join('');
+  $('#winter').style.display='';
+}
+function sortP(ids){P.sort(function(a,b){var i=ids.indexOf(a.id),j=ids.indexOf(b.id);return (i<0?1e4:i)-(j<0?1e4:j)||a.sort-b.sort;});}
+function loadVitrine(){
+  setTimeout(vtReveal,1500);
+  return fetch(SB_URL+'/rest/v1/shop_vitrine?id=eq.1&select=config',{headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY}})
+    .then(function(r){return r.ok?r.json():[];})
+    .then(function(rows){if(!VT_LOCK&&rows[0])applyVitrine(rows[0].config);})
+    .catch(function(){}).then(vtReveal);
+}
+if(PREVIEW){
+  document.body.classList.add('vt-preview');
+  window.addEventListener('message',function(e){
+    if(!vtOrigin(e.origin)||!e.data||e.data.type!=='udt-vitrine')return;
+    var d=e.data;
+    if(d.config){VT_LOCK=true;applyVitrine(d.config);vtReveal();}
+    if(d.sort){VT_SORT=d.sort;if(P.length){sortP(d.sort);renderGrid();}}
+    if(d.sel!==undefined){$$('[data-sec]').forEach(function(el){el.classList.toggle('vt-sel',el.dataset.sec===d.sel);});
+      var el=d.sel&&$('[data-sec="'+d.sel+'"]');if(el&&d.scroll)el.scrollIntoView({behavior:'smooth',block:'start'});}
+  });
+  document.addEventListener('click',function(e){
+    var sec=e.target.closest('[data-sec]');e.preventDefault();e.stopPropagation();
+    if(sec)window.parent.postMessage({type:'udt-vitrine-select',sec:sec.dataset.sec},'*');
+  },true);
+  window.parent.postMessage({type:'udt-vitrine-ready'},'*');
+}
+
 function setFilter(f){filter=f;renderFilters();renderGrid();$('#collection').scrollIntoView({behavior:'smooth'});}
 function renderFilters(){
   var cats=CATS.filter(function(c){return c[0]==='all'||P.some(function(p){return p.category===c[0];});});
@@ -775,6 +840,7 @@ function resetQuote(){$('#qform').reset();logo=null;$('#fileLbl').textContent='A
 
 /* ── Démarrage ────────────────────────────────────────────── */
 show(/\/pro\/?$/.test(location.pathname)?'pro':'shop');
+loadVitrine();
 load().then(function(){var t=new URLSearchParams(location.search).get('commande');if(t&&/^[0-9a-f-]{36}$/i.test(t)){history.replaceState(null,'','/shop');orderReturn(t);}});
 </script>
 </body>

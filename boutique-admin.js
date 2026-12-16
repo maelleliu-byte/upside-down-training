@@ -162,12 +162,19 @@
     var h = '<div class="bq-head"><h2>Boutique</h2><a href="' + SITE + '/shop" target="_blank" rel="noopener">Voir le shop ↗</a></div>' +
       '<div class="bq-stats"><div><b>' + units + '</b>pièces en vente</div><div><b>' + eur(value).replace(',00', '') + '</b>valeur du stock (prix public)</div><div><b>' + low + '</b>produits à réapprovisionner</div>' +
       '<div><b>' + todo + '</b>commandes à traiter</div><div><b>' + newQ + '</b>nouveaux devis</div></div>' +
-      '<div class="bq-tabs">' + [['stock', 'Stock'], ['sales', 'Ventes'], ['promos', 'Codes promo'], ['orders', 'Commandes' + (todo ? ' (' + todo + ')' : '')], ['quotes', 'Devis pro' + (newQ ? ' (' + newQ + ')' : '')]].map(function (t) {
+      '<div class="bq-tabs">' + [['stock', 'Stock'], ['sales', 'Ventes'], ['promos', 'Codes promo'], ['orders', 'Commandes' + (todo ? ' (' + todo + ')' : '')], ['quotes', 'Devis pro' + (newQ ? ' (' + newQ + ')' : '')], ['vitrine', 'Vitrine']].map(function (t) {
         return '<button type="button" data-tab="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>';
       }).join('') + '</div>';
-    h += tab === 'stock' ? drawStock() : tab === 'sales' ? drawSales() : tab === 'promos' ? drawPromos() : tab === 'orders' ? drawOrders() : drawQuotes();
+    h += tab === 'stock' ? drawStock() : tab === 'sales' ? drawSales() : tab === 'promos' ? drawPromos() : tab === 'orders' ? drawOrders() : tab === 'vitrine' ? '<div id="bq-vt-host"></div>' : drawQuotes();
     p.innerHTML = h;
-    $$('[data-tab]', p).forEach(function (b) { b.onclick = function () { tab = b.dataset.tab; draw(); }; });
+    if (tab === 'vitrine') {
+      var vh = document.getElementById('bq-vt-host');
+      if (window.UDShopVitrine) UDShopVitrine.draw(vh, { client: client, products: function () { return P; }, toast: toast, fail: fail });
+      else vh.innerHTML = '<div class="bq-empty">La vitrine ne s’est pas chargée. Recharge la page.</div>';
+    }
+    $$('[data-tab]', p).forEach(function (b) { b.onclick = function () {
+      if (tab === 'vitrine' && b.dataset.tab !== 'vitrine' && window.UDShopVitrine && UDShopVitrine.dirty() && !confirm('Tu as des modifications de vitrine non publiées. Elles restent en brouillon tant que l’app est ouverte. Continuer ?')) return;
+      tab = b.dataset.tab; draw(); }; });
     bind(p);
   }
 
