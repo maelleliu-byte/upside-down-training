@@ -16,13 +16,16 @@
     coach_message: ['Messages de mon coach', 'chat', 'athlete'],
     planning: ['Modifications de mon planning', 'calendar', 'athlete'],
     reminder: ['Rappels : charge d’entraînement et score à compléter', 'bell', 'athlete'],
+    followup: ['Rendez-vous de suivi (bilans, appels)', 'calendar', 'athlete'],
     recap_morning: ['État de forme du matin (9 h)', 'sun', 'coach'],
     missing: ['Charge / scores non renseignés (21 h)', 'warn', 'coach'],
     recap_day: ['Récap du jour (21 h)', 'chart', 'coach'],
     dispos: ['Disponibilités des athlètes', 'calendar', 'coach'],
-    avancement: ['Avancement de la programmation (dimanche)', 'clip', 'coach']
+    avancement: ['Avancement de la programmation (dimanche)', 'clip', 'coach'],
+    followup_coach: ['Rappels de mes rendez-vous de suivi', 'calendar', 'coach'],
+    video: ['Retours vidéo de mes athlètes', 'chat', 'coach']
   };
-  var LOCKED = { coach_message: 1, planning: 1, reminder: 1 };
+  var LOCKED = { coach_message: 1, planning: 1, reminder: 1, followup: 1 };
   var S = { items: null, unread: 0, tab: 'list', prefs: null, open: false };
 
   function uid() { return typeof currentUser !== 'undefined' && currentUser ? currentUser.id : null; }
@@ -195,7 +198,7 @@
       };
       h += grp('athlete', 'Mon activité');
       if (isAdm()) h += grp('coach', 'Coach');
-      h += '<p style="color:var(--muted);font-size:12px;margin:8px 2px 0">Les rappels de charge, les messages du coach et les modifications de planning sont toujours envoyés. Un type désactivé ne t’envoie plus de notification sur le téléphone ; il reste visible dans Activité.</p>';
+      h += '<p style="color:var(--muted);font-size:12px;margin:8px 2px 0">Les rappels de charge, les rendez-vous de suivi, les messages du coach et les modifications de planning sont toujours envoyés. Un type désactivé ne t’envoie plus de notification sur le téléphone ; il reste visible dans Activité.</p>';
     }
     ov.innerHTML = h + '</div>';
     ov.querySelector('.nt-x').onclick = close;

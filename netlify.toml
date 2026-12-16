@@ -57,3 +57,6 @@
 
 [functions."push-outbox"]
   schedule = "*/2 * * * *"
+
+[functions."rappels-suivi"]
+  schedule = "0 * * * *"
