@@ -111,7 +111,12 @@
       if (ins.error) { await sb.storage.from('session-videos').remove([path]); throw ins.error; }
       (MINE[id] = MINE[id] || []).push(ins.data);
       toast('✅ Vidéo envoyée à ton coach');
-    } catch (e) { toast('❌ Envoi impossible : ' + (e.message || e)); }
+    } catch (e) {
+      var msg = String((e && (e.message || e.error)) || e);
+      if (/exceeded the maximum|too large|EntityTooLarge|413/i.test(msg)) msg = 'vidéo trop lourde (' + Math.round(file.size / 1048576) + ' Mo). Coupe-la ou filme en 1080p, puis réessaie.';
+      else if (/network|fetch|Load failed/i.test(msg)) msg = 'connexion interrompue. Garde l’app ouverte pendant l’envoi et réessaie.';
+      toast('❌ Envoi impossible : ' + msg);
+    }
     busy[id] = false;
     if (b) b.remove();
     place(card);
