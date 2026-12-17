@@ -14,6 +14,13 @@
   SECRETS_SCAN_OMIT_PATHS = "index.html,core.js,admin.js,planning.js,wellness.js,abos.js,styles.css,debug.html,register.html"
   SECRETS_SCAN_OMIT_KEYS = "SUPABASE_URL,SUPABASE_SERVICE_KEY"
 
+# Agenda des rendez-vous de suivi (abonnement Google Agenda / iPhone / Outlook)
+[[redirects]]
+  from = "/agenda/:token"
+  to = "/.netlify/functions/calendar-feed?t=:token"
+  status = 200
+  force = true
+
 [[redirects]]
   from = "/register"
   to = "/register.html"
