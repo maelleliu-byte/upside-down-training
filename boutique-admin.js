@@ -121,8 +121,12 @@
     '#bq-modal .bq-btn[disabled]{opacity:.4;pointer-events:none}',
     '#bq-modal .bq-ln{background:none;border:1px solid rgba(246,244,232,.2);color:#F6F4E8;border-radius:6px;padding:10px 14px;font:600 13px "Space Grotesk",system-ui;cursor:pointer}',
     '#bq-modal .imgs{display:flex;gap:8px;flex-wrap:wrap}',
-    '#bq-modal .imgs div{position:relative;width:64px;height:80px;border-radius:6px;background:#e9e9e6 center/cover}',
-    '#bq-modal .imgs button{position:absolute;top:2px;right:2px;background:#161616;color:#F6F4E8;border:none;border-radius:50%;width:20px;height:20px;font-size:13px;line-height:1;cursor:pointer}',
+    '#bq-modal .imgs .ph{width:76px}',
+    '#bq-modal .imgs .th{position:relative;width:76px;height:95px;border-radius:6px;background:#e9e9e6 center/cover}',
+    '#bq-modal .imgs .tags{display:flex;flex-wrap:wrap;gap:3px;margin-top:4px}',
+    '#bq-modal .imgs .tags button{background:none;border:1px solid rgba(246,244,232,.22);color:rgba(246,244,232,.6);border-radius:10px;padding:1px 6px;font-size:10.5px;cursor:pointer;max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '#bq-modal .imgs .tags button.on{background:#14A595;border-color:#14A595;color:#fff}',
+    '#bq-modal .imgs .th button{position:absolute;top:2px;right:2px;background:#161616;color:#F6F4E8;border:none;border-radius:50%;width:20px;height:20px;font-size:13px;line-height:1;cursor:pointer}',
     '#bq-modal .hint{font-size:12.5px;color:rgba(246,244,232,.55);margin-top:4px}',
     '#bq-modal .err{color:#F58A1F;font-size:13px;min-height:18px;margin-top:8px}',
     '#bq-toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#F6F4E8;color:#161616;font-size:14px;padding:10px 16px;border-radius:8px;z-index:10000;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}',
@@ -710,22 +714,32 @@
     var adultes = [], enfants = [], modeles = [];
     d.variants.forEach(function (v) { var l = v.size_group === 'enfant' ? enfants : v.size_group === 'modele' ? modeles : adultes; if (l.indexOf(v.size) < 0) l.push(v.size); });
     var colorNames = (d.colors || []).map(function (c) { return c.name; });
+    // Photos par coloris : quelle photo montre quel coloris (une photo sans coloris s'affiche pour tous)
+    var tags = {};
+    (d.colors || []).forEach(function (c) {
+      var ph = c.photos && c.photos.length ? c.photos : (c.image && d.images.indexOf(c.image) >= 0 ? [c.image] : []);
+      ph.forEach(function (u) { (tags[u] = tags[u] || []).push(c.name); });
+    });
     function render() {
       var m = modal('<div class="lbl">' + (isNew ? 'Nouveau produit' : 'Modifier') + '</div><h3>' + esc(d.name || 'Nouveau produit') + '</h3>' +
         '<div class="f"><label>Nom</label><input id="e-name" value="' + esc(d.name) + '" maxlength="80"></div>' +
         '<div class="f2"><div class="f"><label>Prix (€)</label><input id="e-price" type="number" min="0" step="0.01" value="' + (d.price_cents / 100).toFixed(2) + '"></div>' +
         '<div class="f"><label>Catégorie</label><select id="e-cat">' + CATS.map(function (c) { return '<option value="' + c[0] + '"' + (d.category === c[0] ? ' selected' : '') + '>' + c[1] + '</option>'; }).join('') + '</select></div></div>' +
         '<div class="f"><label>Description (une ligne par point)</label><textarea id="e-desc" rows="4">' + esc((d.description || []).join('\n')) + '</textarea></div>' +
-        '<div class="f"><label>Photos (la première sert de vignette)</label><div class="imgs">' + d.images.map(function (u, i) {
-          return '<div style="background-image:url(\'' + esc(u) + '\')"><button type="button" data-rmimg="' + i + '" aria-label="Retirer la photo">×</button></div>';
-        }).join('') + '</div><input type="file" id="e-img" accept="image/jpeg,image/png,image/webp" multiple style="background:none;color:#F6F4E8;padding:6px 0"><div class="hint">JPG ou PNG, idéalement 1200 px de large, format portrait 4:5.</div></div>' +
+        '<div class="f"><label>Photos (la première sert de vignette)' + (colorNames.length ? ' · touche un coloris sous chaque photo pour dire ce qu’elle montre' : '') + '</label><div class="imgs">' + d.images.map(function (u, i) {
+          return '<div class="ph"><div class="th" style="background-image:url(\'' + esc(u) + '\')"><button type="button" data-rmimg="' + i + '" aria-label="Retirer la photo">×</button></div>' +
+            (colorNames.length ? '<div class="tags">' + colorNames.map(function (n) { return '<button type="button" data-tag="' + i + '" data-c="' + esc(n) + '" class="' + ((tags[u] || []).indexOf(n) >= 0 ? 'on' : '') + '">' + esc(n) + '</button>'; }).join('') + '</div>' : '') + '</div>';
+        }).join('') + '</div>' + (colorNames.length ? '<div class="hint">Sur le site, chaque coloris n’affiche que ses photos (et celles sans coloris). Pense à enregistrer après avoir changé les coloris.</div>' : '') + '<input type="file" id="e-img" accept="image/jpeg,image/png,image/webp" multiple style="background:none;color:#F6F4E8;padding:6px 0"><div class="hint">JPG ou PNG, idéalement 1200 px de large, format portrait 4:5.</div></div>' +
         '<div class="f"><label>Coloris, séparés par des virgules (vide si un seul)</label><input id="e-colors" value="' + esc(colorNames.join(', ')) + '"></div>' +
         '<div class="f"><label>Tailles adulte, séparées par des virgules</label><input id="e-ad" value="' + esc(adultes.join(', ')) + '"></div>' +
         '<div class="f2"><div class="f"><label>Tailles enfant</label><input id="e-kid" value="' + esc(enfants.join(', ')) + '" placeholder="4 ans, 6 ans…"></div>' +
         '<div class="f"><label>Modèles (au lieu de tailles)</label><input id="e-mod" value="' + esc(modeles.join(', ')) + '"></div></div>' +
         '<div class="hint">Retirer une taille ou un coloris n’est possible que si son stock est à 0.</div>' +
         '<div class="err" id="bq-err"></div><div class="act"><button type="button" class="bq-btn" id="bq-ok">Enregistrer</button></div>');
-      $$('[data-rmimg]', m).forEach(function (b) { b.onclick = function () { keep(); d.images.splice(+b.dataset.rmimg, 1); render(); }; });
+      $$('[data-rmimg]', m).forEach(function (b) { b.onclick = function () { keep(); delete tags[d.images[+b.dataset.rmimg]]; d.images.splice(+b.dataset.rmimg, 1); render(); }; });
+      $$('[data-tag]', m).forEach(function (b) { b.onclick = function () {
+        keep(); var u = d.images[+b.dataset.tag], t = tags[u] = tags[u] || [], k = t.indexOf(b.dataset.c);
+        if (k < 0) t.push(b.dataset.c); else t.splice(k, 1); render(); }; });
       $('#e-img', m).onchange = function () {
         var files = Array.prototype.slice.call(this.files || []); if (!files.length) return;
         keep(); $('#bq-err').textContent = 'Envoi des photos…';
@@ -765,7 +779,11 @@
       var oldColors = {}; (d.colors || []).forEach(function (c) { oldColors[c.name] = c.image; });
       var row = {
         name: d.name, price_cents: d.price_cents, category: d.category, description: d.description, images: d.images,
-        colors: colorNames.map(function (n) { return { name: n, image: oldColors[n] || d.images[0] || '' }; }), updated_at: new Date().toISOString()
+        colors: colorNames.map(function (n) {
+          var ph = d.images.filter(function (u) { return (tags[u] || []).indexOf(n) >= 0; });
+          var keepOld = oldColors[n] && d.images.indexOf(oldColors[n]) >= 0 ? oldColors[n] : '';
+          return { name: n, image: ph[0] || keepOld || d.images[0] || '', photos: ph };
+        }), updated_at: new Date().toISOString()
       };
       var c = client(); btn.disabled = true; err.textContent = '';
       var step = isNew

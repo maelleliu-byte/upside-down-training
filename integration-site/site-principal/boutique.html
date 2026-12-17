@@ -522,7 +522,7 @@ function load(){
     {headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY}})
   .then(function(r){if(!r.ok)throw new Error(r.status);return r.json();})
   .then(function(rows){
-    P=rows.map(function(p){p.variants.sort(function(a,b){return a.sort-b.sort;});p.images=(p.images||[]).map(img);(p.colors||[]).forEach(function(c){c.image=img(c.image);});return p;});
+    P=rows.map(function(p){p.variants.sort(function(a,b){return a.sort-b.sort;});p.images=(p.images||[]).map(img);(p.colors||[]).forEach(function(c){c.image=img(c.image);c.photos=(c.photos||[]).map(img);});return p;});
     if(VT_SORT)sortP(VT_SORT);
     loadCart();renderFilters();renderGrid();
     if(!VT)$('#winter').style.display=P.some(function(p){return p.category==='hiver'&&soon(p);})?'':'none';
@@ -622,7 +622,8 @@ function renderGrid(){
 /* ── Fiche produit ────────────────────────────────────────── */
 function openProduct(id){
   var p=byId(id);if(!p)return;
-  cur={id:id,color:p.colors&&p.colors.length?p.colors[0].name:'',size:null,img:p.colors&&p.colors.length&&p.colors[0].image?p.colors[0].image:p.images[0]};
+  var c0=p.colors&&p.colors.length?p.colors[0]:null;
+  cur={id:id,color:c0?c0.name:'',size:null,img:c0&&c0.photos&&c0.photos.length?c0.photos[0]:c0&&c0.image?c0.image:p.images[0]};
   drawProduct();$('#ov').classList.add('open');$('#modal').classList.add('open');
 }
 function vFor(p,color,size){return p.variants.filter(function(v){return v.color===(color||'')&&v.size===size;})[0];}
@@ -649,13 +650,22 @@ function drawProduct(){
    '<button class="btn block" id="add"'+(v&&!soon(p)&&v.stock-inCart(v.id)>0?'':' disabled')+'>'+(soon(p)?'Bientôt disponible':'Ajouter au panier')+'</button>'+
    (p.description&&p.description.length?'<div class="desc"><ul>'+p.description.map(function(d){return '<li>'+esc(d)+'</li>';}).join('')+'</ul></div>':'')+'</div></div>';
   $$('#modal [data-s]').forEach(function(b){b.onclick=function(){cur.size=b.dataset.s;drawProduct();};});
-  $$('#modal [data-c]').forEach(function(b){b.onclick=function(){cur.color=b.dataset.c;var c=p.colors.filter(function(x){return x.name===cur.color;})[0];if(c&&c.image)cur.img=c.image;drawProduct();};});
+  $$('#modal [data-c]').forEach(function(b){b.onclick=function(){cur.color=b.dataset.c;var c=p.colors.filter(function(x){return x.name===cur.color;})[0];cur.img=c&&c.photos&&c.photos.length?c.photos[0]:(c&&c.image)||cur.img;drawProduct();};});
   initGallery(imgs,at);
   $('#add').onclick=function(){if(v)addToCart(v.id,1);};
 }
 
-/* Toutes les photos du produit, sans doublon (photos générales puis photos des coloris). */
-function galleryOf(p){var out=[];p.images.concat((p.colors||[]).map(function(c){return c.image;})).forEach(function(k){if(k&&out.indexOf(k)<0)out.push(k);});return out;}
+/* Photos de la fiche. Si les photos sont rangées par coloris (Admin → fiche produit), on ne montre que
+   celles du coloris choisi et celles sans coloris ; sinon toutes les photos, sans doublon. */
+function galleryOf(p){
+  var cols=p.colors||[],c=cols.filter(function(x){return x.name===cur.color;})[0];
+  if(c&&c.photos&&c.photos.length){
+    var tagged=[];cols.forEach(function(x){(x.photos||[]).forEach(function(u){tagged.push(u);});});
+    var mine=p.images.filter(function(u){return c.photos.indexOf(u)>=0||tagged.indexOf(u)<0;});
+    if(mine.length)return mine;
+  }
+  var out=[];p.images.concat(cols.map(function(x){return x.image;})).forEach(function(k){if(k&&out.indexOf(k)<0)out.push(k);});return out;
+}
 function initGallery(imgs,at){
   var g=$('#gal');if(!g)return;
   function idx(){return Math.round(g.scrollLeft/(g.clientWidth||1));}
