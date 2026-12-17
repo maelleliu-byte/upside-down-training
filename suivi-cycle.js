@@ -336,6 +336,12 @@
     X + ' .rv-pay button{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--border2);background:var(--card);color:var(--text);font:600 13px "DM Sans",sans-serif;cursor:pointer}',
     X + ' .rv-pay button.ok{border-color:var(--accent);color:var(--muted)}',
     X + ' .rv-empty{color:var(--muted);font-size:13px;padding:4px 2px}',
+    X + ' .rv-opts{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:2px 12px}',
+    X + ' .rv-opt{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);cursor:pointer}',
+    X + ' .rv-opt:last-child{border-bottom:0}',
+    X + ' .rv-opt span{flex:1;min-width:0}',
+    X + ' .rv-opt b{display:block;font-size:14px}',
+    X + ' .rv-opt small{display:block;color:var(--muted);font-size:12px;margin-top:2px}',
     '@media(max-width:640px){' + X + ' .rv{padding:0 12px 40px}' + X + ' .rv-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}}'
   ].join('\n');
   function panel() { return document.getElementById(PANEL_ID); }
@@ -383,7 +389,9 @@
     h += '<div class="rv-g">Règlements · ' + esc(mm) + ' (athlètes en cycle)</div>' + (D.ids.length ? '<div class="rv-pay">' + D.ids.map(function (i) {
       return '<button type="button" data-pay="' + i + '" class="' + (paid[i] ? 'ok' : '') + '" aria-pressed="' + (paid[i] ? 'true' : 'false') + '">' + (paid[i] ? '✓ ' : '') + esc(D.names[i] || '—') + '</button>';
     }).join('') + '</div><p class="scy-hint" style="color:var(--muted);font-size:12px">Touche un nom pour marquer le mois réglé.</p>' : '<div class="rv-empty">Aucun athlète en cycle ce mois-ci.</div>');
+    h += optionsHtml();
     p.innerHTML = h + '</div>';
+    bindOptions(p);
     p.querySelectorAll('[data-done]').forEach(function (b) { b.onclick = async function () { await sb.from('followup_events').update({ done_at: new Date().toISOString() }).eq('id', b.dataset.done); D.ev = D.ev.filter(function (e) { return e.id !== b.dataset.done; }); gPaint(); }; });
     p.querySelectorAll('[data-ath]').forEach(function (b) { b.onclick = function () { openAth(b.dataset.ath); }; });
     p.querySelectorAll('[data-vid]').forEach(function (b) { b.onclick = function () { if (window.openSessionVideo) window.openSessionVideo(b.dataset.vid, gLoad); }; });
@@ -393,6 +401,33 @@
         var r = await sb.from('athlete_payments').upsert({ athlete_id: i, month: D.mk, paid_at: isPaid ? null : new Date().toISOString(), updated_by: uid() });
         if (r.error) return toast('❌ ' + r.error.message);
         D.pay = D.pay.filter(function (x) { return x.athlete_id !== i; }).concat([{ athlete_id: i, month: D.mk, paid_at: isPaid ? null : 'x' }]); gPaint();
+      };
+    });
+  }
+  /* ---------- Mes options (par coach) ---------- */
+  var OPTS = [
+    ['suivi_cycle', 'Suivi du cycle', 'Annotations, bilans, appels et règlements dans l’espace perso.'],
+    ['retours_video', 'Retours vidéo', 'Tes athlètes peuvent envoyer une vidéo sous leurs séances perso.'],
+    ['recap_matin', 'Récap forme du matin (9 h)', 'Qui a rempli sa forme, qui est à surveiller.'],
+    ['recap_soir', 'Récap du soir (21 h)', 'Charges / scores manquants et récap du jour.'],
+    ['rappels_athletes', 'Relancer mes athlètes (21 h)', 'Notification aux athlètes qui n’ont pas rempli leur charge ou leur score.'],
+    ['auto_publish', 'Publication auto le samedi 12 h', 'La semaine suivante de tes suivis devient visible le samedi midi.']
+  ];
+  function optionsHtml() {
+    var o = OPT[uid()] || {};
+    return '<div class="rv-g">Mes options</div><div class="rv-opts">' + OPTS.map(function (x) {
+      return '<label class="rv-opt"><span><b>' + x[1] + '</b><small>' + x[2] + '</small></span><input type="checkbox" class="scy-sw" data-opt="' + x[0] + '"' + (o[x[0]] ? ' checked' : '') + '></label>';
+    }).join('') + '</div><p class="rv-empty" style="margin-top:6px">Les rappels de rendez-vous à l’athlète se règlent dans le suivi de chaque cycle (« Prévenir l’athlète »).</p>';
+  }
+  function bindOptions(p) {
+    css();
+    p.querySelectorAll('[data-opt]').forEach(function (i) {
+      i.onchange = async function () {
+        var patch = {}; patch[i.dataset.opt] = i.checked; patch.updated_at = new Date().toISOString();
+        var r = await sb.from('coach_options').update(patch).eq('coach_id', uid());
+        if (r.error) { i.checked = !i.checked; return toast('❌ ' + r.error.message); }
+        OPT[uid()] = Object.assign({}, OPT[uid()], patch);
+        toast(i.checked ? '✅ Activé' : 'Désactivé');
       };
     });
   }
@@ -419,7 +454,7 @@
       });
       bar.appendChild(b);
     }
-    var show = !!(o.suivi_cycle || o.retours_video);
+    var show = !!o.coach_id; // accès donné par Upside (ligne coach_options)
     if ((b.style.display === 'none') === show) b.style.display = show ? '' : 'none';
     if (!panel()) { var p = document.createElement('div'); p.className = 'admin-panel'; p.id = PANEL_ID; page.appendChild(p); }
   }

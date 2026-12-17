@@ -6,8 +6,14 @@
 const { notify } = require('./lib/notify');
 const { createClient } = require('@supabase/supabase-js');
 
-// Coachs qui reçoivent les récaps (pour l'instant : Alexis)
-const RECAP_COACHS = ['8aa7e69d-bfda-4db5-81b5-9f9e7d960644'];
+// Coachs concernés : réglages coach_options (Admin › Suivi individuel › Rendez-vous › Mes options).
+//  recap_matin → récap forme 9 h ; recap_soir → oublis + récap du jour 21 h ;
+//  rappels_athletes → relance des athlètes qui n'ont pas rempli charge / score.
+// Chaque coach ne reçoit que ses athlètes (profiles.coach_id).
+async function recapCoachs(sb, mode) {
+  const { data } = await sb.from('coach_options').select('coach_id,recap_matin,recap_soir,rappels_athletes');
+  return (data || []).filter((o) => (mode === 'matin' ? o.recap_matin : o.recap_soir || o.rappels_athletes));
+}
 
 function parisParts(d) {
   const f = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hour12: false });
@@ -50,11 +56,14 @@ exports.handler = async (event) => {
   const day = q.d && forced ? q.d : p.iso;
   const report = [];
 
-  for (const coach of RECAP_COACHS) {
+  const coachs = await recapCoachs(sb, mode);
+  for (const o of coachs) {
+    const coach = o.coach_id;
     const { data, error } = await sb.rpc('coach_day_recap', { p_coach: coach, p_day: day });
     if (error) { report.push(`${coach}: ${error.message}`); continue; }
     const ath = data || [];
     const planned = ath.filter((a) => !a.absent && !a.off && (a.sessions || []).some(needsLoad));
+    if (!planned.length) { report.push(`${coach}: aucun athlète avec séance`); continue; }
 
     if (mode === 'matin') {
       const filled = planned.filter((a) => forme(a).filled);
@@ -79,9 +88,10 @@ exports.handler = async (event) => {
     if (miss.length) {
       const body = `${miss.length} athlète${miss.length > 1 ? 's' : ''} à compléter : ` + list(miss.map((x) => `${first(x.a.name)} (${[x.ml.length ? `${x.ml.length} charge${x.ml.length > 1 ? 's' : ''}` : '', x.ms.length ? `${x.ms.length} score${x.ms.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' + ')})`), 3) + '. Je les ai relancés.';
       const payload = { kind: 'missing', title: 'Charge / scores non renseignés', body, icon: '/icon-192.png', badge: '/icon-192.png', tag: `oublis-${day}`, url: `/?admin=recap&d=${day}` };
-      report.push(`${coach} oublis: ${dry ? 'dry' : await push(sb, coach, payload)} — ${body}`);
-      // relance de chaque athlète concerné
-      for (const x of miss) {
+      if (!o.rappels_athletes) payload.body = payload.body.replace(' Je les ai relancés.', '');
+      if (o.recap_soir) report.push(`${coach} oublis: ${dry ? 'dry' : await push(sb, coach, payload)} — ${payload.body}`);
+      // relance de chaque athlète concerné (si le coach l'a activée)
+      for (const x of o.rappels_athletes ? miss : []) {
         const titles = [...new Set([...x.ml, ...x.ms].map((s) => s.title || 'Séance'))];
         const what = [x.ml.length ? 'ta charge (RPE + durée)' : '', x.ms.length ? 'ton score' : ''].filter(Boolean).join(' et ');
         const ap = { kind: 'reminder', title: 'Pense à compléter ta séance', body: `Il te reste ${what} à renseigner : ${list(titles, 3)}.`, icon: '/icon-192.png', badge: '/icon-192.png', tag: `rappel-saisie-${day}`, url: '/' };
@@ -95,6 +105,7 @@ exports.handler = async (event) => {
     let body = `${done.length}/${planned.length} athlètes ont tout renseigné · ${ua} UA au total.`;
     if (watch.length) body += ` Forme à surveiller : ${list(watch.map((a) => first(a.name)), 3)}.`;
     body += ' Touchez pour le détail par athlète.';
+    if (!o.recap_soir) continue;
     const payload = { kind: 'recap_day', title: 'Récap du jour', body, icon: '/icon-192.png', badge: '/icon-192.png', tag: `recap-${day}`, url: `/?admin=recap&d=${day}` };
     report.push(`${coach} récap: ${dry ? 'dry' : await push(sb, coach, payload)} — ${body}`);
   }
