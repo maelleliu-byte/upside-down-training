@@ -336,6 +336,11 @@
     X + ' .rv-pay button{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--border2);background:var(--card);color:var(--text);font:600 13px "DM Sans",sans-serif;cursor:pointer}',
     X + ' .rv-pay button.ok{border-color:var(--accent);color:var(--muted)}',
     X + ' .rv-empty{color:var(--muted);font-size:13px;padding:4px 2px}',
+    X + ' .rv-cal{padding:12px}',
+    X + ' .rv-cal p{margin:0 0 10px}',
+    X + ' .rv-cal p b{display:block;font-size:14px}',
+    X + ' .rv-cal p small,' + X + ' .rv-cal-hint{display:block;color:var(--muted);font-size:12px;margin-top:3px}',
+    X + ' .rv-cal-act{display:flex;gap:8px;flex-wrap:wrap}',
     X + ' .rv-opts{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:2px 12px}',
     X + ' .rv-opt{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);cursor:pointer}',
     X + ' .rv-opt:last-child{border-bottom:0}',
@@ -417,10 +422,35 @@
     var o = OPT[uid()] || {};
     return '<div class="rv-g">Mes options</div><div class="rv-opts">' + OPTS.map(function (x) {
       return '<label class="rv-opt"><span><b>' + x[1] + '</b><small>' + x[2] + '</small></span><input type="checkbox" class="scy-sw" data-opt="' + x[0] + '"' + (o[x[0]] ? ' checked' : '') + '></label>';
-    }).join('') + '</div><p class="rv-empty" style="margin-top:6px">Les rappels de rendez-vous à l’athlète se règlent dans le suivi de chaque cycle (« Prévenir l’athlète »).</p>';
+    }).join('') + '</div><p class="rv-empty" style="margin-top:6px">Les rappels de rendez-vous à l’athlète se règlent dans le suivi de chaque cycle (« Prévenir l’athlète »).</p>' +
+      '<div class="rv-g">Agenda</div><div class="rv-opts rv-cal"><p><b>Tes rendez-vous dans Google Agenda</b><small>Bilans, appels et rendez-vous ponctuels de tous tes athlètes, mis à jour automatiquement (Google rafraîchit quelques fois par jour). Marche aussi avec l’agenda de l’iPhone et Outlook.</small></p>' +
+      '<div class="rv-cal-act"><button type="button" class="scy-btn pri" id="rv-cal-g">Ajouter à Google Agenda</button><button type="button" class="scy-btn" id="rv-cal-copy">Copier le lien</button><button type="button" class="scy-btn" id="rv-cal-new">Nouveau lien</button></div>' +
+      '<small class="rv-cal-hint">Le lien est personnel : ne le partage pas. « Nouveau lien » coupe l’ancien.</small></div>';
+  }
+  async function calUrl(rotate) {
+    var r = await sb.rpc('my_calendar_token', { p_rotate: !!rotate });
+    if (r.error || !r.data) { toast('❌ ' + ((r.error && r.error.message) || 'lien indisponible')); return null; }
+    return location.origin + '/agenda/' + r.data + '.ics';
   }
   function bindOptions(p) {
     css();
+    var g = p.querySelector('#rv-cal-g');
+    if (g) g.onclick = async function () {
+      var u = await calUrl(); if (!u) return;
+      window.open('https://calendar.google.com/calendar/render?cid=' + encodeURIComponent(u.replace(/^https?:/, 'webcal:')), '_blank', 'noopener');
+    };
+    var cp = p.querySelector('#rv-cal-copy');
+    if (cp) cp.onclick = async function () {
+      var u = await calUrl(); if (!u) return;
+      try { await navigator.clipboard.writeText(u); toast('✅ Lien copié : colle-le dans Google Agenda › Autres agendas › À partir de l’URL'); }
+      catch (e) { if (window.udtPrompt) window.udtPrompt('Lien de ton agenda', u); else prompt('Lien de ton agenda', u); }
+    };
+    var nw = p.querySelector('#rv-cal-new');
+    if (nw) nw.onclick = async function () {
+      var ok = window.udtConfirm ? await window.udtConfirm('Créer un nouveau lien ? L’ancien ne fonctionnera plus, il faudra réabonner ton agenda.') : confirm('Créer un nouveau lien ? L’ancien ne fonctionnera plus.');
+      if (!ok) return;
+      var u = await calUrl(true); if (u) toast('✅ Nouveau lien créé. Réabonne ton agenda avec « Ajouter à Google Agenda ».');
+    };
     p.querySelectorAll('[data-opt]').forEach(function (i) {
       i.onchange = async function () {
         var patch = {}; patch[i.dataset.opt] = i.checked; patch.updated_at = new Date().toISOString();
