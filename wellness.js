@@ -8948,15 +8948,23 @@ async function claimFreeAccess(programmeId){
     else { const d=getWeekDates(persoOffset); ref=new Date(d[0]); ref.setHours(12,0,0,0); refEnd=new Date(d[6]); refEnd.setHours(12,0,0,0); }
     const Y=ref.getFullYear();
     const mon=d=>{const m=new Date(d);m.setHours(12,0,0,0);m.setDate(m.getDate()-(_pcDow(m)-1));return m;};
-    const weeks=[]; let w=mon(new Date(Y,0,1,12));
-    while(w.getFullYear()<=Y){ weeks.push(new Date(w)); w.setDate(w.getDate()+7); }
+    // Fenêtre défilante : 6 mois avant la période affichée → 12 mois après (prolongée jusqu'à la fin du dernier cycle, 24 mois max)
+    const lastEnd=(rows||[]).reduce((m,c)=>c.end_date&&c.end_date>m?c.end_date:m,'');
+    let endD=new Date(ref.getFullYear(),ref.getMonth()+13,0,12);
+    if(lastEnd){ const le=new Date(lastEnd+'T12:00:00'); const cap=new Date(ref.getFullYear(),ref.getMonth()+25,0,12);
+      const le2=new Date(le.getFullYear(),le.getMonth()+2,0,12); if(le2>endD)endD=le2>cap?cap:le2; }
+    const startD=new Date(ref.getFullYear(),ref.getMonth()-6,1,12);
+    const weeks=[]; let w=mon(startD);
+    while(w<=endD){ weeks.push(new Date(w)); w.setDate(w.getDate()+7); }
     const W=weeks.length, idxOf=d=>Math.round((mon(d)-weeks[0])/604800000);
     const MO=['JAN','FÉV','MARS','AVR','MAI','JUIN','JUIL','AOÛT','SEPT','OCT','NOV','DÉC'];
-    const mOf=weeks.map(x=>{const t=new Date(x);t.setDate(t.getDate()+3);return t.getFullYear()===Y?t.getMonth():(t.getFullYear()<Y?0:11);});
+    const mKey=weeks.map(x=>{const t=new Date(x);t.setDate(t.getDate()+3);return t.getFullYear()*12+t.getMonth();});
+    const mOf=mKey.map(k=>k%12), yOf=mKey.map(k=>Math.floor(k/12));
+    const Y0=yOf[0], Y1=yOf[W-1];
     const nowI=idxOf(now), r0=idxOf(ref), r1=idxOf(refEnd);
 
     const list=(rows||[]).filter(c=>c.start_date&&c.end_date).slice().sort((a,b)=>a.start_date.localeCompare(b.start_date))
-      .filter(c=>new Date(c.start_date+'T12:00:00').getFullYear()<=Y&&new Date(c.end_date+'T12:00:00').getFullYear()>=Y);
+      .filter(c=>idxOf(new Date(c.start_date+'T12:00:00'))<=W-1&&idxOf(new Date(c.end_date+'T12:00:00'))>=0);
     const lanes=[];
     const placed=list.map(c=>{
       const a=Math.max(0,idxOf(new Date(c.start_date+'T12:00:00'))), b=Math.min(W-1,idxOf(new Date(c.end_date+'T12:00:00')));
@@ -8972,12 +8980,12 @@ async function claimFreeAccess(programmeId){
       const a=idxOf(nx); if(a>=0&&a<W){ let ln=lanes.findIndex(e=>e<a); if(ln<0)ln=0; slot={a,b:Math.min(W-1,a+3),lane:ln}; } }
 
     let h=`<div style="display:grid;grid-template-columns:repeat(${W},34px);grid-template-rows:auto repeat(${L},auto);position:relative;min-width:max-content">`;
-    for(let i=0;i<W;){ const m=mOf[i]; let j=i; while(j+1<W&&mOf[j+1]===m)j++;
-      const cur=now.getFullYear()===Y&&now.getMonth()===m;
-      h+=`<div style="grid-column:${i+1}/span ${j-i+1};grid-row:1;font-family:'Bebas Neue',sans-serif;font-size:13px;letter-spacing:1.2px;padding:0 6px 4px;border-left:1px solid var(--border2);color:${cur?'var(--accent)':'var(--muted)'};white-space:nowrap;overflow:hidden">${MO[m]}</div>`;
+    for(let i=0;i<W;){ const m=mOf[i], yy=yOf[i]; let j=i; while(j+1<W&&mKey[j+1]===mKey[i])j++;
+      const cur=now.getFullYear()===yy&&now.getMonth()===m;
+      h+=`<div style="grid-column:${i+1}/span ${j-i+1};grid-row:1;font-family:'Bebas Neue',sans-serif;font-size:13px;letter-spacing:1.2px;padding:0 6px 4px;border-left:1px solid var(--border2);color:${cur?'var(--accent)':'var(--muted)'};white-space:nowrap;overflow:hidden">${MO[m]}${(m===0||i===0)?` <span style="color:var(--text)">${String(yy).slice(2)}</span>`:''}</div>`;
       i=j+1; }
     weeks.forEach((x,k)=>{
-      const m1=k===0||mOf[k]!==mOf[k-1], inView=k>=r0&&k<=r1;
+      const m1=k===0||mKey[k]!==mKey[k-1], inView=k>=r0&&k<=r1;
       h+=`<div title="Semaine du ${_pcFmt(_pcIso(x))}" style="grid-column:${k+1};grid-row:2/span ${L};border-left:${k===nowI?'2px solid var(--text)':'1px solid '+(m1?'var(--border2)':'var(--border)')};${inView?'background:rgba(255,255,255,.07);':''}position:relative;z-index:1;pointer-events:none"></div>`;
     });
     placed.forEach(p=>{
@@ -8989,7 +8997,7 @@ async function claimFreeAccess(programmeId){
     h+='</div>';
 
     box.innerHTML=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
-        <span style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);flex:1">Cycles ${Y}</span></div>
+        <span style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);flex:1">Cycles ${Y0===Y1?Y0:Y0+' – '+Y1} · fais défiler →</span></div>
       <div id="pc-frise-sc" style="overflow-x:auto;margin:0 -12px;padding:0 12px 4px">${h}</div>`;
     box.querySelectorAll('[data-cy]').forEach(el=>el.addEventListener('click',()=>openPersoCycles(el.dataset.cy||undefined)));
     const sc=document.getElementById('pc-frise-sc');
