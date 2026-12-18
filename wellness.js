@@ -8931,7 +8931,12 @@ async function claimFreeAccess(programmeId){
 
   // ---------- rendu dans le calendrier ----------
   // ---------- frise des cycles de l'athlète (vue coach) ----------
+  // Frise des cycles : fenêtre de 3 mois, 6 mois ou 1 an qui tient dans la largeur (pas de défilement),
+  // déplaçable de mois en mois avec ‹ ›, recentrée sur la période affichée avec « Recentrer ».
+  let _pcFriseRows=null, _pcFriseOff=0, _pcFriseZoom=(()=>{ try{ return +localStorage.getItem('udt_frise_zoom')||6; }catch(e){ return 6; } })();
   function _pcRenderFrise(rows){
+    if(rows)_pcFriseRows=rows; else rows=_pcFriseRows;
+    try{ const aid=currentPersoAthlete&&currentPersoAthlete.id; if(aid!==_pcRenderFrise._ath){ _pcRenderFrise._ath=aid; _pcFriseOff=0; } }catch(e){}
     const area=document.getElementById('perso-calendar-area');
     if(!area)return;
     let box=document.getElementById('pc-frise');
@@ -8946,64 +8951,66 @@ async function claimFreeAccess(programmeId){
     if(persoView==='month'){ ref=new Date(now.getFullYear(),now.getMonth()+persoOffset,1,12); refEnd=new Date(ref.getFullYear(),ref.getMonth()+1,0,12); }
     else if(persoView==='day'){ ref=new Date(now); ref.setDate(now.getDate()+persoOffset); ref.setHours(12,0,0,0); refEnd=ref; }
     else { const d=getWeekDates(persoOffset); ref=new Date(d[0]); ref.setHours(12,0,0,0); refEnd=new Date(d[6]); refEnd.setHours(12,0,0,0); }
-    const Y=ref.getFullYear();
-    const mon=d=>{const m=new Date(d);m.setHours(12,0,0,0);m.setDate(m.getDate()-(_pcDow(m)-1));return m;};
-    // Fenêtre défilante : 6 mois avant la période affichée → 12 mois après (prolongée jusqu'à la fin du dernier cycle, 24 mois max)
-    const lastEnd=(rows||[]).reduce((m,c)=>c.end_date&&c.end_date>m?c.end_date:m,'');
-    let endD=new Date(ref.getFullYear(),ref.getMonth()+13,0,12);
-    if(lastEnd){ const le=new Date(lastEnd+'T12:00:00'); const cap=new Date(ref.getFullYear(),ref.getMonth()+25,0,12);
-      const le2=new Date(le.getFullYear(),le.getMonth()+2,0,12); if(le2>endD)endD=le2>cap?cap:le2; }
-    const startD=new Date(ref.getFullYear(),ref.getMonth()-6,1,12);
-    const weeks=[]; let w=mon(startD);
-    while(w<=endD){ weeks.push(new Date(w)); w.setDate(w.getDate()+7); }
-    const W=weeks.length, idxOf=d=>Math.round((mon(d)-weeks[0])/604800000);
-    const MO=['JAN','FÉV','MARS','AVR','MAI','JUIN','JUIL','AOÛT','SEPT','OCT','NOV','DÉC'];
-    const mKey=weeks.map(x=>{const t=new Date(x);t.setDate(t.getDate()+3);return t.getFullYear()*12+t.getMonth();});
-    const mOf=mKey.map(k=>k%12), yOf=mKey.map(k=>Math.floor(k/12));
-    const Y0=yOf[0], Y1=yOf[W-1];
-    const nowI=idxOf(now), r0=idxOf(ref), r1=idxOf(refEnd);
 
-    const list=(rows||[]).filter(c=>c.start_date&&c.end_date).slice().sort((a,b)=>a.start_date.localeCompare(b.start_date))
-      .filter(c=>idxOf(new Date(c.start_date+'T12:00:00'))<=W-1&&idxOf(new Date(c.end_date+'T12:00:00'))>=0);
+    const Z=_pcFriseZoom, before=Z===3?1:Z===6?1:3;
+    const ws=new Date(ref.getFullYear(),ref.getMonth()-before+_pcFriseOff,1,12);
+    const we=new Date(ws.getFullYear(),ws.getMonth()+Z,1,12);
+    const DAY=864e5, span=(we-ws)/DAY;
+    const pct=d=>Math.max(0,Math.min(100,((d-ws)/DAY)/span*100));
+    const D=s=>new Date(s+'T12:00:00');
+    const MO=['JANV.','FÉVR.','MARS','AVR.','MAI','JUIN','JUIL.','AOÛT','SEPT.','OCT.','NOV.','DÉC.'];
+    const mo=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+
+    // cycles visibles, rangés en lignes s'ils se chevauchent
+    const list=(rows||[]).filter(c=>c.start_date&&c.end_date&&D(c.end_date)>=ws&&D(c.start_date)<we)
+      .slice().sort((a,b)=>a.start_date.localeCompare(b.start_date));
     const lanes=[];
     const placed=list.map(c=>{
-      const a=Math.max(0,idxOf(new Date(c.start_date+'T12:00:00'))), b=Math.min(W-1,idxOf(new Date(c.end_date+'T12:00:00')));
-      let lane=lanes.findIndex(e=>e<a); if(lane<0){lane=lanes.length;lanes.push(b);}else lanes[lane]=b;
-      return {c,a,b,lane};
-    }).filter(p=>p.b>=p.a);
-    const L=Math.max(1,lanes.length);
+      const a=D(c.start_date), b=new Date(D(c.end_date).getTime()+DAY);
+      let lane=lanes.findIndex(e=>e<=a); if(lane<0){lane=lanes.length;lanes.push(b);}else lanes[lane]=b;
+      return {c,l:pct(a),r:pct(b),lane};
+    });
+    const L=Math.max(1,lanes.length), LH=30, top=24, H=top+L*LH+6;
     // case « + » après le dernier cycle
     const all=(rows||[]).filter(c=>c.end_date).sort((a,b)=>a.end_date.localeCompare(b.end_date));
     const last=all[all.length-1];
-    let slot=null;
-    { const nx=last?new Date(last.end_date+'T12:00:00'):new Date(now); if(last)nx.setDate(nx.getDate()+1);
-      const a=idxOf(nx); if(a>=0&&a<W){ let ln=lanes.findIndex(e=>e<a); if(ln<0)ln=0; slot={a,b:Math.min(W-1,a+3),lane:ln}; } }
+    const nx=last?new Date(D(last.end_date).getTime()+DAY):new Date(now.getFullYear(),now.getMonth(),now.getDate(),12);
+    const slot=(nx>=ws&&nx<we)?{l:pct(nx),r:pct(new Date(nx.getTime()+28*DAY))}:null;
 
-    let h=`<div style="display:grid;grid-template-columns:repeat(${W},34px);grid-template-rows:auto repeat(${L},auto);position:relative;min-width:max-content">`;
-    for(let i=0;i<W;){ const m=mOf[i], yy=yOf[i]; let j=i; while(j+1<W&&mKey[j+1]===mKey[i])j++;
-      const cur=now.getFullYear()===yy&&now.getMonth()===m;
-      h+=`<div style="grid-column:${i+1}/span ${j-i+1};grid-row:1;font-family:'Bebas Neue',sans-serif;font-size:13px;letter-spacing:1.2px;padding:0 6px 4px;border-left:1px solid var(--border2);color:${cur?'var(--accent)':'var(--muted)'};white-space:nowrap;overflow:hidden">${MO[m]}${(m===0||i===0)?` <span style="color:var(--text)">${String(yy).slice(2)}</span>`:''}</div>`;
-      i=j+1; }
-    weeks.forEach((x,k)=>{
-      const m1=k===0||mKey[k]!==mKey[k-1], inView=k>=r0&&k<=r1;
-      h+=`<div title="Semaine du ${_pcFmt(_pcIso(x))}" style="grid-column:${k+1};grid-row:2/span ${L};border-left:${k===nowI?'2px solid var(--text)':'1px solid '+(m1?'var(--border2)':'var(--border)')};${inView?'background:rgba(255,255,255,.07);':''}position:relative;z-index:1;pointer-events:none"></div>`;
-    });
+    const fs=Z===12?12:14;
+    let h=`<div style="position:relative;height:${H}px">`;
+    for(let i=0;i<Z;i++){
+      const a=new Date(ws.getFullYear(),ws.getMonth()+i,1,12), b=new Date(ws.getFullYear(),ws.getMonth()+i+1,1,12);
+      const cur=a.getMonth()===now.getMonth()&&a.getFullYear()===now.getFullYear(), jan=a.getMonth()===0;
+      const lab=MO[a.getMonth()]+((jan||i===0)?` <span style="color:var(--text)">${String(a.getFullYear()).slice(2)}</span>`:'');
+      h+=`<div style="position:absolute;top:0;bottom:0;left:${pct(a)}%;width:${pct(b)-pct(a)}%;border-left:1px solid ${jan?'var(--muted)':'var(--border2)'};box-sizing:border-box;padding:2px 0 0 5px;font-family:'Bebas Neue',sans-serif;font-size:${fs}px;letter-spacing:1.1px;color:${cur?'var(--accent)':'var(--muted)'};white-space:nowrap;overflow:hidden">${lab}</div>`;
+    }
+    // période affichée dans le calendrier + aujourd'hui
+    if(refEnd>=ws&&ref<we){ const a=pct(ref), b=pct(new Date(refEnd.getTime()+DAY)); h+=`<div style="position:absolute;top:${top-2}px;bottom:0;left:${a}%;width:${Math.max(.4,b-a)}%;background:rgba(255,255,255,.07);border-radius:4px"></div>`; }
+    if(now>=ws&&now<we)h+=`<div title="Aujourd’hui" style="position:absolute;top:${top-4}px;bottom:0;left:${pct(now)}%;width:2px;background:var(--text);z-index:3"></div>`;
     placed.forEach(p=>{
       const col=p.c.color||'#2dd4bf';
-      h+=`<div data-cy="${p.c.id}" title="${_pcEsc(p.c.name)} · ${_pcFmt(p.c.start_date)} → ${_pcFmt(p.c.end_date)}" style="grid-column:${p.a+1}/span ${p.b-p.a+1};grid-row:${p.lane+2};margin:3px 1px;height:26px;border-radius:7px;background:${col};padding:0 7px;display:flex;align-items:center;cursor:pointer;position:relative;z-index:2;overflow:hidden">
+      h+=`<div data-cy="${p.c.id}" title="${_pcEsc(p.c.name)} · ${_pcFmt(p.c.start_date)} → ${_pcFmt(p.c.end_date)}" style="position:absolute;top:${top+p.lane*LH}px;left:${p.l}%;width:calc(${p.r-p.l}% - 2px);height:26px;border-radius:7px;background:${col};padding:0 7px;box-sizing:border-box;display:flex;align-items:center;cursor:pointer;overflow:hidden;z-index:2">
         <span style="font-family:'Bebas Neue',sans-serif;font-size:13px;letter-spacing:1px;color:#000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_pcEsc(p.c.name)}</span></div>`;
     });
-    if(slot)h+=`<div data-cy="" title="Programmer un cycle" style="grid-column:${slot.a+1}/span ${slot.b-slot.a+1};grid-row:${slot.lane+2};margin:3px 1px;height:26px;border-radius:7px;border:1.5px dashed var(--border2);color:var(--muted);display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;z-index:2">+</div>`;
+    if(slot)h+=`<div data-cy="" title="Programmer un cycle" style="position:absolute;top:${top}px;left:${slot.l}%;width:calc(${slot.r-slot.l}% - 2px);min-width:26px;height:26px;border-radius:7px;border:1.5px dashed var(--border2);box-sizing:border-box;color:var(--muted);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:2">+</div>`;
     h+='</div>';
 
-    box.innerHTML=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
-        <span style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);flex:1">Cycles ${Y0===Y1?Y0:Y0+' – '+Y1} · fais défiler →</span></div>
-      <div id="pc-frise-sc" style="overflow-x:auto;margin:0 -12px;padding:0 12px 4px">${h}</div>`;
+    const lastD=new Date(we.getTime()-DAY);
+    const rng=mo[ws.getMonth()]+(ws.getFullYear()!==lastD.getFullYear()?' '+ws.getFullYear():'')+' → '+mo[lastD.getMonth()]+' '+lastD.getFullYear();
+    const btn='min-width:36px;height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--border2);background:var(--card2);color:var(--text);font:700 12px "DM Sans",sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center';
+    const zb=[[3,'3 mois'],[6,'6 mois'],[12,'1 an']].map(([k,l])=>`<button type="button" data-fz="${k}" aria-pressed="${k===Z}" style="${btn};border:none;${k===Z?'background:var(--accent);color:var(--on-accent,#000)':'background:transparent;color:var(--muted)'}">${l}</button>`).join('');
+    box.innerHTML=`<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+        <span style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted)">Cycles</span>
+        <span style="font-family:'Bebas Neue',sans-serif;font-size:17px;letter-spacing:1.2px;flex:1;min-width:150px">${rng}</span>
+        <button type="button" data-fm="-1" aria-label="Mois précédent" style="${btn}">‹</button>
+        <button type="button" data-fm="0" style="${btn}">Recentrer</button>
+        <button type="button" data-fm="1" aria-label="Mois suivant" style="${btn}">›</button>
+        <span role="group" aria-label="Période affichée" style="display:inline-flex;gap:2px;padding:2px;border-radius:12px;border:1px solid var(--border2);background:var(--card2)">${zb}</span></div>
+      <div id="pc-frise-sc">${h}</div>`;
     box.querySelectorAll('[data-cy]').forEach(el=>el.addEventListener('click',()=>openPersoCycles(el.dataset.cy||undefined)));
-    const sc=document.getElementById('pc-frise-sc');
-    const center=(t)=>{ if(!sc.clientWidth){ if(t<40)setTimeout(()=>center(t+1),250); return; }
-      sc.scrollLeft=Math.max(0,(r0+0.5)*34-sc.clientWidth/2+12); };
-    center(0);
+    box.querySelectorAll('[data-fm]').forEach(b=>b.addEventListener('click',()=>{ const v=+b.dataset.fm; _pcFriseOff=v===0?0:_pcFriseOff+v; _pcRenderFrise(); }));
+    box.querySelectorAll('[data-fz]').forEach(b=>b.addEventListener('click',()=>{ _pcFriseZoom=+b.dataset.fz; _pcFriseOff=0; try{localStorage.setItem('udt_frise_zoom',_pcFriseZoom);}catch(e){} _pcRenderFrise(); }));
   }
 
   async function _pcRenderBand(){
