@@ -56,12 +56,14 @@
     var r = await Promise.all([
       sb.from('athlete_dispo_template').select('*').eq('athlete_id', athleteId).maybeSingle(),
       sb.from('athlete_dispo_days').select('*').eq('athlete_id', athleteId).gte('day', from).lte('day', to),
-      sb.from('athlete_absences').select('*').eq('athlete_id', athleteId).gte('end_date', from).order('start_date')
+      sb.from('athlete_absences').select('*').eq('athlete_id', athleteId).gte('end_date', from).order('start_date'),
+      sb.from('athlete_competitions').select('id,date,name,type,note').eq('athlete_id', athleteId).gte('date', from).lte('date', to)
     ]);
+    var ev = {}; ((r[3] && r[3].data) || []).forEach(function (e) { (ev[e.date] = ev[e.date] || []).push(e); });
     var days = {}, raw = (r[0].data && r[0].data.days) || {}, tpl = {};
     (r[1].data || []).forEach(function (d) { days[d.day] = d; });
     for (var k = 1; k <= 7; k++) tpl[k] = tplDay(raw[String(k)]);
-    return { tpl: tpl, hasTpl: !!r[0].data, note: (r[0].data && r[0].data.note) || '', days: days, abs: r[2].data || [] };
+    return { tpl: tpl, hasTpl: !!r[0].data, note: (r[0].data && r[0].data.note) || '', days: days, abs: r[2].data || [], ev: ev };
   }
   // Minutes d'un réglage du jour (anciens statuts : pas dispo → repos ; dispo/partiel sans durée → inconnue)
   function dayMin(o) { if (o.minutes != null) return +o.minutes; return o.status === 'indispo' ? 0 : null; }
@@ -125,6 +127,8 @@
     '.dsp-d.own::after{content:"";position:absolute;top:4px;right:4px;width:6px;height:6px;border-radius:3px;background:currentColor}',
     '.dsp-d.note::before{content:"✎";position:absolute;bottom:2px;right:4px;font-size:9px;opacity:.8}',
     '.dsp-d.past{opacity:.4}',
+    '.dsp-d.ev{border:1.5px solid var(--text)}',
+    '.dsp-d .e{max-width:100%;padding:0 3px;box-sizing:border-box;font:12px/1.1 "Bebas Neue",sans-serif;letter-spacing:.8px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
     '.dsp-d.today{outline:2px solid var(--text);outline-offset:1px}',
     '.dsp-d.sel{outline:2px solid var(--accent);outline-offset:1px}',
     '.dsp-edit{margin-top:10px;padding:12px;border-radius:12px;background:var(--card2);border:1px solid var(--border)}',
@@ -161,9 +165,11 @@
         (tot.min ? dur(tot.min) + ' dispo' : '') + (tot.unk ? (tot.min ? ' + ' : '') + tot.unk + ' j. sans durée' : '') + (!tot.min && !tot.unk ? 'Pas de dispo' : '') + '</span></div><div class="dsp-days">';
       for (var i = 0; i < 7; i++) {
         var d = addDays(ws, i), ds = iso(d), r = resolve(D, ds);
-        var cls = 'dsp-d' + (r.own ? ' own' : '') + (r.note ? ' note' : '') + (ds < today ? ' past' : '') + (ds === today ? ' today' : '') + (ds === selDs ? ' sel' : '');
-        h += '<button type="button" class="' + cls + '" data-ds="' + ds + '" style="' + shade(r) + '" aria-label="' + JOURS_L[i] + ' ' + fmtD(ds) + ' : ' + label(r) + (r.note ? ', note : ' + esc(r.note) : '') + '">' +
-          '<span class="j">' + JOURS[i] + ' ' + d.getDate() + '</span><span class="v">' + label(r) + '</span></button>';
+        var evs = (D.ev && D.ev[ds]) || [];
+        var cls = 'dsp-d' + (evs.length ? ' ev' : '') + (r.own ? ' own' : '') + (r.note ? ' note' : '') + (ds < today ? ' past' : '') + (ds === today ? ' today' : '') + (ds === selDs ? ' sel' : '');
+        h += '<button type="button" class="' + cls + '" data-ds="' + ds + '" style="' + shade(r) + '" aria-label="' + JOURS_L[i] + ' ' + fmtD(ds) + ' : ' + label(r) + (r.note ? ', note : ' + esc(r.note) : '') + (evs.length ? ', événement : ' + esc(evs.map(function (e) { return e.name; }).join(', ')) : '') + '">' +
+          '<span class="j">' + JOURS[i] + ' ' + d.getDate() + '</span><span class="v">' + label(r) + '</span>' +
+          (evs.length ? '<span class="e" title="' + esc(evs.map(function (e) { return (e.type ? e.type + ' · ' : '') + e.name; }).join(' · ')) + '">' + esc(evs.map(function (e) { return e.name; }).join(' · ')) + '</span>' : '') + '</button>';
       }
       h += '</div></div>';
     }

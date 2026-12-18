@@ -8933,7 +8933,6 @@ async function claimFreeAccess(programmeId){
   // ---------- frise des cycles de l'athlète (vue coach) ----------
   // Frise des cycles : fenêtre de 3 mois, 6 mois ou 1 an qui tient dans la largeur (pas de défilement),
   // déplaçable de mois en mois avec ‹ ›, recentrée sur la période affichée avec « Recentrer ».
-  const _PC_TROPHY='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M9 20h6"/></svg>';
   let _pcFriseComps=[];
   async function _pcLoadComps(aid){
     const r=await sb.from('athlete_competitions').select('*').eq('athlete_id',aid).order('date');
@@ -8946,8 +8945,10 @@ async function claimFreeAccess(programmeId){
     ov.style.cssText='position:fixed;inset:0;z-index:440;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px';
     const inp='width:100%;box-sizing:border-box;background:var(--card);border:1px solid var(--border2);color:var(--text);border-radius:10px;padding:10px;font:14px "DM Sans",sans-serif';
     ov.innerHTML=`<div role="dialog" aria-modal="true" aria-labelledby="pc-comp-t" style="width:100%;max-width:420px;background:var(--dark);border:1px solid var(--border2);border-radius:16px;padding:16px;color:var(--text);font:14px 'DM Sans',sans-serif;display:flex;flex-direction:column;gap:10px">
-      <div style="display:flex;align-items:center;gap:8px"><span style="color:#FBBF24">${_PC_TROPHY}</span><h3 id="pc-comp-t" style="margin:0;flex:1;font:400 22px 'Bebas Neue',sans-serif;letter-spacing:1.5px">${k?'Compétition':'Nouvelle compétition'}</h3></div>
-      <label style="font-size:12px;color:var(--muted)">Nom<input id="pc-comp-n" type="text" style="${inp}" placeholder="Opens, HYROX Paris, 5K…" value="${_pcEsc(k?k.name:'')}"></label>
+      <div style="display:flex;align-items:center;gap:8px"><span aria-hidden="true" style="width:11px;height:11px;background:var(--accent);transform:rotate(45deg)"></span><h3 id="pc-comp-t" style="margin:0;flex:1;font:400 22px 'Bebas Neue',sans-serif;letter-spacing:1.5px">${k?'Événement':'Nouvel événement'}</h3></div>
+      <label style="font-size:12px;color:var(--muted)">Type<input id="pc-comp-y" type="text" list="pc-comp-types" style="${inp}" placeholder="Course à pied, ATHX, HYROX, compétition CrossFit…" value="${_pcEsc(k&&k.type||'')}"></label>
+      <datalist id="pc-comp-types">${['Course à pied','Trail','ATHX','HYROX','Compétition CrossFit','Opens','Powerlifting','Haltérophilie','Test'].map(t=>`<option value="${t}">`).join('')}</datalist>
+      <label style="font-size:12px;color:var(--muted)">Nom<input id="pc-comp-n" type="text" style="${inp}" placeholder="10 km de Dole, ATHX Lyon…" value="${_pcEsc(k?k.name:'')}"></label>
       <label style="font-size:12px;color:var(--muted)">Date<input id="pc-comp-d" type="date" style="${inp}" value="${k?k.date:_pcIso(new Date())}"></label>
       <label style="font-size:12px;color:var(--muted)">Note<input id="pc-comp-o" type="text" style="${inp}" placeholder="Objectif, catégorie…" value="${_pcEsc(k&&k.note||'')}"></label>
       <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px">
@@ -8961,10 +8962,10 @@ async function claimFreeAccess(programmeId){
     ov.querySelector('#pc-comp-x').onclick=close;
     setTimeout(()=>ov.querySelector('#pc-comp-n').focus(),50);
     ov.querySelector('#pc-comp-ok').onclick=async()=>{
-      const name=ov.querySelector('#pc-comp-n').value.trim(), date=ov.querySelector('#pc-comp-d').value, note=ov.querySelector('#pc-comp-o').value.trim()||null;
+      const name=ov.querySelector('#pc-comp-n').value.trim(), date=ov.querySelector('#pc-comp-d').value, note=ov.querySelector('#pc-comp-o').value.trim()||null, type=ov.querySelector('#pc-comp-y').value.trim()||null;
       if(!name||!date){ if(typeof showToast==='function')showToast('Nom et date obligatoires'); return; }
-      const r=k?await sb.from('athlete_competitions').update({name,date,note}).eq('id',k.id)
-               :await sb.from('athlete_competitions').insert({athlete_id:a.id,name,date,note,created_by:currentUser&&currentUser.id});
+      const r=k?await sb.from('athlete_competitions').update({name,date,note,type}).eq('id',k.id)
+               :await sb.from('athlete_competitions').insert({athlete_id:a.id,name,date,note,type,created_by:currentUser&&currentUser.id});
       if(r.error){ if(typeof showToast==='function')showToast('❌ '+r.error.message); return; }
       close(); await _pcLoadComps(a.id); _pcRenderBand();
     };
@@ -9009,8 +9010,11 @@ async function claimFreeAccess(programmeId){
       return {c,l:pct(a),r:pct(b),lane};
     });
     const L=Math.max(1,lanes.length), LH=30, top=24;
-    const compsIn=(_pcFriseComps||[]).filter(k=>{ const d=D(k.date); return d>=ws&&d<we; });
-    const H=top+L*LH+6+(compsIn.length?26:0);
+    const compsIn=(_pcFriseComps||[]).filter(k=>{ const d=D(k.date); return d>=ws&&d<we; }).sort((a,b)=>a.date.localeCompare(b.date));
+    // étiquettes d'événements sur 2 rangs quand elles sont trop proches
+    let _px=-99,_pr=1; compsIn.forEach(k=>{ const x=pct(new Date(D(k.date).getTime()+DAY/2)); k._row=(_pr===0&&x-_px<(Z===12?16:Z===6?22:30))?1:0; _px=x; _pr=k._row; });
+    const evRows=compsIn.length?(compsIn.some(k=>k._row)?2:1):0;
+    const H=top+L*LH+6+evRows*24;
     // case « + » après le dernier cycle
     const all=(rows||[]).filter(c=>c.end_date).sort((a,b)=>a.end_date.localeCompare(b.end_date));
     const last=all[all.length-1];
@@ -9038,9 +9042,9 @@ async function claimFreeAccess(programmeId){
       h+=`<div data-cy="${p.c.id}" title="${_pcEsc(p.c.name)} · ${_pcFmt(p.c.start_date)} → ${_pcFmt(p.c.end_date)}" style="position:absolute;top:${top+p.lane*LH}px;left:${p.l}%;width:calc(${p.r-p.l}% - 2px);height:26px;border-radius:7px;background:${col};padding:0 7px;box-sizing:border-box;display:flex;align-items:center;cursor:pointer;overflow:hidden;z-index:2">
         <span style="font-family:'Bebas Neue',sans-serif;font-size:13px;letter-spacing:1px;color:#000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_pcEsc(p.c.name)}</span></div>`;
     });
-    compsIn.forEach(k=>{ const d=D(k.date); const x=pct(new Date(d.getTime()+DAY/2));
-      h+=`<button type="button" data-comp="${k.id}" title="Compétition · ${_pcEsc(k.name)} · ${_pcFmt(k.date)}" aria-label="Compétition ${_pcEsc(k.name)}" style="position:absolute;top:${top+L*LH+2}px;left:${x}%;transform:translateX(-50%);width:26px;height:26px;border-radius:13px;border:2px solid #111;background:#FBBF24;color:#111;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:7;padding:0">${_PC_TROPHY}</button>`;
-      h+=`<div aria-hidden="true" style="position:absolute;top:${top-4}px;height:${L*LH+8}px;left:calc(${x}% - 1px);width:2px;background:#FBBF24;z-index:3"></div>`; });
+    compsIn.forEach(k=>{ const d=D(k.date); const x=pct(new Date(d.getTime()+DAY/2)); const nm=_pcEsc(k.name), dd=String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0');
+      h+=`<div aria-hidden="true" style="position:absolute;top:${top-4}px;height:${L*LH+10+k._row*24}px;left:calc(${x}% - 1px);width:2px;background:var(--accent);z-index:3"></div>`;
+      h+=`<button type="button" data-comp="${k.id}" title="${k.type?_pcEsc(k.type)+' · ':''}${nm} · ${_pcFmt(k.date)}${k.note?' · '+_pcEsc(k.note):''}" style="position:absolute;top:${top+L*LH+4+k._row*24}px;left:${x}%;transform:translateX(${x>85?'-100%':x<15?'-6px':'-50%'});display:flex;align-items:center;gap:5px;padding:0 4px;height:20px;border:0;background:var(--card);color:var(--accent);cursor:pointer;z-index:7;white-space:nowrap;font:13px 'Bebas Neue',sans-serif;letter-spacing:1.1px"><span aria-hidden="true" style="width:9px;height:9px;background:var(--accent);transform:rotate(45deg);flex:none"></span>${nm} · ${dd}</button>`; });
     if(slot)h+=`<div data-cy="" title="Programmer un cycle" style="position:absolute;top:${top}px;left:${slot.l}%;width:calc(${slot.r-slot.l}% - 2px);min-width:26px;height:26px;border-radius:7px;border:1.5px dashed var(--border2);box-sizing:border-box;color:var(--muted);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:2">+</div>`;
     h+='</div>';
 
@@ -9054,7 +9058,7 @@ async function claimFreeAccess(programmeId){
         <button type="button" data-fm="-1" aria-label="Mois précédent" style="${btn}">‹</button>
         <button type="button" data-fm="0" style="${btn}">Recentrer</button>
         <button type="button" data-fm="1" aria-label="Mois suivant" style="${btn}">›</button>
-        <button type="button" data-comp="" style="${btn};color:#FBBF24">${_PC_TROPHY} Compé</button>
+        <button type="button" data-comp="" style="${btn}">+ Événement</button>
         <span role="group" aria-label="Période affichée" style="display:inline-flex;gap:2px;padding:2px;border-radius:12px;border:1px solid var(--border2);background:var(--card2)">${zb}</span></div>
       <div id="pc-frise-sc">${h}</div>`;
     box.querySelectorAll('[data-cy]').forEach(el=>el.addEventListener('click',()=>openPersoCycles(el.dataset.cy||undefined)));
@@ -9118,7 +9122,7 @@ async function claimFreeAccess(programmeId){
         if(comps.some(c=>c.length)){
           const cr=document.createElement('div');
           cr.className='cal-grid pc-cycle-row';
-          cr.innerHTML=comps.map(cs=>cs.length?`<div class="pc-day" data-compid="${cs[0].id}" style="background:#FBBF2426;border-color:#FBBF2499;color:#FBBF24;font-weight:800;display:flex;align-items:center;justify-content:center;gap:4px" title="${_pcEsc(cs.map(k=>k.name).join(' · '))}">${_PC_TROPHY}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${_pcEsc(cs.map(k=>k.name).join(' · '))}</span></div>`:'<div></div>').join('');
+          cr.innerHTML=comps.map(cs=>cs.length?`<div class="pc-day" data-compid="${cs[0].id}" style="background:transparent;border:1.5px solid var(--text);color:var(--text);font:13px 'Bebas Neue',sans-serif;letter-spacing:1px;display:flex;align-items:center;justify-content:center;cursor:pointer" title="${_pcEsc(cs.map(k=>(k.type?k.type+' · ':'')+k.name).join(' · '))}"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${_pcEsc(cs.map(k=>k.name).join(' · '))}</span></div>`:'<div></div>').join('');
           cr.querySelectorAll('[data-compid]').forEach(el=>el.addEventListener('click',()=>_pcEditComp(el.dataset.compid)));
           row.insertAdjacentElement('afterend',cr);
         }
