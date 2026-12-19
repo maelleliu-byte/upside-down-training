@@ -405,7 +405,18 @@
       return (typeof myAccess !== 'undefined' && myAccess && myAccess.size > 0) || (typeof myAccessIds !== 'undefined' && myAccessIds && myAccessIds.size > 0);
     } catch (e) { return false; }
   }
-  function canLook() { return isAdm() || hasProg(); }
+  // Photo perso : coachs, et athlètes autorisés par leur coach (athlete_options.bg_photo)
+  var _photoOk = null;
+  function canPhoto() { return isAdm() || _photoOk === true; }
+  function loadPhotoOk() {
+    if (_photoOk !== null || isAdm() || !uid() || typeof sb === 'undefined') return;
+    _photoOk = false;
+    sb.from('athlete_options').select('bg_photo').eq('athlete_id', uid()).maybeSingle().then(function (r) {
+      _photoOk = !!(r.data && r.data.bg_photo);
+      if (_photoOk) { _draft = getLook(); applyLook(_draft); injectLookBlock(); }
+    }, function () {});
+  }
+  function canLook() { return isAdm() || hasProg() || canPhoto(); }
   function globalBg() {
     var bg = document.getElementById('anv-bg-global');
     if (!bg && document.body) {
@@ -419,12 +430,12 @@
   function applyLook(l) {
     var bg = globalBg(); if (!bg) return;
     var pr = PRESETS.find(function (p) { return p.id === l.preset; }) || (l.preset === 'none' ? null : PRESETS[1]);
-    var src = canLook() ? (l.img && isAdm() ? 'url("' + l.img + '")' : (pr && pr.css !== 'none' ? pr.css : null)) : null;
+    var src = canLook() ? (l.img && canPhoto() ? 'url("' + l.img + '")' : (pr && pr.css !== 'none' ? pr.css : null)) : null;
     bg.classList.toggle('on', !!src);
     document.body.classList.toggle('anv-allbg', !!src);
     if (!src) return;
     var im = $('.anv-bg-img', bg), veil = $('.anv-bg-veil', bg);
-    if (l.img && isAdm()) {
+    if (l.img && canPhoto()) {
       // photo : noir & blanc, flou et voile gris sombre
       im.style.inset = '-40px';
       im.style.backgroundImage = src;
@@ -462,7 +473,7 @@
 
   function lookHost() {
     if (isAdm()) return document.getElementById('admin-colors');
-    if (!hasProg()) return null;
+    if (!hasProg() && !canPhoto()) return null;
     return document.getElementById('pf-top') || document.getElementById('page-profil');
   }
   function injectLookBlock() {
@@ -480,7 +491,7 @@
   function renderLook(msg) {
     var box = document.getElementById('anv-look'); if (!box || !_draft) return;
     // Photo perso : réservée aux coachs (admin). Les athlètes n'ont que les fonds unis (aucun stockage).
-    var photo = isAdm();
+    var photo = canPhoto();
     if (!photo && _draft.img) { _draft.img = null; _draft._file = null; }
     var l = _draft, rd = readability(l);
     box.innerHTML =
@@ -607,7 +618,7 @@
   async function save() {
     var id = uid(); if (!id || typeof sb === 'undefined') return;
     renderLook('Enregistrement…');
-    if (!isAdm()) { _draft.img = null; _draft._file = null; }
+    if (!canPhoto()) { _draft.img = null; _draft._file = null; }
     var out = { preset: _draft.preset, veil: _draft.veil, blur: _draft.blur, bw: _draft.bw, img: _draft.img, px: crop(_draft).x, py: crop(_draft).y, zoom: crop(_draft).z };
     try {
       if (_draft._file) {
@@ -666,10 +677,10 @@
     }
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') refreshFromServer(false); });
     var _synced = false;
-    setInterval(function () { if (canLook() !== _adm) { _adm = canLook(); applyLook(_draft || getLook()); }
+    setInterval(function () { loadPhotoOk(); if (canLook() !== _adm) { _adm = canLook(); applyLook(_draft || getLook()); }
       if (canLook() && !_synced) { _synced = true; refreshFromServer(true); }
       injectLookBlock();
-      if (uid() !== _id) { _id = uid(); _draft = null; var b = document.getElementById('anv-look'); if (b) b.remove(); applyLook(getLook()); build(); } }, 1500);
+      if (uid() !== _id) { _id = uid(); _photoOk = null; _draft = null; var b = document.getElementById('anv-look'); if (b) b.remove(); applyLook(getLook()); build(); } }, 1500);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
