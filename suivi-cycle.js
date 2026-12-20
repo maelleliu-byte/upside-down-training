@@ -217,6 +217,7 @@
       '<div class="scy-sub"><label>Format' + sel('m.format', fmts, m.format || 'Visio') + '</label><label>Lien visio<input type="url" data-k="m.link" placeholder="https://meet…" value="' + esc(m.link || '') + '"></label></div></div>' +
       '<div class="scy-row"><span class="t">Bilan de fin de cycle</span><input type="checkbox" class="scy-sw" data-k="e.on"' + (e.on ? ' checked' : '') + ' aria-label="Bilan de fin de cycle">' +
       '<div class="scy-sub three"><label>Le ' + fmt(c.end_date) + '<span></span></label><label>Heure<input type="time" data-k="e.time" value="' + esc(e.time || '') + '"></label><label>Format' + sel('e.format', fmts, e.format || 'Appel') + '</label></div></div>' +
+      '<div class="scy-row"><span class="t">Récap du dimanche (19 h)</span><input type="checkbox" class="scy-sw" data-k="weekly_recap"' + (tpl.weekly_recap ? ' checked' : '') + ' aria-label="Récap du dimanche"><small style="color:var(--muted);width:100%">Chaque dimanche à 19 h, l’athlète reçoit le bilan de sa semaine (jours faits, charge, forme) et ce qui l’attend la semaine suivante.</small></div>' +
       '<div class="scy-row"><span class="t">Prévenir l’athlète</span><input type="checkbox" class="scy-sw" data-k="notify_athlete"' + (tpl.notify_athlete !== false ? ' checked' : '') + ' aria-label="Prévenir l’athlète"><small style="color:var(--muted);width:100%">Il reçoit un rappel la veille et le matin, et voit ses rendez-vous.</small></div>' +
       '<div style="display:flex;justify-content:flex-end;margin-top:8px"><button type="button" class="scy-btn pri" id="scy-save">Enregistrer le suivi</button></div></div>';
     // rendez-vous
@@ -246,7 +247,7 @@
     var tpl = { weekly: {}, monthly: {}, end: {} };
     p.querySelectorAll('[data-k]').forEach(function (el) {
       var k = el.dataset.k, v = el.type === 'checkbox' ? el.checked : el.value;
-      if (k === 'notify_athlete') { tpl.notify_athlete = v; return; }
+      if (k === 'notify_athlete' || k === 'weekly_recap') { tpl[k] = v; return; }
       var g = { w: 'weekly', m: 'monthly', e: 'end' }[k[0]], f = k.slice(2);
       if (f === 'dow' || f === 'nth') v = +v;
       tpl[g][f] = v === '' ? null : v;

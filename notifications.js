@@ -17,6 +17,7 @@
     planning: ['Modifications de mon planning', 'calendar', 'athlete'],
     reminder: ['Rappels : charge d’entraînement et score à compléter', 'bell', 'athlete'],
     followup: ['Rendez-vous de suivi (bilans, appels)', 'calendar', 'athlete'],
+    recap_week: ['Récap de ma semaine (dimanche 19 h)', 'chart', 'athlete'],
     recap_morning: ['État de forme du matin (9 h)', 'sun', 'coach'],
     missing: ['Charge / scores non renseignés (21 h)', 'warn', 'coach'],
     recap_day: ['Récap du jour (21 h)', 'chart', 'coach'],
