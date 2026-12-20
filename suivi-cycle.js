@@ -160,9 +160,10 @@
     '.scy-pay button{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--border2);background:var(--card);color:var(--muted);font:600 13px "DM Sans",sans-serif;cursor:pointer}',
     '.scy-pay button.ok{background:color-mix(in srgb,var(--accent) 14%,var(--card));border-color:var(--accent);color:var(--text)}',
     '.scy-hint{color:var(--muted);font-size:12px;margin:6px 0 0}',
-    '.scy-goal{display:flex;gap:6px;align-items:center;margin-bottom:6px}',
-    '.scy-goal select{width:auto!important;flex:none}',
-    '.scy-goal input{flex:1;min-width:0}',
+    '#scy-goals{display:flex;flex-wrap:wrap;gap:6px}',
+    '.scy-goal{display:flex;gap:4px;align-items:center;flex:1 1 150px;max-width:100%;background:var(--card);border:1px solid var(--border2);border-radius:10px;padding:2px 2px 2px 4px}',
+    '.scy .scy-goal select{width:auto!important;flex:none;border:0;background:transparent;padding:6px 2px;font-weight:700;color:var(--accent)}',
+    '.scy .scy-goal input{flex:1;min-width:0;border:0;background:transparent;padding:6px 4px}',
     '.scy-goal .x{background:none;border:0;color:var(--muted);cursor:pointer;font-size:15px;min-width:36px;min-height:36px}',
     '.scy-tpl summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;min-height:36px}',
     '.scy-tpl summary::-webkit-details-marker{display:none}',
@@ -220,7 +221,7 @@
     // objectifs du cycle (visibles par l'athlète)
     var goals = (Array.isArray(c.goals) ? c.goals : []).slice();
     h += '<div class="scy-c"><h4>Objectifs du cycle</h4><div id="scy-goals">' + goals.map(function (g, i) {
-      return '<div class="scy-goal"><select data-gp="' + i + '" aria-label="Priorité">' + [1, 2, 3].map(function (n) { return '<option value="' + n + '"' + ((g.p || 1) === n ? ' selected' : '') + '>Priorité ' + n + '</option>'; }).join('') + '</select>' +
+      return '<div class="scy-goal"><select data-gp="' + i + '" aria-label="Priorité">' + [1, 2, 3].map(function (n) { return '<option value="' + n + '"' + ((g.p || 1) === n ? ' selected' : '') + '>P' + n + '</option>'; }).join('') + '</select>' +
         '<input type="text" data-gt="' + i + '" value="' + esc(g.t || '') + '" placeholder="Ex. Back squat 110 kg, 5 km sous 24:00…"><button type="button" class="x" data-gx="' + i + '" aria-label="Retirer l’objectif">✕</button></div>';
     }).join('') + '</div><button type="button" class="scy-btn" id="scy-goal-add" style="margin-top:8px">+ Objectif</button><p class="scy-hint" id="scy-goals-st">L’athlète les voit dans son espace perso, et la priorité 1 est rappelée dans son récap du dimanche.</p></div>';
     // suivi & rappels : repliable, seuls les éléments activés affichent leurs réglages
