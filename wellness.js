@@ -9055,9 +9055,9 @@ async function claimFreeAccess(programmeId){
     box.innerHTML=`<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px">
         <span style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted)">Cycles</span>
         <span style="font-family:'Bebas Neue',sans-serif;font-size:17px;letter-spacing:1.2px;flex:1;min-width:150px">${rng}</span>
-        <button type="button" data-fm="-1" aria-label="Mois précédent" style="${btn}">‹</button>
-        <button type="button" data-fm="0" style="${btn}">Recentrer</button>
-        <button type="button" data-fm="1" aria-label="Mois suivant" style="${btn}">›</button>
+        <button type="button" data-fm="-1" aria-label="Frise : mois précédent" style="${btn};color:var(--muted)">‹ mois</button>
+        <button type="button" data-fm="0" style="${btn};color:var(--muted)">Recentrer</button>
+        <button type="button" data-fm="1" aria-label="Frise : mois suivant" style="${btn};color:var(--muted)">mois ›</button>
         <button type="button" data-comp="" style="${btn}">+ Événement</button>
         <span role="group" aria-label="Période affichée" style="display:inline-flex;gap:2px;padding:2px;border-radius:12px;border:1px solid var(--border2);background:var(--card2)">${zb}</span></div>
       <div id="pc-frise-sc">${h}</div>`;
