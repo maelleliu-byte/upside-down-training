@@ -89,7 +89,7 @@
   async function loadRows(force) {
     var a = ath(); if (!a) return [];
     if (!force && S.ath === a.id && S.rows) return S.rows;
-    var r = await sb.from('personal_cycles').select('id,name,start_date,end_date,color').eq('athlete_id', a.id).order('start_date', { ascending: false });
+    var r = await sb.from('personal_cycles').select('id,name,start_date,end_date,color,goals').eq('athlete_id', a.id).order('start_date', { ascending: false });
     if (S.ath !== a.id) { S.fu = {}; S.ev = {}; S.pay = {}; S.cycleId = null; }
     S.ath = a.id; S.rows = r.data || [];
     return S.rows;
@@ -160,6 +160,16 @@
     '.scy-pay button{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--border2);background:var(--card);color:var(--muted);font:600 13px "DM Sans",sans-serif;cursor:pointer}',
     '.scy-pay button.ok{background:color-mix(in srgb,var(--accent) 14%,var(--card));border-color:var(--accent);color:var(--text)}',
     '.scy-hint{color:var(--muted);font-size:12px;margin:6px 0 0}',
+    '.scy-goal{display:flex;gap:6px;align-items:center;margin-bottom:6px}',
+    '.scy-goal select{width:auto!important;flex:none}',
+    '.scy-goal input{flex:1;min-width:0}',
+    '.scy-goal .x{background:none;border:0;color:var(--muted);cursor:pointer;font-size:15px;min-width:36px;min-height:36px}',
+    '.scy-tpl summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;min-height:36px}',
+    '.scy-tpl summary::-webkit-details-marker{display:none}',
+    '.scy-sum{flex:1;min-width:0;color:var(--text);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.scy-ed{color:var(--accent);font-weight:700;font-size:12.5px}',
+    '.scy-tpl[open] .scy-ed{display:none}',
+    '.scy-row:has(> .scy-sw:not(:checked)) .scy-sub,.scy-row:has(> .scy-sw:not(:checked)) small{display:none}',
     '.scy-empty{color:var(--muted);font-size:13px;padding:6px 0}'
   ].join('\n');
   function css() { if (!document.getElementById('scy-css')) { var s = document.createElement('style'); s.id = 'scy-css'; s.textContent = CSS; document.head.appendChild(s); } }
@@ -207,9 +217,15 @@
     }).join('') + '</div>';
     // annotations
     h += '<div class="scy-c"><h4>Annotations · ' + esc(c.name) + '</h4><textarea id="scy-notes" placeholder="Objectif du cycle, ressentis, ajustements, points à revoir…">' + esc(fu.notes || '') + '</textarea><p class="scy-hint" id="scy-notes-st">Enregistré automatiquement.</p></div>';
-    // template
-    h += '<div class="scy-c"><h4>Template de suivi</h4>' +
-      '<div class="scy-row"><span class="t">Échange quotidien</span><small style="color:var(--muted)">WhatsApp, au fil de l’eau</small></div>' +
+    // objectifs du cycle (visibles par l'athlète)
+    var goals = (Array.isArray(c.goals) ? c.goals : []).slice();
+    h += '<div class="scy-c"><h4>Objectifs du cycle</h4><div id="scy-goals">' + goals.map(function (g, i) {
+      return '<div class="scy-goal"><select data-gp="' + i + '" aria-label="Priorité">' + [1, 2, 3].map(function (n) { return '<option value="' + n + '"' + ((g.p || 1) === n ? ' selected' : '') + '>Priorité ' + n + '</option>'; }).join('') + '</select>' +
+        '<input type="text" data-gt="' + i + '" value="' + esc(g.t || '') + '" placeholder="Ex. Back squat 110 kg, 5 km sous 24:00…"><button type="button" class="x" data-gx="' + i + '" aria-label="Retirer l’objectif">✕</button></div>';
+    }).join('') + '</div><button type="button" class="scy-btn" id="scy-goal-add" style="margin-top:8px">+ Objectif</button><p class="scy-hint" id="scy-goals-st">L’athlète les voit dans son espace perso, et la priorité 1 est rappelée dans son récap du dimanche.</p></div>';
+    // suivi & rappels : repliable, seuls les éléments activés affichent leurs réglages
+    var actifs = [w.on ? 'Bilan hebdo ' + (JC[(w.dow || 7) - 1] || '') : '', m.on ? 'Appel mensuel' : '', e.on ? 'Fin de cycle' : '', tpl.weekly_recap ? 'Récap dimanche' : ''].filter(Boolean);
+    h += '<details class="scy-c scy-tpl"' + (S.tplOpen ? ' open' : '') + '><summary><h4 style="margin:0">Suivi & rappels</h4><span class="scy-sum">' + (actifs.length ? esc(actifs.join(' · ')) : 'Rien d’activé') + '</span><span class="scy-ed">Modifier</span></summary>' +
       '<div class="scy-row"><span class="t">Bilan hebdo</span><input type="checkbox" class="scy-sw" data-k="w.on"' + (w.on ? ' checked' : '') + ' aria-label="Bilan hebdo">' +
       '<div class="scy-sub three"><label>Jour' + sel('w.dow', days, w.dow || 7) + '</label><label>Heure<input type="time" data-k="w.time" value="' + esc(w.time || '') + '"></label><label>Format' + sel('w.format', fmts, w.format || 'Vidéo') + '</label></div></div>' +
       '<div class="scy-row"><span class="t">Appel mensuel</span><input type="checkbox" class="scy-sw" data-k="m.on"' + (m.on ? ' checked' : '') + ' aria-label="Appel mensuel">' +
@@ -217,9 +233,9 @@
       '<div class="scy-sub"><label>Format' + sel('m.format', fmts, m.format || 'Visio') + '</label><label>Lien visio<input type="url" data-k="m.link" placeholder="https://meet…" value="' + esc(m.link || '') + '"></label></div></div>' +
       '<div class="scy-row"><span class="t">Bilan de fin de cycle</span><input type="checkbox" class="scy-sw" data-k="e.on"' + (e.on ? ' checked' : '') + ' aria-label="Bilan de fin de cycle">' +
       '<div class="scy-sub three"><label>Le ' + fmt(c.end_date) + '<span></span></label><label>Heure<input type="time" data-k="e.time" value="' + esc(e.time || '') + '"></label><label>Format' + sel('e.format', fmts, e.format || 'Appel') + '</label></div></div>' +
-      '<div class="scy-row"><span class="t">Récap du dimanche (19 h)</span><input type="checkbox" class="scy-sw" data-k="weekly_recap"' + (tpl.weekly_recap ? ' checked' : '') + ' aria-label="Récap du dimanche"><small style="color:var(--muted);width:100%">Chaque dimanche à 19 h, l’athlète reçoit le bilan de sa semaine (jours faits, charge, forme) et ce qui l’attend la semaine suivante.</small></div>' +
+      '<div class="scy-row"><span class="t">Récap du dimanche (19 h)</span><input type="checkbox" class="scy-sw" data-k="weekly_recap"' + (tpl.weekly_recap ? ' checked' : '') + ' aria-label="Récap du dimanche"><small style="color:var(--muted);width:100%">Chaque dimanche à 19 h : jours faits, charge, semaine à venir et priorité 1 du cycle.</small></div>' +
       '<div class="scy-row"><span class="t">Prévenir l’athlète</span><input type="checkbox" class="scy-sw" data-k="notify_athlete"' + (tpl.notify_athlete !== false ? ' checked' : '') + ' aria-label="Prévenir l’athlète"><small style="color:var(--muted);width:100%">Il reçoit un rappel la veille et le matin, et voit ses rendez-vous.</small></div>' +
-      '<div style="display:flex;justify-content:flex-end;margin-top:8px"><button type="button" class="scy-btn pri" id="scy-save">Enregistrer le suivi</button></div></div>';
+      '<p class="scy-hint">Échange quotidien : WhatsApp, au fil de l’eau.</p><div style="display:flex;justify-content:flex-end;margin-top:8px"><button type="button" class="scy-btn pri" id="scy-save">Enregistrer le suivi</button></div></details>';
     // rendez-vous
     var t = today(), ev = S.ev[c.id] || [];
     h += '<div class="scy-c"><h4>Rendez-vous du cycle</h4>' + (ev.length ? ev.map(function (x) {
@@ -268,6 +284,29 @@
       }, 700);
     };
     p.querySelector('#scy-save').onclick = function () { saveTemplate(c, readTpl(p)); };
+    var det = p.querySelector('.scy-tpl'); if (det) det.addEventListener('toggle', function () { S.tplOpen = det.open; });
+    var saveGoals = async function (list) {
+      var st = p.querySelector('#scy-goals-st');
+      var clean = list.filter(function (g) { return g && (g.t || '').trim(); }).map(function (g) { return { p: +g.p || 1, t: g.t.trim() }; });
+      var r = await sb.from('personal_cycles').update({ goals: clean }).eq('id', c.id);
+      if (r.error) { if (st) st.textContent = 'Erreur : ' + r.error.message; return; }
+      c.goals = clean; if (st) st.textContent = 'Enregistré · visible par l’athlète.';
+    };
+    var readGoals = function () {
+      return Array.prototype.map.call(p.querySelectorAll('.scy-goal'), function (row) { return { p: row.querySelector('select').value, t: row.querySelector('input').value }; });
+    };
+    var gT;
+    p.querySelectorAll('[data-gt],[data-gp]').forEach(function (el) {
+      el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', function () { clearTimeout(gT); gT = setTimeout(function () { saveGoals(readGoals()); }, 600); });
+    });
+    p.querySelectorAll('[data-gx]').forEach(function (b) {
+      b.onclick = async function () { var l = readGoals(); l.splice(+b.dataset.gx, 1); await saveGoals(l); c.goals = l.filter(function (g) { return (g.t || '').trim(); }); paint(); };
+    });
+    p.querySelector('#scy-goal-add').onclick = function () {
+      var l = readGoals(); var used = l.map(function (g) { return +g.p; });
+      c.goals = l.concat([{ p: [1, 2, 3].find(function (n) { return used.indexOf(n) < 0; }) || 3, t: '' }]);
+      paint(); var ins = p.querySelectorAll('[data-gt]'); if (ins.length) ins[ins.length - 1].focus();
+    };
     p.querySelectorAll('[data-done]').forEach(function (b) {
       b.onclick = async function () {
         var x = (S.ev[c.id] || []).find(function (e) { return e.id === b.dataset.done; }); if (!x) return;

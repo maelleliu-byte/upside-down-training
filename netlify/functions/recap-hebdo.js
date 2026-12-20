@@ -17,17 +17,18 @@ const fd = (iso) => { const d = new Date(iso + 'T12:00:00Z'); return `${JR[d.get
 const hm = (t) => (t ? ' ' + String(t).slice(0, 5).replace(':', 'h') : '');
 
 function message(r) {
+  // Court : la semaine faite, la semaine qui vient, la priorité n°1 du cycle.
+  const c = r.cycle;
+  const done = r.days ? `${r.days_done}/${r.days} jours faits` : 'Semaine sans séance';
+  const title = c ? `Semaine ${Math.max(1, c.week - 1)}/${c.weeks} bouclée · ${done}` : `Ta semaine · ${done}`;
   const parts = [];
-  if (r.days) parts.push(`${r.days_done}/${r.days} jours d’entraînement faits`);
-  if (r.ua) parts.push(`${r.ua} UA de charge`);
-  parts.push(`forme notée ${r.forme}/7 jours`);
-  let body = parts.join(' · ') + '.';
-  if (r.next_days) body += ` Semaine prochaine : ${r.next_days} jour${r.next_days > 1 ? 's' : ''}${r.next_first ? `, on commence ${fd(r.next_first.date)} avec ${r.next_first.title}` : ''}.`;
-  const up = [].concat((r.events || []).map((e) => `${e.title} ${fd(e.date)}${hm(e.time)}`), (r.comps || []).map((c) => `${c.name} ${fd(c.date)}`));
-  if (up.length) { const t = up.slice(0, 3).join(' · '); body += ` À venir : ${t}${t.endsWith('.') ? '' : '.'}`; }
-  body += ' Bonne semaine !';
-  const title = r.days ? `Ta semaine · ${r.days_done}/${r.days} jours faits` : 'Ta semaine en bref';
-  return { title, body };
+  if (r.ua) parts.push(`${r.ua} UA de charge.`);
+  if (r.next_days) parts.push(`Cette semaine${c ? ` (${Math.min(c.week, c.weeks)}/${c.weeks})` : ''} : ${r.next_days} jour${r.next_days > 1 ? 's' : ''} d’entraînement.`);
+  const g = c && Array.isArray(c.goals) ? c.goals.filter((x) => x && x.t).sort((a, b) => (a.p || 9) - (b.p || 9))[0] : null;
+  if (g) parts.push(`Priorité : ${g.t}.`);
+  const e = (r.events || [])[0];
+  if (e) parts.push(`${e.title} ${fd(e.date)}${hm(e.time)}.`);
+  return { title, body: parts.join(' ').replace(/\.\./g, '.') || 'Bonne semaine !' };
 }
 
 exports.handler = async (event) => {
