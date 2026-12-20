@@ -21,7 +21,7 @@ exports.handler = async () => {
     sb.from('push_subscriptions').select('*').in('user_id', users)
   ]);
   const P = Object.fromEntries((prefs || []).map((p) => [p.user_id, p.prefs || {}]));
-  const MANDATORY = new Set(['reminder', 'coach_message', 'planning', 'followup']);
+  const MANDATORY = new Set(['reminder', 'coach_message', 'planning', 'followup', 'recap_week']);
   const S = {};
   (subs || []).forEach((s) => { (S[s.user_id] = S[s.user_id] || []).push(s); });
 

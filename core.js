@@ -638,6 +638,10 @@ function _udtOpenDeepLink(url) {
     window.openAvancement();
     return true;
   }
+  if (u.searchParams.get('recap') && typeof window.openWeeklyRecap === 'function') {
+    window.openWeeklyRecap(u.searchParams.get('recap'));
+    return true;
+  }
   if (u.searchParams.get('video') && typeof window.openSessionVideo === 'function') {
     window.openSessionVideo(u.searchParams.get('video'));
     return true;

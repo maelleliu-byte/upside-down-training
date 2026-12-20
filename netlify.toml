@@ -67,3 +67,6 @@
 
 [functions."rappels-suivi"]
   schedule = "0 * * * *"
+
+[functions."recap-hebdo"]
+  schedule = "0 * * * *"

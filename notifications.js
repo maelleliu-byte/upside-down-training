@@ -17,6 +17,7 @@
     planning: ['Modifications de mon planning', 'calendar', 'athlete'],
     reminder: ['Rappels : charge d’entraînement et score à compléter', 'bell', 'athlete'],
     followup: ['Rendez-vous de suivi (bilans, appels)', 'calendar', 'athlete'],
+    recap_week: ['Mon point hebdo (dimanche 18 h)', 'chart', 'athlete'],
     recap_morning: ['État de forme du matin (9 h)', 'sun', 'coach'],
     missing: ['Charge / scores non renseignés (21 h)', 'warn', 'coach'],
     recap_day: ['Récap du jour (21 h)', 'chart', 'coach'],
@@ -25,7 +26,7 @@
     followup_coach: ['Rappels de mes rendez-vous de suivi', 'calendar', 'coach'],
     video: ['Retours vidéo de mes athlètes', 'chat', 'coach']
   };
-  var LOCKED = { coach_message: 1, planning: 1, reminder: 1, followup: 1 };
+  var LOCKED = { coach_message: 1, planning: 1, reminder: 1, followup: 1, recap_week: 1 };
   var S = { items: null, unread: 0, tab: 'list', prefs: null, open: false };
 
   function uid() { return typeof currentUser !== 'undefined' && currentUser ? currentUser.id : null; }
