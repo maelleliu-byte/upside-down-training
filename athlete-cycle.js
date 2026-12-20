@@ -124,6 +124,7 @@
     '.ph-next{list-style:none;margin:0;padding:0}',
     '.ph-next li{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}',
     '.ph-next li:last-child{border-bottom:0}',
+    '.ph-next li.rest div{color:var(--muted);font-style:italic}',
     '.ph-next li span{flex:none;width:58px;color:var(--muted);font-weight:700;text-transform:uppercase;font-size:11px;padding-top:1px}',
     '.ph-goals{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:13px}',
     '.ph-goals span{display:inline-flex;align-items:center;gap:6px}',
@@ -162,7 +163,17 @@
       var g = goalsOf(v.cycle ? { goals: v.cycle.goals } : null);
       h += '<section class="ph-sec"><h3>La semaine à venir</h3>' + cycleCard(v.cycle, 'Cycle', v.cycle && v.cycle.week);
       h += '<div class="ph-rows"><div class="ph-r"><span>Jours d’entraînement prévus</span><b>' + (v.next_days || 0) + '</b></div>' +
-        ((v.next_list || []).length ? '<ul class="ph-next">' + v.next_list.map(function (d) { var q = dd(d.date); return '<li><span>' + q.j.replace('.', '') + ' ' + q.n + '</span><div>' + esc(d.titles) + '</div></li>'; }).join('') + '</ul>' : '') +
+        (function () {
+          // les 7 jours de la semaine à venir, « Repos » quand rien n'est programmé
+          var byDate = {}; (v.next_list || []).forEach(function (d) { byDate[d.date] = d.titles; });
+          var li = '';
+          for (var k = 7; k <= 13; k++) {
+            var t = new Date(mon + 'T12:00:00'); t.setDate(t.getDate() + k);
+            var ds = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'), q = dd(ds);
+            li += '<li' + (byDate[ds] ? '' : ' class="rest"') + '><span>' + q.j.replace('.', '') + ' ' + q.n + '</span><div>' + (byDate[ds] ? esc(byDate[ds]) : 'Repos') + '</div></li>';
+          }
+          return '<ul class="ph-next">' + li + '</ul>';
+        })() +
         ((v.events || []).length ? v.events.map(function (e) { var q = dd(e.date); return '<div class="ph-r"><span>' + esc(e.title) + '</span><b style="font-size:17px">' + q.j + ' ' + q.n + (e.time ? ' · ' + String(e.time).slice(0, 5).replace(':', 'h') : '') + '</b></div>'; }).join('') : '') + '</div>';
       if (g.length) h += '<div class="ph-goals">' + g.map(function (k) { return '<span><u class="' + ((k.p || 3) === 1 ? 'p1' : '') + '">P' + (k.p || 3) + '</u>' + esc(k.t) + '</span>'; }).join('') + '</div>';
       if (x.coach_note) h += '<div class="ph-note"><h4>Le mot du coach · semaine à venir</h4><p>' + esc(x.coach_note) + '</p></div>';
