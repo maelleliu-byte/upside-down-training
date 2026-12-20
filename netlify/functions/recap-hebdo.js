@@ -21,7 +21,7 @@ const hm = (t) => (t ? ' ' + String(t).slice(0, 5).replace(':', 'h') : '');
 function message(r) {
   // Court : la semaine faite (jours, blocs, charge, RPE moyen), la semaine qui vient, la priorité n°1.
   const c = r.cycle;
-  const title = r.days ? `Ta semaine · ${r.days_done}/${r.days} jours faits` : 'Ta semaine';
+  const title = r.days ? `Ton point hebdo · ${r.days_done}/${r.days} jours faits` : 'Ton point hebdo';
   const parts = [];
   const faits = [];
   if (r.blocks) faits.push(`${r.blocks_done}/${r.blocks} blocs réalisés`);
@@ -67,12 +67,12 @@ exports.handler = async (event) => {
   // 12 h : rappel au coach des récaps encore sans mot
   if (mode === 'rappel') {
     const by = {};
-    list.forEach((a) => { const x = W[a.id]; if (!x || (!x.skip && !(x.coach_note || '').trim())) (by[a.coach_id] = by[a.coach_id] || []).push(a.full_name.split(/\s+/)[0]); });
+    list.forEach((a) => { const x = W[a.id]; if (!x || (!x.skip && !(x.coach_note || '').trim() && !(x.coach_note_review || '').trim())) (by[a.coach_id] = by[a.coach_id] || []).push(a.full_name.split(/\s+/)[0]); });
     for (const c of Object.keys(by)) {
       const n = by[c];
-      const body = `Récap de 18 h sans ton mot : ${n.slice(0, 5).join(', ')}${n.length > 5 ? ` +${n.length - 5}` : ''}. Sans mot, seul le bilan automatique part.`;
+      const body = `Point hebdo de 18 h sans ton mot : ${n.slice(0, 5).join(', ')}${n.length > 5 ? ` +${n.length - 5}` : ''}. Sans mot, seul le bilan automatique part.`;
       report.push(`coach ${c}: ${body}`);
-      if (!dry) await notify(sb, c, { kind: 'followup_coach', title: `Récaps du dimanche · ${n.length} à compléter`, body, tag: `recap-week-rappel-${sunday}`, url: '/?admin=rdv' });
+      if (!dry) await notify(sb, c, { kind: 'followup_coach', title: `Points hebdo · ${n.length} à compléter`, body, tag: `recap-week-rappel-${sunday}`, url: '/?admin=rdv' });
     }
     return { statusCode: 200, body: JSON.stringify({ mode, report }, null, 1) };
   }
@@ -85,11 +85,12 @@ exports.handler = async (event) => {
     const { data: r, error } = await sb.rpc('athlete_week_recap', { p_ath: a.id, p_mon: mon });
     if (error || !r) { report.push(`${a.full_name}: erreur ${error && error.message}`); continue; }
     const m = message(r);
-    const note = ((x && x.coach_note) || '').trim();
-    const pushBody = note ? `${note.length > 150 ? note.slice(0, 147) + '…' : note}` : m.body;
+    const note = ((x && x.coach_note) || '').trim(), review = ((x && x.coach_note_review) || '').trim();
+    const lead = review || note;
+    const pushBody = lead ? `${lead.length > 150 ? lead.slice(0, 147) + '…' : lead}` : m.body;
     report.push(`${a.full_name}: ${m.title} — ${pushBody}`);
     if (dry) continue;
-    const row = { athlete_id: a.id, week_start: mon, sent_at: new Date().toISOString(), sent_title: m.title, sent_body: m.body, sent_data: r, coach_note: note || null };
+    const row = { athlete_id: a.id, week_start: mon, sent_at: new Date().toISOString(), sent_title: m.title, sent_body: m.body, sent_data: r, coach_note: note || null, coach_note_review: review || null };
     const up = await sb.from('weekly_recaps').upsert(row, { onConflict: 'athlete_id,week_start' }).select('id').single();
     const id = up.data && up.data.id;
     await notify(sb, a.id, { kind: 'recap_week', title: m.title, body: pushBody, tag: `recap-week-${sunday}`, url: id ? `/?recap=${id}` : '/?notifs=1', actor: a.coach_id });

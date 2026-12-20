@@ -231,7 +231,7 @@
         '<input type="text" data-gt="' + i + '" value="' + esc(g.t || '') + '" placeholder="Ex. Back squat 110 kg, 5 km sous 24:00…"><button type="button" class="x" data-gx="' + i + '" aria-label="Retirer l’objectif">✕</button></div>';
     }).join('') + '</div><button type="button" class="scy-btn" id="scy-goal-add" style="margin-top:8px">+ Objectif</button><p class="scy-hint" id="scy-goals-st">L’athlète les voit dans son espace perso, et la priorité 1 est rappelée dans son récap du dimanche.</p></div>';
     // récap du dimanche 18 h : bilan auto + mot du coach préparé à l'avance
-    if (tpl.weekly_recap) h += '<div class="scy-c" id="scy-recap"><h4>Récap du dimanche 18 h</h4><div class="scy-empty">Chargement…</div></div>';
+    if (tpl.weekly_recap) h += '<div class="scy-c" id="scy-recap"><h4>Point hebdo · dimanche 18 h</h4><div class="scy-empty">Chargement…</div></div>';
     // suivi & rappels : repliable, seuls les éléments activés affichent leurs réglages
     var actifs = [w.on ? 'Bilan hebdo ' + (JC[(w.dow || 7) - 1] || '') : '', m.on ? 'Appel mensuel' : '', e.on ? 'Fin de cycle' : '', tpl.weekly_recap ? 'Récap dimanche' : ''].filter(Boolean);
     h += '<details class="scy-c scy-tpl"' + (S.tplOpen ? ' open' : '') + '><summary><h4 style="margin:0">Suivi & rappels</h4><span class="scy-sum">' + (actifs.length ? esc(actifs.join(' · ')) : 'Rien d’activé') + '</span><span class="scy-ed">Modifier</span></summary>' +
@@ -242,7 +242,7 @@
       '<div class="scy-sub"><label>Format' + sel('m.format', fmts, m.format || 'Visio') + '</label><label>Lien visio<input type="url" data-k="m.link" placeholder="https://meet…" value="' + esc(m.link || '') + '"></label></div></div>' +
       '<div class="scy-row"><span class="t">Bilan de fin de cycle</span><input type="checkbox" class="scy-sw" data-k="e.on"' + (e.on ? ' checked' : '') + ' aria-label="Bilan de fin de cycle">' +
       '<div class="scy-sub three"><label>Le ' + fmt(c.end_date) + '<span></span></label><label>Heure<input type="time" data-k="e.time" value="' + esc(e.time || '') + '"></label><label>Format' + sel('e.format', fmts, e.format || 'Appel') + '</label></div></div>' +
-      '<div class="scy-row"><span class="t">Récap du dimanche (18 h)</span><input type="checkbox" class="scy-sw" data-k="weekly_recap"' + (tpl.weekly_recap ? ' checked' : '') + ' aria-label="Récap du dimanche"><small style="color:var(--muted);width:100%">Chaque dimanche à 18 h : jours faits, charge, semaine à venir et priorité 1 du cycle.</small></div>' +
+      '<div class="scy-row"><span class="t">Point hebdo du dimanche (18 h)</span><input type="checkbox" class="scy-sw" data-k="weekly_recap"' + (tpl.weekly_recap ? ' checked' : '') + ' aria-label="Récap du dimanche"><small style="color:var(--muted);width:100%">Chaque dimanche à 18 h : jours faits, charge, semaine à venir et priorité 1 du cycle.</small></div>' +
       '<div class="scy-row"><span class="t">Prévenir l’athlète</span><input type="checkbox" class="scy-sw" data-k="notify_athlete"' + (tpl.notify_athlete !== false ? ' checked' : '') + ' aria-label="Prévenir l’athlète"><small style="color:var(--muted);width:100%">Il reçoit un rappel la veille et le matin, et voit ses rendez-vous.</small></div>' +
       '<p class="scy-hint">Échange quotidien : WhatsApp, au fil de l’eau.</p><div style="display:flex;justify-content:flex-end;margin-top:8px"><button type="button" class="scy-btn pri" id="scy-save">Enregistrer le suivi</button></div></details>';
     // rendez-vous
@@ -297,20 +297,22 @@
     if (goal) auto.push('Priorité rappelée : ' + goal.t);
     if (v.events && v.events[0]) auto.push(v.events[0].title + ' ' + fmt(v.events[0].date, v.events[0].time));
     var sent = !!row.sent_at;
-    box.innerHTML = '<h4>Récap du dimanche 18 h · ' + fmt(wk.sun) + '</h4>' +
+    box.innerHTML = '<h4>Point hebdo · ' + fmt(wk.sun) + ' 18 h</h4>' +
       '<div class="scy-auto"><span class="scy-tag">Calculé par l’app</span><ul>' + auto.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div>' +
-      '<label class="scy-lbl" for="scy-note">Ton mot <small>· envoyé tel quel</small></label>' +
-      '<textarea id="scy-note" placeholder="Écris ton message à ' + esc(String(a.full_name || '').split(/\s+/)[0]) + ' pour sa semaine…"' + (sent ? ' disabled' : '') + '>' + esc(row.coach_note || '') + '</textarea>' +
+      '<label class="scy-lbl" for="scy-rev">Bilan de la semaine <small>· ton mot, envoyé tel quel</small></label>' +
+      '<textarea id="scy-rev" placeholder="Comment s’est passée sa semaine…"' + (sent ? ' disabled' : '') + '>' + esc(row.coach_note_review || '') + '</textarea>' +
+      '<label class="scy-lbl" for="scy-note" style="margin-top:10px">Cap sur la semaine à venir <small>· ton mot, envoyé tel quel</small></label>' +
+      '<textarea id="scy-note" placeholder="Ce qu’on travaille, les priorités…"' + (sent ? ' disabled' : '') + '>' + esc(row.coach_note || '') + '</textarea>' +
       '<label class="scy-skip"><input type="checkbox" id="scy-skip"' + (row.skip ? ' checked' : '') + (sent ? ' disabled' : '') + '> Ne pas envoyer cette semaine</label>' +
-      '<p class="scy-hint" id="scy-recap-st">' + (sent ? 'Envoyé ✓' : row.skip ? 'Pas d’envoi cette semaine.' : (row.coach_note ? 'Prêt : part dimanche à 18 h avec ton mot.' : 'Sans mot, seul le bilan de l’app part dimanche à 18 h. Rappel à midi.')) +
+      '<p class="scy-hint" id="scy-recap-st">' + (sent ? 'Envoyé ✓' : row.skip ? 'Pas d’envoi cette semaine.' : ((row.coach_note || row.coach_note_review) ? 'Prêt : part dimanche à 18 h avec ton mot.' : 'Sans mot, seul le bilan de l’app part dimanche à 18 h. Rappel à midi.')) +
       (last && !sent ? ' · Dernier envoi : ' + fmt(last.week_start) : '') + '</p>';
     if (sent) return;
-    var st = box.querySelector('#scy-recap-st'), ta = box.querySelector('#scy-note'), sk = box.querySelector('#scy-skip'), tm;
+    var st = box.querySelector('#scy-recap-st'), ta = box.querySelector('#scy-note'), tr = box.querySelector('#scy-rev'), sk = box.querySelector('#scy-skip'), tm;
     var save = async function () {
-      var up = await sb.from('weekly_recaps').upsert({ athlete_id: a.id, week_start: wk.mon, coach_note: ta.value.trim() || null, skip: sk.checked, updated_by: uid(), updated_at: new Date().toISOString() }, { onConflict: 'athlete_id,week_start' });
-      st.textContent = up.error ? 'Erreur : ' + up.error.message : sk.checked ? 'Pas d’envoi cette semaine.' : ta.value.trim() ? 'Enregistré · part dimanche à 18 h avec ton mot.' : 'Sans mot, seul le bilan de l’app part dimanche à 18 h.';
+      var up = await sb.from('weekly_recaps').upsert({ athlete_id: a.id, week_start: wk.mon, coach_note: ta.value.trim() || null, coach_note_review: tr.value.trim() || null, skip: sk.checked, updated_by: uid(), updated_at: new Date().toISOString() }, { onConflict: 'athlete_id,week_start' });
+      st.textContent = up.error ? 'Erreur : ' + up.error.message : sk.checked ? 'Pas d’envoi cette semaine.' : (ta.value.trim() || tr.value.trim()) ? 'Enregistré · part dimanche à 18 h avec ton mot.' : 'Sans mot, seul le bilan de l’app part dimanche à 18 h.';
     };
-    ta.oninput = function () { st.textContent = 'Enregistrement…'; clearTimeout(tm); tm = setTimeout(save, 700); };
+    ta.oninput = tr.oninput = function () { st.textContent = 'Enregistrement…'; clearTimeout(tm); tm = setTimeout(save, 700); };
     sk.onchange = save;
   }
 

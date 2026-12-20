@@ -83,25 +83,95 @@
     if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
   }
 
-  // Récap du dimanche (ouvert depuis la notification : /?recap=<id>)
+  // « Point hebdo » du dimanche (ouvert depuis la notification : /?recap=<id>)
+  //  1. La semaine passée : cycle, jours, blocs, charge, RPE moyen, temps, une carte par jour, mot du coach (bilan)
+  //  2. La semaine à venir : cycle, jours prévus, rendez-vous, priorités, mot du coach (cap)
+  var JRS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'], MOS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+  function dd(isoS) { var d = new Date(isoS + 'T12:00:00'); return { j: JRS[d.getDay()], n: d.getDate(), m: MOS[d.getMonth()] }; }
+  function hmin(m) { m = Math.round(m || 0); var h = Math.floor(m / 60), r = m % 60; return h ? h + ' h' + (r ? ' ' + String(r).padStart(2, '0') : '') : r + ' min'; }
+  function num(v) { return String(v).replace('.', ','); }
+  var RCSS = [
+    '.ph{position:fixed;inset:0;z-index:430;background:rgba(0,0,0,.7);display:flex;justify-content:center;align-items:flex-start;overflow-y:auto;padding:12px 10px 40px}',
+    '.ph-b{width:100%;max-width:520px;background:var(--dark);border:1px solid var(--border2);border-radius:18px;padding:16px;color:var(--text);font:14px/1.45 "DM Sans",sans-serif;box-sizing:border-box}',
+    '.ph-top{display:flex;align-items:flex-start;gap:10px}',
+    '.ph-top small{display:block;font:700 10.5px "DM Sans",sans-serif;letter-spacing:1.6px;color:var(--accent)}',
+    '.ph-top h2{margin:2px 0 0;font:400 26px/1.05 "Bebas Neue",sans-serif;letter-spacing:1.5px}',
+    '.ph-x{flex:none;margin-left:auto;width:40px;height:40px;border-radius:20px;border:1px solid var(--border2);background:var(--card);color:var(--text);cursor:pointer}',
+    '.ph-sec{margin-top:16px}',
+    '.ph-sec>h3{margin:0 0 8px;font:700 11px "DM Sans",sans-serif;letter-spacing:1.6px;color:var(--muted);text-transform:uppercase}',
+    '.ph-cy{border-radius:14px;padding:12px 14px;color:#0b0b0b;position:relative;overflow:hidden}',
+    '.ph-cy small{display:block;font:700 10px "DM Sans",sans-serif;letter-spacing:1.4px;opacity:.75;text-transform:uppercase}',
+    '.ph-cy b{display:block;font:400 24px/1.05 "Bebas Neue",sans-serif;letter-spacing:1.3px;margin-top:2px}',
+    '.ph-cy .w{display:flex;gap:4px;margin-top:10px}',
+    '.ph-cy .w i{flex:1;height:7px;border-radius:4px;background:rgba(0,0,0,.18)}',
+    '.ph-cy .w i.on{background:#0b0b0b}',
+    '.ph-cy .w i.done{background:rgba(0,0,0,.45)}',
+    '.ph-cy .d{display:flex;justify-content:space-between;font:600 11.5px "DM Sans",sans-serif;margin-top:6px;opacity:.8}',
+    '.ph-rows{background:var(--card);border:1px solid var(--border);border-radius:14px;margin-top:8px;padding:2px 14px}',
+    '.ph-r{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--border)}',
+    '.ph-r:last-child{border-bottom:0}',
+    '.ph-r span{color:var(--muted);font-size:13px}',
+    '.ph-r b{font:400 22px/1 "Bebas Neue",sans-serif;letter-spacing:1px}',
+    '.ph-r b em{font-style:normal;font-size:14px;color:var(--muted);margin-left:2px}',
+    '.ph-days{display:flex;gap:5px;margin-top:8px}',
+    '.ph-day{flex:1 1 0;min-width:0;background:var(--card2);border:1px solid var(--border);border-radius:11px;padding:7px 2px;text-align:center}',
+    '.ph-day small{display:block;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}',
+    '.ph-day b{display:block;font:400 22px/1.05 "Bebas Neue",sans-serif;margin-top:2px}',
+    '.ph-day i{display:block;font-style:normal;font-size:10px;color:var(--muted)}',
+    '.ph-note{margin-top:10px;border:1px solid color-mix(in srgb,var(--accent) 45%,var(--border));background:color-mix(in srgb,var(--accent) 5%,transparent);border-radius:14px;padding:12px 14px}',
+    '.ph-note h4{margin:0 0 4px;font:400 16px "Bebas Neue",sans-serif;letter-spacing:1.4px;color:var(--accent)}',
+    '.ph-note p{margin:0;white-space:pre-wrap;font-size:14px;line-height:1.55}',
+    '.ph-next{list-style:none;margin:0;padding:0}',
+    '.ph-next li{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}',
+    '.ph-next li:last-child{border-bottom:0}',
+    '.ph-next li span{flex:none;width:58px;color:var(--muted);font-weight:700;text-transform:uppercase;font-size:11px;padding-top:1px}',
+    '.ph-goals{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:13px}',
+    '.ph-goals span{display:inline-flex;align-items:center;gap:6px}',
+    '.ph-goals u{text-decoration:none;font:800 10.5px "DM Sans",sans-serif;padding:2px 6px;border-radius:6px;border:1px solid var(--accent);color:var(--accent)}',
+    '.ph-goals u.p1{background:var(--accent);color:var(--on-accent,#000)}'
+  ].join('\n');
+  function cycleCard(c, label, focusWeek) {
+    if (!c) return '';
+    var n = Math.max(1, c.weeks || 1), cur = Math.min(n, Math.max(1, focusWeek || c.week || 1)), seg = '';
+    for (var k = 1; k <= n; k++) seg += '<i class="' + (k === cur ? 'on' : k < cur ? 'done' : '') + '"></i>';
+    var a = c.start ? dd(c.start) : null, b = c.end ? dd(c.end) : null;
+    return '<div class="ph-cy" style="background:' + esc(c.color || 'var(--accent)') + '"><small>' + label + ' · semaine ' + cur + ' / ' + n + '</small><b>' + esc(c.name) + '</b><div class="w">' + seg + '</div>' +
+      (a && b ? '<div class="d"><span>' + a.n + ' ' + a.m + '</span><span>' + b.n + ' ' + b.m + '</span></div>' : '') + '</div>';
+  }
   async function openRecap(id) {
-    css();
+    if (!document.getElementById('ph-css')) { var st = document.createElement('style'); st.id = 'ph-css'; st.textContent = RCSS; document.head.appendChild(st); }
     var r = await sb.from('weekly_recaps').select('*').eq('id', id).maybeSingle(), x = r.data;
-    var ov = document.createElement('div');
-    ov.style.cssText = 'position:fixed;inset:0;z-index:430;background:rgba(0,0,0,.65);display:flex;justify-content:center;align-items:flex-start;overflow-y:auto;padding:14px 10px 40px';
-    var v = (x && x.sent_data) || {}, cy = v.cycle || null;
-    var goals = goalsOf(cy ? { goals: cy.goals } : null);
-    var body = !x ? '<p style="color:var(--muted)">Récap introuvable.</p>' :
-      (x.coach_note ? '<div style="border:1px solid color-mix(in srgb,var(--accent) 45%,var(--border));border-radius:12px;padding:12px 14px;margin-top:12px"><div style="font:400 16px \'Bebas Neue\',sans-serif;letter-spacing:1.4px;color:var(--accent)">Le mot de ton coach</div><div style="font-size:14px;line-height:1.55;margin-top:4px;white-space:pre-wrap">' + esc(x.coach_note) + '</div></div>' : '') +
-      '<div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-top:10px;font-size:13.5px;line-height:1.55">' + esc(x.sent_body || '') +
-      ((v.rpe_by_day || []).length ? '<div style="display:flex;gap:5px;margin-top:10px">' + v.rpe_by_day.map(function (d) { var dt = new Date(d.date + 'T12:00:00'); return '<span style="flex:1 1 0;min-width:0;background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:6px 2px;text-align:center"><span style="display:block;font-size:10.5px;color:var(--muted);text-transform:uppercase">' + ['dim','lun','mar','mer','jeu','ven','sam'][dt.getDay()] + ' ' + dt.getDate() + '</span><span style="display:block;font-size:9.5px;color:var(--muted)">RPE</span><b style="font:400 22px/1 \'Bebas Neue\',sans-serif">' + String(d.rpe).replace('.', ',') + '</b><span style="display:block;font-size:10.5px;color:var(--muted)">' + d.ua + ' UA</span></span>'; }).join('') + '</div>' : '') +
-      '</div>' +
-      (goals.length ? '<div id="acy-goals" style="margin:10px 0 0"><div class="h">Objectifs du cycle' + (cy ? ' · <b>' + esc(cy.name) + '</b>' : '') + '</div><ul>' + goals.map(function (g) { return '<li class="p' + (g.p || 3) + '"><u>P' + (g.p || 3) + '</u><span>' + esc(g.t) + '</span></li>'; }).join('') + '</ul></div>' : '');
-    ov.innerHTML = '<div role="dialog" aria-modal="true" aria-labelledby="acy-rt" style="width:100%;max-width:520px;background:var(--dark);border:1px solid var(--border2);border-radius:18px;padding:16px;color:var(--text);font:14px \'DM Sans\',sans-serif">' +
-      '<div style="display:flex;align-items:center;gap:10px"><h2 id="acy-rt" style="flex:1;margin:0;font:400 24px/1.1 \'Bebas Neue\',sans-serif;letter-spacing:1.5px">' + esc((x && x.sent_title) || 'Ta semaine') + '</h2><button type="button" aria-label="Fermer" style="width:40px;height:40px;border-radius:20px;border:1px solid var(--border2);background:var(--card);color:var(--text);cursor:pointer">✕</button></div>' + body + '</div>';
+    var ov = document.createElement('div'); ov.className = 'ph';
+    var v = (x && x.sent_data) || {}, h = '';
+    if (!x) h = '<p style="color:var(--muted)">Point hebdo introuvable.</p>';
+    else {
+      var mon = x.week_start, sun = new Date(mon + 'T12:00:00'); sun.setDate(sun.getDate() + 6);
+      var a = dd(mon), z = dd(sun.toISOString().slice(0, 10));
+      // 1. semaine passée
+      h += '<section class="ph-sec"><h3>La semaine passée · ' + a.n + ' → ' + z.n + ' ' + z.m + '</h3>' + cycleCard(v.cycle_past, 'Cycle', v.cycle_past && v.cycle_past.week);
+      h += '<div class="ph-rows">' +
+        '<div class="ph-r"><span>Jours d’entraînement</span><b>' + (v.days_done || 0) + '<em>/ ' + (v.days || 0) + '</em></b></div>' +
+        '<div class="ph-r"><span>Blocs réalisés</span><b>' + (v.blocks_done || 0) + '<em>/ ' + (v.blocks || 0) + '</em></b></div>' +
+        '<div class="ph-r"><span>Charge d’entraînement</span><b>' + (v.ua || 0) + '<em>UA</em></b></div>' +
+        (v.rpe_avg != null ? '<div class="ph-r"><span>RPE moyen par séance</span><b>' + num(v.rpe_avg) + '<em>/ 10</em></b></div>' : '') +
+        (v.minutes ? '<div class="ph-r"><span>Temps d’entraînement</span><b>' + hmin(v.minutes) + '</b></div>' : '') + '</div>';
+      if ((v.rpe_by_day || []).length) h += '<div class="ph-days">' + v.rpe_by_day.map(function (d) { var q = dd(d.date); return '<div class="ph-day"><small>' + q.j.replace('.', '') + ' ' + q.n + '</small><b>' + num(d.rpe) + '</b><i>RPE</i><i>' + d.ua + ' UA · ' + hmin(d.min) + '</i></div>'; }).join('') + '</div>';
+      if (x.coach_note_review) h += '<div class="ph-note"><h4>Le mot du coach · bilan</h4><p>' + esc(x.coach_note_review) + '</p></div>';
+      h += '</section>';
+      // 2. semaine à venir
+      var g = goalsOf(v.cycle ? { goals: v.cycle.goals } : null);
+      h += '<section class="ph-sec"><h3>La semaine à venir</h3>' + cycleCard(v.cycle, 'Cycle', v.cycle && v.cycle.week);
+      h += '<div class="ph-rows"><div class="ph-r"><span>Jours d’entraînement prévus</span><b>' + (v.next_days || 0) + '</b></div>' +
+        ((v.next_list || []).length ? '<ul class="ph-next">' + v.next_list.map(function (d) { var q = dd(d.date); return '<li><span>' + q.j.replace('.', '') + ' ' + q.n + '</span><div>' + esc(d.titles) + '</div></li>'; }).join('') + '</ul>' : '') +
+        ((v.events || []).length ? v.events.map(function (e) { var q = dd(e.date); return '<div class="ph-r"><span>' + esc(e.title) + '</span><b style="font-size:17px">' + q.j + ' ' + q.n + (e.time ? ' · ' + String(e.time).slice(0, 5).replace(':', 'h') : '') + '</b></div>'; }).join('') : '') + '</div>';
+      if (g.length) h += '<div class="ph-goals">' + g.map(function (k) { return '<span><u class="' + ((k.p || 3) === 1 ? 'p1' : '') + '">P' + (k.p || 3) + '</u>' + esc(k.t) + '</span>'; }).join('') + '</div>';
+      if (x.coach_note) h += '<div class="ph-note"><h4>Le mot du coach · semaine à venir</h4><p>' + esc(x.coach_note) + '</p></div>';
+      h += '</section>';
+    }
+    ov.innerHTML = '<div class="ph-b" role="dialog" aria-modal="true" aria-labelledby="ph-t"><div class="ph-top"><div><small>Point hebdo</small><h2 id="ph-t">' + esc((x && x.sent_title) || 'Ta semaine') + '</h2></div><button type="button" class="ph-x" aria-label="Fermer">✕</button></div>' + h + '</div>';
     document.body.appendChild(ov);
     var close = function () { ov.remove(); };
-    ov.querySelector('button').onclick = close;
+    ov.querySelector('.ph-x').onclick = close;
     ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
   }
   window.openWeeklyRecap = openRecap;
