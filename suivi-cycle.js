@@ -161,6 +161,12 @@
     '.scy-pay button.ok{background:color-mix(in srgb,var(--accent) 14%,var(--card));border-color:var(--accent);color:var(--text)}',
     '.scy-hint{color:var(--muted);font-size:12px;margin:6px 0 0}',
     '#scy-goals{display:flex;flex-wrap:wrap;gap:6px}',
+    '.scy-auto{background:var(--card);border:1px dashed var(--border2);border-radius:10px;padding:8px 10px;margin-bottom:10px}',
+    '.scy-auto ul{margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.55}',
+    '.scy-tag{display:inline-block;font:700 10.5px "DM Sans",sans-serif;letter-spacing:.6px;color:var(--muted);text-transform:uppercase}',
+    '.scy-lbl{display:block;font:700 13px "DM Sans",sans-serif;margin-bottom:6px}',
+    '.scy-lbl small{font-weight:500;color:var(--muted)}',
+    '.scy-skip{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);margin-top:8px;min-height:32px}',
     '.scy-goal{display:flex;gap:4px;align-items:center;flex:1 1 150px;max-width:100%;background:var(--card);border:1px solid var(--border2);border-radius:10px;padding:2px 2px 2px 4px}',
     '.scy .scy-goal select{width:auto!important;flex:none;border:0;background:transparent;padding:6px 2px;font-weight:700;color:var(--accent)}',
     '.scy .scy-goal input{flex:1;min-width:0;border:0;background:transparent;padding:6px 4px}',
@@ -224,6 +230,8 @@
       return '<div class="scy-goal"><select data-gp="' + i + '" aria-label="Priorité">' + [1, 2, 3].map(function (n) { return '<option value="' + n + '"' + ((g.p || 1) === n ? ' selected' : '') + '>P' + n + '</option>'; }).join('') + '</select>' +
         '<input type="text" data-gt="' + i + '" value="' + esc(g.t || '') + '" placeholder="Ex. Back squat 110 kg, 5 km sous 24:00…"><button type="button" class="x" data-gx="' + i + '" aria-label="Retirer l’objectif">✕</button></div>';
     }).join('') + '</div><button type="button" class="scy-btn" id="scy-goal-add" style="margin-top:8px">+ Objectif</button><p class="scy-hint" id="scy-goals-st">L’athlète les voit dans son espace perso, et la priorité 1 est rappelée dans son récap du dimanche.</p></div>';
+    // récap du dimanche 18 h : bilan auto + mot du coach préparé à l'avance
+    if (tpl.weekly_recap) h += '<div class="scy-c" id="scy-recap"><h4>Récap du dimanche 18 h</h4><div class="scy-empty">Chargement…</div></div>';
     // suivi & rappels : repliable, seuls les éléments activés affichent leurs réglages
     var actifs = [w.on ? 'Bilan hebdo ' + (JC[(w.dow || 7) - 1] || '') : '', m.on ? 'Appel mensuel' : '', e.on ? 'Fin de cycle' : '', tpl.weekly_recap ? 'Récap dimanche' : ''].filter(Boolean);
     h += '<details class="scy-c scy-tpl"' + (S.tplOpen ? ' open' : '') + '><summary><h4 style="margin:0">Suivi & rappels</h4><span class="scy-sum">' + (actifs.length ? esc(actifs.join(' · ')) : 'Rien d’activé') + '</span><span class="scy-ed">Modifier</span></summary>' +
@@ -234,7 +242,7 @@
       '<div class="scy-sub"><label>Format' + sel('m.format', fmts, m.format || 'Visio') + '</label><label>Lien visio<input type="url" data-k="m.link" placeholder="https://meet…" value="' + esc(m.link || '') + '"></label></div></div>' +
       '<div class="scy-row"><span class="t">Bilan de fin de cycle</span><input type="checkbox" class="scy-sw" data-k="e.on"' + (e.on ? ' checked' : '') + ' aria-label="Bilan de fin de cycle">' +
       '<div class="scy-sub three"><label>Le ' + fmt(c.end_date) + '<span></span></label><label>Heure<input type="time" data-k="e.time" value="' + esc(e.time || '') + '"></label><label>Format' + sel('e.format', fmts, e.format || 'Appel') + '</label></div></div>' +
-      '<div class="scy-row"><span class="t">Récap du dimanche (19 h)</span><input type="checkbox" class="scy-sw" data-k="weekly_recap"' + (tpl.weekly_recap ? ' checked' : '') + ' aria-label="Récap du dimanche"><small style="color:var(--muted);width:100%">Chaque dimanche à 19 h : jours faits, charge, semaine à venir et priorité 1 du cycle.</small></div>' +
+      '<div class="scy-row"><span class="t">Récap du dimanche (18 h)</span><input type="checkbox" class="scy-sw" data-k="weekly_recap"' + (tpl.weekly_recap ? ' checked' : '') + ' aria-label="Récap du dimanche"><small style="color:var(--muted);width:100%">Chaque dimanche à 18 h : jours faits, charge, semaine à venir et priorité 1 du cycle.</small></div>' +
       '<div class="scy-row"><span class="t">Prévenir l’athlète</span><input type="checkbox" class="scy-sw" data-k="notify_athlete"' + (tpl.notify_athlete !== false ? ' checked' : '') + ' aria-label="Prévenir l’athlète"><small style="color:var(--muted);width:100%">Il reçoit un rappel la veille et le matin, et voit ses rendez-vous.</small></div>' +
       '<p class="scy-hint">Échange quotidien : WhatsApp, au fil de l’eau.</p><div style="display:flex;justify-content:flex-end;margin-top:8px"><button type="button" class="scy-btn pri" id="scy-save">Enregistrer le suivi</button></div></details>';
     // rendez-vous
@@ -259,7 +267,53 @@
     }).join('') + '</div><p class="scy-hint">Touche un mois pour le marquer réglé.</p></div>';
     p.innerHTML = h + '</div>';
     bind(p, c);
+    fillRecap(c).catch(function (e) { console.error('[recap]', e); });
   }
+  /* ---------- récap du dimanche ---------- */
+  function recapWeek() {
+    // semaine concernée : lundi → dimanche en cours ; le dimanche après 18 h, la suivante
+    var n = new Date(), d = new Date(n); d.setHours(12, 0, 0, 0);
+    var wd = dow(d); d.setDate(d.getDate() - (wd - 1));
+    if (wd === 7 && n.getHours() >= 18) d.setDate(d.getDate() + 7);
+    var sun = new Date(d); sun.setDate(d.getDate() + 6);
+    return { mon: iso(d), sun: iso(sun) };
+  }
+  async function fillRecap(c) {
+    var box = document.getElementById('scy-recap'); if (!box) return;
+    var a = ath(); if (!a) return;
+    var wk = recapWeek();
+    var r = await Promise.all([
+      sb.rpc('coach_week_recap_preview', { p_ath: a.id, p_mon: wk.mon }),
+      sb.from('weekly_recaps').select('*').eq('athlete_id', a.id).eq('week_start', wk.mon).maybeSingle(),
+      sb.from('weekly_recaps').select('week_start,sent_at').eq('athlete_id', a.id).not('sent_at', 'is', null).order('week_start', { ascending: false }).limit(1)
+    ]);
+    if (!document.getElementById('scy-recap')) return;
+    var v = r[0].data || {}, row = r[1].data || {}, last = (r[2].data || [])[0];
+    var cy = v.cycle || null, goal = cy && Array.isArray(cy.goals) ? cy.goals.filter(function (g) { return g && g.t; }).sort(function (x, y) { return (x.p || 9) - (y.p || 9); })[0] : null;
+    var auto = [];
+    auto.push((v.days ? v.days_done + '/' + v.days + ' jours faits' : 'aucune séance prévue') + (v.ua ? ' · ' + v.ua + ' UA' : '') + ' (au moment où tu regardes)');
+    if (v.next_days) auto.push('Semaine suivante' + (cy ? ' (' + Math.min(cy.week, cy.weeks) + '/' + cy.weeks + ')' : '') + ' : ' + v.next_days + ' jour' + (v.next_days > 1 ? 's' : '') + ' programmé' + (v.next_days > 1 ? 's' : ''));
+    else auto.push('Semaine suivante : rien de programmé pour l’instant');
+    if (goal) auto.push('Priorité rappelée : ' + goal.t);
+    if (v.events && v.events[0]) auto.push(v.events[0].title + ' ' + fmt(v.events[0].date, v.events[0].time));
+    var sent = !!row.sent_at;
+    box.innerHTML = '<h4>Récap du dimanche 18 h · ' + fmt(wk.sun) + '</h4>' +
+      '<div class="scy-auto"><span class="scy-tag">Calculé par l’app</span><ul>' + auto.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div>' +
+      '<label class="scy-lbl" for="scy-note">Ton mot <small>· envoyé tel quel</small></label>' +
+      '<textarea id="scy-note" placeholder="Écris ton message à ' + esc(String(a.full_name || '').split(/\s+/)[0]) + ' pour sa semaine…"' + (sent ? ' disabled' : '') + '>' + esc(row.coach_note || '') + '</textarea>' +
+      '<label class="scy-skip"><input type="checkbox" id="scy-skip"' + (row.skip ? ' checked' : '') + (sent ? ' disabled' : '') + '> Ne pas envoyer cette semaine</label>' +
+      '<p class="scy-hint" id="scy-recap-st">' + (sent ? 'Envoyé ✓' : row.skip ? 'Pas d’envoi cette semaine.' : (row.coach_note ? 'Prêt : part dimanche à 18 h avec ton mot.' : 'Sans mot, seul le bilan de l’app part dimanche à 18 h. Rappel à midi.')) +
+      (last && !sent ? ' · Dernier envoi : ' + fmt(last.week_start) : '') + '</p>';
+    if (sent) return;
+    var st = box.querySelector('#scy-recap-st'), ta = box.querySelector('#scy-note'), sk = box.querySelector('#scy-skip'), tm;
+    var save = async function () {
+      var up = await sb.from('weekly_recaps').upsert({ athlete_id: a.id, week_start: wk.mon, coach_note: ta.value.trim() || null, skip: sk.checked, updated_by: uid(), updated_at: new Date().toISOString() }, { onConflict: 'athlete_id,week_start' });
+      st.textContent = up.error ? 'Erreur : ' + up.error.message : sk.checked ? 'Pas d’envoi cette semaine.' : ta.value.trim() ? 'Enregistré · part dimanche à 18 h avec ton mot.' : 'Sans mot, seul le bilan de l’app part dimanche à 18 h.';
+    };
+    ta.oninput = function () { st.textContent = 'Enregistrement…'; clearTimeout(tm); tm = setTimeout(save, 700); };
+    sk.onchange = save;
+  }
+
   function readTpl(p) {
     var tpl = { weekly: {}, monthly: {}, end: {} };
     p.querySelectorAll('[data-k]').forEach(function (el) {

@@ -83,6 +83,32 @@
     if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
   }
 
+  // Récap du dimanche (ouvert depuis la notification : /?recap=<id>)
+  async function openRecap(id) {
+    css();
+    var r = await sb.from('weekly_recaps').select('*').eq('id', id).maybeSingle(), x = r.data;
+    var ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;z-index:430;background:rgba(0,0,0,.65);display:flex;justify-content:center;align-items:flex-start;overflow-y:auto;padding:14px 10px 40px';
+    var v = (x && x.sent_data) || {}, cy = v.cycle || null;
+    var goals = goalsOf(cy ? { goals: cy.goals } : null);
+    var body = !x ? '<p style="color:var(--muted)">Récap introuvable.</p>' :
+      (x.coach_note ? '<div style="border:1px solid color-mix(in srgb,var(--accent) 45%,var(--border));border-radius:12px;padding:12px 14px;margin-top:12px"><div style="font:400 16px \'Bebas Neue\',sans-serif;letter-spacing:1.4px;color:var(--accent)">Le mot de ton coach</div><div style="font-size:14px;line-height:1.55;margin-top:4px;white-space:pre-wrap">' + esc(x.coach_note) + '</div></div>' : '') +
+      '<div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-top:10px;font-size:13.5px;line-height:1.55">' + esc(x.sent_body || '') + '</div>' +
+      (goals.length ? '<div id="acy-goals" style="margin:10px 0 0"><div class="h">Objectifs du cycle' + (cy ? ' · <b>' + esc(cy.name) + '</b>' : '') + '</div><ul>' + goals.map(function (g) { return '<li class="p' + (g.p || 3) + '"><u>P' + (g.p || 3) + '</u><span>' + esc(g.t) + '</span></li>'; }).join('') + '</ul></div>' : '');
+    ov.innerHTML = '<div role="dialog" aria-modal="true" aria-labelledby="acy-rt" style="width:100%;max-width:520px;background:var(--dark);border:1px solid var(--border2);border-radius:18px;padding:16px;color:var(--text);font:14px \'DM Sans\',sans-serif">' +
+      '<div style="display:flex;align-items:center;gap:10px"><h2 id="acy-rt" style="flex:1;margin:0;font:400 24px/1.1 \'Bebas Neue\',sans-serif;letter-spacing:1.5px">' + esc((x && x.sent_title) || 'Ta semaine') + '</h2><button type="button" aria-label="Fermer" style="width:40px;height:40px;border-radius:20px;border:1px solid var(--border2);background:var(--card);color:var(--text);cursor:pointer">✕</button></div>' + body + '</div>';
+    document.body.appendChild(ov);
+    var close = function () { ov.remove(); };
+    ov.querySelector('button').onclick = close;
+    ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+  }
+  window.openWeeklyRecap = openRecap;
+  try {
+    var qs = new URLSearchParams(location.search), rid = qs.get('recap');
+    if (rid) { qs.delete('recap'); var rest = qs.toString(); history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
+      var tries = 0; (function w() { if (uid()) openRecap(rid); else if (++tries < 40) setTimeout(w, 500); })(); }
+  } catch (e) {}
+
   function hook() {
     if (typeof window.renderPersoSessions !== 'function' || window.renderPersoSessions.__acy) return false;
     var orig = window.renderPersoSessions;
