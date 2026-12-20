@@ -19,13 +19,16 @@ const fd = (iso) => { const d = new Date(iso + 'T12:00:00Z'); return `${JR[d.get
 const hm = (t) => (t ? ' ' + String(t).slice(0, 5).replace(':', 'h') : '');
 
 function message(r) {
-  // Court : la semaine faite, la semaine qui vient, la priorité n°1 du cycle.
+  // Court : la semaine faite (jours, blocs, charge, RPE moyen), la semaine qui vient, la priorité n°1.
   const c = r.cycle;
-  const done = r.days ? `${r.days_done}/${r.days} jours faits` : 'Semaine sans séance';
-  const title = c ? `Semaine ${Math.max(1, c.week - 1)}/${c.weeks} bouclée · ${done}` : `Ta semaine · ${done}`;
+  const title = r.days ? `Ta semaine · ${r.days_done}/${r.days} jours faits` : 'Ta semaine';
   const parts = [];
-  if (r.ua) parts.push(`${r.ua} UA de charge.`);
-  if (r.next_days) parts.push(`Cette semaine${c ? ` (${Math.min(c.week, c.weeks)}/${c.weeks})` : ''} : ${r.next_days} jour${r.next_days > 1 ? 's' : ''} d’entraînement.`);
+  const faits = [];
+  if (r.blocks) faits.push(`${r.blocks_done}/${r.blocks} blocs réalisés`);
+  if (r.ua) faits.push(`${r.ua} UA de charge`);
+  if (r.rpe_avg != null) faits.push(`RPE moyen ${String(r.rpe_avg).replace('.', ',')}/10`);
+  if (faits.length) parts.push(faits.join(' · ') + '.');
+  if (r.next_days) parts.push(`Cette semaine : ${r.next_days} jour${r.next_days > 1 ? 's' : ''} d’entraînement${c ? `, semaine ${Math.min(c.week, c.weeks)}/${c.weeks} de ${c.name}` : ''}.`);
   const g = c && Array.isArray(c.goals) ? c.goals.filter((x) => x && x.t).sort((a, b) => (a.p || 9) - (b.p || 9))[0] : null;
   if (g) parts.push(`Priorité : ${g.t}.`);
   const e = (r.events || [])[0];
