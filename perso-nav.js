@@ -37,7 +37,7 @@
     '.pnv-menu button:hover{background:var(--card)}',
     '.pnv-menu .red{color:var(--red)}',
     '.perso-toolbar .perso-week-nav{display:none!important}',
-    '@media(max-width:640px){.pnv-c{min-width:46px}.pnv-c small{display:none}.pnv-mb span{display:none}}'
+    '@media(max-width:640px){.pnv{gap:4px;padding:6px}.pnv-ar{width:36px}.pnv-c{min-width:0;flex:1 1 0;padding:0 2px}.pnv-c b{font-size:16px}.pnv-c small{font-size:9.5px;letter-spacing:-.1px}.pnv-mb{padding:0 10px}.pnv-mb span{display:none}}'
   ].join('\n');
   function css() { if (!document.getElementById('pnv-css')) { var s = document.createElement('style'); s.id = 'pnv-css'; s.textContent = CSS; document.head.appendChild(s); } }
   var DOTS = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
