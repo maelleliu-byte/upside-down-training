@@ -100,8 +100,10 @@
     var r = await Promise.all([
       sb.from('cycle_followups').select('*').eq('cycle_id', id).maybeSingle(),
       sb.from('followup_events').select('*').eq('cycle_id', id).order('due_date').order('due_time', { nullsFirst: true }),
-      sb.from('athlete_payments').select('*').eq('athlete_id', a.id)
+      sb.from('athlete_payments').select('*').eq('athlete_id', a.id),
+      sb.from('athlete_options').select('suivi_charge').eq('athlete_id', a.id).maybeSingle()
     ]);
+    S.charge = !(r[3] && r[3].data && r[3].data.suivi_charge === false);
     S.fu[id] = r[0].data || { template: {}, notes: '' };
     S.ev[id] = r[1].data || [];
     S.pay = {}; (r[2].data || []).forEach(function (p) { S.pay[p.month] = p; });
@@ -176,7 +178,7 @@
     '.scy-sum{flex:1;min-width:0;color:var(--text);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
     '.scy-ed{color:var(--accent);font-weight:700;font-size:12.5px}',
     '.scy-tpl[open] .scy-ed{display:none}',
-    '.scy-row:has(> .scy-sw:not(:checked)) .scy-sub,.scy-row:has(> .scy-sw:not(:checked)) small{display:none}',
+    '.scy-row:not(.keep):has(> .scy-sw:not(:checked)) .scy-sub,.scy-row:not(.keep):has(> .scy-sw:not(:checked)) small{display:none}',
     '.scy-empty{color:var(--muted);font-size:13px;padding:6px 0}'
   ].join('\n');
   function css() { if (!document.getElementById('scy-css')) { var s = document.createElement('style'); s.id = 'scy-css'; s.textContent = CSS; document.head.appendChild(s); } }
@@ -233,8 +235,9 @@
     // récap du dimanche 18 h : bilan auto + mot du coach préparé à l'avance
     if (tpl.weekly_recap) h += '<div class="scy-c" id="scy-recap"><h4>Point hebdo · dimanche 18 h</h4><div class="scy-empty">Chargement…</div></div>';
     // suivi & rappels : repliable, seuls les éléments activés affichent leurs réglages
-    var actifs = [w.on ? 'Bilan hebdo ' + (JC[(w.dow || 7) - 1] || '') : '', m.on ? 'Appel mensuel' : '', e.on ? 'Fin de cycle' : '', tpl.weekly_recap ? 'Récap dimanche' : ''].filter(Boolean);
+    var actifs = [S.charge === false ? 'Charge non suivie' : 'Charge & relances', w.on ? 'Bilan hebdo ' + (JC[(w.dow || 7) - 1] || '') : '', m.on ? 'Appel mensuel' : '', e.on ? 'Fin de cycle' : '', tpl.weekly_recap ? 'Récap dimanche' : ''].filter(Boolean);
     h += '<details class="scy-c scy-tpl"' + (S.tplOpen ? ' open' : '') + '><summary><h4 style="margin:0">Suivi & rappels</h4><span class="scy-sum">' + (actifs.length ? esc(actifs.join(' · ')) : 'Rien d’activé') + '</span><span class="scy-ed">Modifier</span></summary>' +
+      '<div class="scy-row keep"><span class="t">Suivi de charge & relances</span><input type="checkbox" class="scy-sw" id="scy-charge"' + (S.charge === false ? '' : ' checked') + ' aria-label="Suivi de charge et relances"><small style="color:var(--muted);width:100%">Charge, scores et forme suivis dans tes récaps, et relances à 21 h. Coupé : l’athlète n’apparaît plus dans les récaps et ne reçoit plus de relances.</small></div>' +
       '<div class="scy-row"><span class="t">Bilan hebdo</span><input type="checkbox" class="scy-sw" data-k="w.on"' + (w.on ? ' checked' : '') + ' aria-label="Bilan hebdo">' +
       '<div class="scy-sub three"><label>Jour' + sel('w.dow', days, w.dow || 7) + '</label><label>Heure<input type="time" data-k="w.time" value="' + esc(w.time || '') + '"></label><label>Format' + sel('w.format', fmts, w.format || 'Vidéo') + '</label></div></div>' +
       '<div class="scy-row"><span class="t">Appel mensuel</span><input type="checkbox" class="scy-sw" data-k="m.on"' + (m.on ? ' checked' : '') + ' aria-label="Appel mensuel">' +
@@ -341,6 +344,13 @@
       }, 700);
     };
     p.querySelector('#scy-save').onclick = function () { saveTemplate(c, readTpl(p)); };
+    var chg = p.querySelector('#scy-charge');
+    if (chg) chg.onchange = async function () {
+      var r = await sb.from('athlete_options').upsert({ athlete_id: ath().id, suivi_charge: chg.checked, updated_at: new Date().toISOString() });
+      if (r.error) { chg.checked = !chg.checked; return toast('❌ ' + r.error.message); }
+      S.charge = chg.checked; toast(chg.checked ? '✅ Suivi de charge et relances activés' : 'Suivi de charge et relances coupés pour cet athlète');
+      var sum = p.querySelector('.scy-sum'); if (sum) sum.textContent = sum.textContent.replace(/^(Charge non suivie|Charge & relances)/, chg.checked ? 'Charge & relances' : 'Charge non suivie');
+    };
     var det = p.querySelector('.scy-tpl'); if (det) det.addEventListener('toggle', function () { S.tplOpen = det.open; });
     var saveGoals = async function (list) {
       var st = p.querySelector('#scy-goals-st');
