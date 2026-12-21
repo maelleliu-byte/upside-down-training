@@ -914,20 +914,6 @@ async function persoDuplicateSession(id){
   // Pré-remplir avec la date de la séance source (= comportement "même jour" par défaut)
   document.getElementById('dup-perso-date').value=data.date;
   await populatePersoDupAthletes(data.athlete_id);
-  // Vérifie s'il existe un retour (score et/ou commentaire) de l'athlète source sur cette séance
-  const retourGroup=document.getElementById('dup-perso-retour-group');
-  const retourChk=document.getElementById('dup-perso-retour');
-  if(retourGroup&&retourChk){
-    retourChk.checked=false;
-    retourGroup.style.display='none';
-    try{
-      const [{data:sc},{data:ntArr}]=await Promise.all([
-        sb.from('wod_scores').select('id').eq('session_id',id).eq('athlete_id',data.athlete_id).maybeSingle(),
-        sb.from('session_notes').select('id').eq('session_id',id).eq('athlete_id',data.athlete_id).order('created_at',{ascending:false}).limit(1)
-      ]);
-      if(sc||(ntArr&&ntArr.length))retourGroup.style.display='';
-    }catch(e){console.warn('check retour perso dup',e);}
-  }
   document.getElementById('dup-perso-modal').classList.add('open');
 }
 
@@ -977,6 +963,8 @@ async function confirmPersoDuplicate(){
   const targetAthleteId=(sel&&sel.value)?sel.value:data.athlete_id;
   const sameAthlete=targetAthleteId===data.athlete_id;
   const {id:_id,created_at,athlete_id:_aid,...rest}=data;
+  // copie à une autre date = nouvelle séance : aucun lien vers les scores / charges de l'originale
+  if(newDate!==data.date)rest.source_block_id=null;
   let newOrder;
   if(sameAthlete){
     // Calcul du sort_order : on place la copie en fin de journée cible
@@ -1004,34 +992,12 @@ async function confirmPersoDuplicate(){
   const payload={...rest,athlete_id:targetAthleteId,date:newDate,sort_order:newOrder,created_by:currentUser.id};
   const {data:inserted,error}=await sb.from('personal_sessions').insert(payload).select('id').single();
   if(error){showToast('❌ '+error.message);return;}
-  // Duplication du retour athlète (score + commentaire), si demandé
-  const dupRetourChk=document.getElementById('dup-perso-retour');
-  let retourCopied=false;
-  if(dupRetourChk&&dupRetourChk.checked&&inserted?.id){
-    try{
-      const [{data:srcScore},{data:srcNoteArr}]=await Promise.all([
-        sb.from('wod_scores').select('*').eq('session_id',data.id).eq('athlete_id',data.athlete_id).maybeSingle(),
-        sb.from('session_notes').select('*').eq('session_id',data.id).eq('athlete_id',data.athlete_id).order('created_at',{ascending:false}).limit(1)
-      ]);
-      const srcNote=(srcNoteArr&&srcNoteArr[0])||null;
-      if(srcScore){
-        const {id:_sid,created_at:_sca,session_id:_ssid,athlete_id:_said,...scoreRest}=srcScore;
-        const {error:scErr}=await sb.from('wod_scores').insert({...scoreRest,session_id:inserted.id,athlete_id:targetAthleteId});
-        if(!scErr)retourCopied=true;else console.warn('dup wod_scores',scErr.message);
-      }
-      if(srcNote){
-        const {id:_nid,created_at:_nca,session_id:_nsid,athlete_id:_naid,...noteRest}=srcNote;
-        const {error:ntErr}=await sb.from('session_notes').insert({...noteRest,session_id:inserted.id,athlete_id:targetAthleteId});
-        if(!ntErr)retourCopied=true;else console.warn('dup session_notes',ntErr.message);
-      }
-    }catch(e){console.warn('dup retour perso',e);}
-  }
   let who='';
   if(!sameAthlete){
     const ath=persoAthletesCache.find(a=>a.id===targetAthleteId);
     who=' → '+((ath&&ath.full_name)||'athlète');
   }
-  showToast((newDate===data.date?'📋 Séance dupliquée':'📋 Séance dupliquée au '+formatDateShort(newDate))+who+(retourCopied?' (+ retour)':''));
+  showToast((newDate===data.date?'📋 Séance dupliquée':'📋 Séance dupliquée au '+formatDateShort(newDate))+who);
   closeDupPersoModal();
   renderPersoCalendar();
 }
@@ -1122,6 +1088,10 @@ function _dupCommonFields(s){
   };
 }
 
+// Duplication : une séance copiée à une autre date est une NOUVELLE séance (pas de lien vers l'originale,
+// sinon ses scores / charges / retours s'affichaient sur la copie). Le lien n'est gardé que pour une copie
+// le même jour (ex. même bloc donné à plusieurs athlètes, classement commun).
+function _dupLink(s,newDate){ return (newDate&&s&&s.date&&newDate===s.date)?(s.source_block_id||s.id||null):null; }
 async function confirmDupPersoWeekV2(){
   if(!currentPersoAthlete)return;
   const dest=document.getElementById('dup-perso-dest-type').value;
@@ -1144,7 +1114,7 @@ async function confirmDupPersoWeekV2(){
       if(diffDays===0){showToast('⚠️ Choisis une semaine différente');return;}
       const rows=data.map(({id,created_at,...rest})=>{
         const d=new Date(rest.date+'T12:00:00');d.setDate(d.getDate()+diffDays);
-        return{...rest,date:d.toISOString().split('T')[0],created_by:currentUser.id};
+        return{...rest,source_block_id:null,date:d.toISOString().split('T')[0],created_by:currentUser.id};
       });
       const {error:e2}=await sb.from('personal_sessions').insert(rows);
       if(e2){showToast('❌ '+e2.message);return;}
@@ -1167,12 +1137,13 @@ async function confirmDupPersoWeekV2(){
       const diffDays=Math.round((tgtMon-srcMon)/(24*60*60*1000));
       const rows=data.map(s=>{
         const d=new Date(s.date+'T12:00:00');d.setDate(d.getDate()+diffDays);
+        const _nd=d.toISOString().split('T')[0];
         return{title:s.title||null,content:s.content||null,type:s.type||null,
                color:s.color||null,sort_order:(s.sort_order??null),studio_id:s.studio_id||null,
                youtube_url:s.youtube_url||null,youtube_label:s.youtube_label||null,videos:s.videos||null,
-               source_block_id:s.source_block_id||s.id||null,
+               source_block_id:_dupLink(s,_nd),
                ..._dupCommonFields(s),
-               athlete_id:tgtAthId,date:d.toISOString().split('T')[0],created_by:currentUser.id};
+               athlete_id:tgtAthId,date:_nd,created_by:currentUser.id};
       });
       const {error:e2}=await sb.from('personal_sessions').insert(rows);
       if(e2){showToast('❌ '+e2.message);return;}
@@ -1187,14 +1158,14 @@ async function confirmDupPersoWeekV2(){
       const tgtOneshot=isOneshotProg(tgtProg);
       let rows;
       // Whitelist : uniquement les colonnes existantes dans sessions
-      const _toProg=(s,extra)=>({
+      const _toProg=(s,extra)=>{const _o=({
         title:s.title||null,content:s.content||null,type:s.type||null,
         color:s.color||null,sort_order:(s.sort_order??null),studio_id:s.studio_id||null,
         youtube_url:s.youtube_url||null,youtube_label:s.youtube_label||null,videos:s.videos||null,
         source_block_id:s.source_block_id||s.id||null,
         ..._dupCommonFields(s),
         created_by:currentUser.id,...extra
-      });
+      });_o.source_block_id=_dupLink(s,_o.date);return _o;};
       if(tgtOneshot){
         const tgtWeek=parseInt(document.getElementById('dup-perso-prog-target-week').value);
         if(!tgtWeek){showToast('⚠️ Choisis une semaine');return;}
@@ -4525,7 +4496,7 @@ async function _dupWeekSameProg(progId,prog,oneshot){
     }
     rows=data.map(({id,created_at,...rest})=>{
       const dow=single?tgtDow:_dupDowOf(rest);
-      return{...rest,week_number:tgtWeek,day_of_week:dow,date:_dupOneshotStoredDate(tgtWeek,dow),created_by:currentUser.id};
+      return{...rest,source_block_id:null,week_number:tgtWeek,day_of_week:dow,date:_dupOneshotStoredDate(tgtWeek,dow),created_by:currentUser.id};
     });
   } else {
     const tgtDateStr=document.getElementById('dup-week-target-date').value;
@@ -4536,7 +4507,7 @@ async function _dupWeekSameProg(progId,prog,oneshot){
       : _dupDaysBetween(isos[0],_dupMondayIso(tgtDateStr));
     if(diffDays===0){showToast(single?'⚠️ Choisis une autre date':'⚠️ Choisis une semaine différente');return;}
     rows=data.map(({id,created_at,...rest})=>({
-      ...rest,date:_dupAddDaysIso(rest.date,diffDays),created_by:currentUser.id
+      ...rest,source_block_id:null,date:_dupAddDaysIso(rest.date,diffDays),created_by:currentUser.id
     }));
   }
   const {error}=await sb.from('sessions').insert(rows);
@@ -4559,7 +4530,7 @@ async function _dupWeekToOtherProg(srcProgId,srcProg,srcOneshot){
   if(!data)return;
 
   // Helper whitelist sessions (colonnes communes + champs cibles)
-  const _toSess=(s,extra)=>({
+  const _toSess=(s,extra)=>{const _o=({
     title:s.title||null,content:s.content||null,type:s.type||null,
     color:s.color||null,sort_order:(s.sort_order??null),studio_id:s.studio_id||null,
     youtube_url:s.youtube_url||null,youtube_label:s.youtube_label||null,videos:s.videos||null,
@@ -4567,7 +4538,7 @@ async function _dupWeekToOtherProg(srcProgId,srcProg,srcOneshot){
     ..._dupCommonFields(s),
     is_benchmark:(s.is_benchmark??null),
     created_by:currentUser.id,...extra
-  });
+  });_o.source_block_id=_dupLink(s,_o.date);return _o;};
   let rows;
   if(tgtOneshot){
     const tgtWeek=parseInt(document.getElementById('dup-week-other-prog-week').value);
@@ -4620,14 +4591,14 @@ async function _dupWeekToPerso(srcProgId,srcProg,srcOneshot){
   if(!data)return;
 
   // Whitelist : uniquement les colonnes existantes dans personal_sessions
-  const _toPerso=(s,date)=>({
+  const _toPerso=(s,date)=>{const _o=({
     title:s.title||null,content:s.content||null,type:s.type||null,
     color:s.color||null,sort_order:(s.sort_order??null),studio_id:s.studio_id||null,
     youtube_url:s.youtube_url||null,youtube_label:s.youtube_label||null,videos:s.videos||null,
     source_block_id:s.source_block_id||s.id||null,
     ..._dupCommonFields(s),
     athlete_id:athleteId,date,created_by:currentUser.id
-  });
+  });return _o;};// prog → perso : le lien reste (classement avec les athlètes de la prog)
   let rows;
   if(srcOneshot){
     const tgtMonIso=_dupMondayIso(tgtDateStr);
