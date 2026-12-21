@@ -1173,6 +1173,8 @@ async function confirmDuplicate(){
   const date=document.getElementById('dup-date').value;
   if(!date){showToast('⚠️ Choisis une date');return;}
   const {id,created_at,programme_id,athlete_id,is_benchmark,benchmark_id,week_number,day_of_week,...baseRest}=sessionToDuplicate;
+  // copie à une autre date = nouvelle séance : pas de lien vers les scores / charges de l'originale
+  if('source_block_id' in baseRest&&date!==sessionToDuplicate.date)baseRest.source_block_id=null;
   // Pour la cible perso, on neutralise les champs one-shot (semaine/jour) car les séances perso sont datées.
   if(dupDest==='perso'){
     const athId=document.getElementById('dup-athlete').value;
