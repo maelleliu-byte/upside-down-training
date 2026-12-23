@@ -167,9 +167,9 @@
     '.scy-lbl{display:block;font:700 13px "DM Sans",sans-serif;margin-bottom:6px}',
     '.scy-lbl small{font-weight:500;color:var(--muted)}',
     '.scy-skip{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);margin-top:8px;min-height:32px}',
-    '.scy-goal{display:flex;gap:4px;align-items:center;flex:1 1 150px;max-width:100%;background:var(--card);border:1px solid var(--border2);border-radius:10px;padding:2px 2px 2px 4px}',
+    '.scy-goal{display:flex;gap:4px;align-items:flex-start;flex:1 1 100%;max-width:100%;background:var(--card);border:1px solid var(--border2);border-radius:10px;padding:2px 2px 2px 4px}',
     '.scy .scy-goal select{width:auto!important;flex:none;border:0;background:transparent;padding:6px 2px;font-weight:700;color:var(--accent)}',
-    '.scy .scy-goal input{flex:1;min-width:0;border:0;background:transparent;padding:6px 4px}',
+    '.scy .scy-goal textarea{flex:1;min-width:0;border:0;background:transparent;padding:8px 4px;resize:none;overflow:hidden;font:inherit;color:inherit;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere;min-height:0;height:auto}',
     '.scy-goal .x{background:none;border:0;color:var(--muted);cursor:pointer;font-size:15px;min-width:36px;min-height:36px}',
     '.scy-tpl summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;min-height:36px}',
     '.scy-tpl summary::-webkit-details-marker{display:none}',
@@ -228,7 +228,7 @@
     var goals = (Array.isArray(c.goals) ? c.goals : []).slice();
     h += '<div class="scy-c"><h4>Objectifs du cycle</h4><div id="scy-goals">' + goals.map(function (g, i) {
       return '<div class="scy-goal"><select data-gp="' + i + '" aria-label="Priorité">' + [1, 2, 3].map(function (n) { return '<option value="' + n + '"' + ((g.p || 1) === n ? ' selected' : '') + '>P' + n + '</option>'; }).join('') + '</select>' +
-        '<input type="text" data-gt="' + i + '" value="' + esc(g.t || '') + '" placeholder="Ex. Back squat 110 kg, 5 km sous 24:00…"><button type="button" class="x" data-gx="' + i + '" aria-label="Retirer l’objectif">✕</button></div>';
+        '<textarea rows="1" data-gt="' + i + '" placeholder="Ex. Back squat 110 kg, 5 km sous 24:00…">' + esc(g.t || '') + '</textarea><button type="button" class="x" data-gx="' + i + '" aria-label="Retirer l’objectif">✕</button></div>';
     }).join('') + '</div><button type="button" class="scy-btn" id="scy-goal-add" style="margin-top:8px">+ Objectif</button><p class="scy-hint" id="scy-goals-st">L’athlète les voit dans son espace perso, et la priorité 1 est rappelée dans son récap du dimanche.</p></div>';
     // récap du dimanche 18 h : bilan auto + mot du coach préparé à l'avance
     if (tpl.weekly_recap) h += '<div class="scy-c" id="scy-recap"><h4>Point hebdo · dimanche 18 h</h4><div class="scy-empty">Chargement…</div></div>';
@@ -350,9 +350,15 @@
       c.goals = clean; if (st) st.textContent = 'Enregistré · visible par l’athlète.';
     };
     var readGoals = function () {
-      return Array.prototype.map.call(p.querySelectorAll('.scy-goal'), function (row) { return { p: row.querySelector('select').value, t: row.querySelector('input').value }; });
+      return Array.prototype.map.call(p.querySelectorAll('.scy-goal'), function (row) { return { p: row.querySelector('select').value, t: row.querySelector('textarea').value }; });
     };
     var gT;
+    var fit = function (ta) { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; };
+    var tas = p.querySelectorAll('textarea[data-gt]');
+    var fitAll = function () { tas.forEach(fit); };
+    tas.forEach(function (ta) { ta.addEventListener('input', function () { fit(ta); }); });
+    fitAll(); requestAnimationFrame(fitAll); setTimeout(fitAll, 250);
+    if (window.ResizeObserver && tas.length) new ResizeObserver(function () { fitAll(); }).observe(p.querySelector('#scy-goals'));
     p.querySelectorAll('[data-gt],[data-gp]').forEach(function (el) {
       el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', function () { clearTimeout(gT); gT = setTimeout(function () { saveGoals(readGoals()); }, 600); });
     });
