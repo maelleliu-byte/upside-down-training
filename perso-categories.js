@@ -25,7 +25,11 @@
       '.perso-chip.cat i{width:8px;height:8px;border-radius:50%;background:var(--c);display:inline-block}',
       '.perso-chip.cat.on{background:var(--c);border-color:var(--c);color:#000}',
       '.perso-chip.cat.on i{background:#000}',
-      '.perso-chip.gear{padding:6px 9px}',
+      '.perso-chip.gear{padding:6px 11px;background:transparent;border:1px dashed var(--accent);color:var(--accent)}',
+      '.perso-chip.gear:hover{background:var(--accent);color:#000}',
+      '.pcat-mv{display:flex;flex-direction:column;gap:2px;flex-shrink:0}',
+      '.pcat-mv button{background:var(--card2);border:1px solid var(--border2);color:var(--text2);border-radius:6px;width:26px;height:15px;font-size:9px;line-height:1;cursor:pointer;padding:0}',
+      '.pcat-mv button:disabled{opacity:.25;cursor:default}',
       '.perso-sec-bar.cat .perso-sec-lb{color:var(--c)}',
       '.perso-sec-ic.cat{width:9px;height:9px;border-radius:50%;background:var(--c)}',
       '.pcat-ov{position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:400;display:flex;align-items:flex-end;justify-content:center}',
@@ -128,8 +132,9 @@
   window.persoCatManage = function () {
     css();
     var counts = {}; Object.keys(PC.map).forEach(function (k) { counts[PC.map[k]] = (counts[PC.map[k]] || 0) + 1; });
-    var rows = PC.list.map(function (c) {
+    var rows = PC.list.map(function (c, i) {
       return '<div class="pcat-row" data-id="' + c.id + '">' +
+        '<div class="pcat-mv"><button ' + (i ? '' : 'disabled ') + 'onclick="persoCatMove(\'' + c.id + '\',-1)" aria-label="Monter">▲</button><button ' + (i < PC.list.length - 1 ? '' : 'disabled ') + 'onclick="persoCatMove(\'' + c.id + '\',1)" aria-label="Descendre">▼</button></div>' +
         '<input type="text" maxlength="40" value="' + esc(c.name) + '" onchange="persoCatRename(\'' + c.id + '\',this.value)" aria-label="Nom de la catégorie">' +
         swatches(c.color, 'persoCatColor_' + c.id.replace(/-/g, '')) +
         '<button class="pcat-del" title="Supprimer' + (counts[c.id] ? ' (' + counts[c.id] + ' athlète' + (counts[c.id] > 1 ? 's' : '') + ')' : '') + '" onclick="persoCatDelete(\'' + c.id + '\')">🗑</button></div>';
@@ -137,7 +142,7 @@
     PC.list.forEach(function (c) {
       window['persoCatColor_' + c.id.replace(/-/g, '')] = function (col) { persoCatUpdate(c.id, { color: col }); };
     });
-    overlay('<div class="pcat-t">Catégories de suivi</div><div class="pcat-sub">Classez vos suivis individuels par type. Les catégories sont partagées avec le staff.</div>' +
+    overlay('<div class="pcat-t">Catégories de suivi</div><div class="pcat-sub">Classez vos suivis individuels par type. Les flèches changent l\'ordre des filtres et des sections. Les catégories sont partagées avec le staff.</div>' +
       (rows || '<div class="pcat-sub">Aucune catégorie.</div>') +
       '<div class="pcat-edit"><div class="pcat-row"><input type="text" id="pcat-new" maxlength="40" placeholder="Nouvelle catégorie (ex. Endurance)" onkeydown="if(event.key===\'Enter\')persoCatAdd()"></div>' +
       '<div class="pcat-row">' + swatches(editColor, 'persoCatNewColor') + '</div>' +
@@ -154,6 +159,18 @@
     PC.list.push(res.data);
     editColor = COLORS[(COLORS.indexOf(editColor) + 1) % COLORS.length];
     persoCatManage(); rerender();
+  };
+  /* Ordre des catégories (filtres + sections) */
+  window.persoCatMove = async function (id, dir) {
+    var i = PC.list.findIndex(function (x) { return x.id === id; }), j = i + dir;
+    if (i < 0 || j < 0 || j >= PC.list.length) return;
+    var t = PC.list[i]; PC.list[i] = PC.list[j]; PC.list[j] = t;
+    var ups = [];
+    PC.list.forEach(function (c, k) { if (c.sort !== k + 1) { c.sort = k + 1; ups.push(sb.from('perso_categories').update({ sort: k + 1 }).eq('id', c.id)); } });
+    persoCatManage(); rerender();
+    var res = await Promise.all(ups);
+    var err = res.find(function (r) { return r && r.error; });
+    if (err) toast('❌ ' + err.error.message);
   };
   window.persoCatRename = function (id, v) { v = String(v || '').trim(); if (v) persoCatUpdate(id, { name: v }); };
   window.persoCatUpdate = async function (id, patch) {

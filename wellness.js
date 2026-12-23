@@ -252,7 +252,7 @@ function renderPersoAthletes(){
   // Catégories de suivi : une section par catégorie (athlètes actifs, hors favoris)
   const PCx=window.persoCats||{list:[],of:()=>null};
   const cats=PCx.list||[];
-  if(persoChip.startsWith('cat:')&&!cats.some(c=>'cat:'+c.id===persoChip))persoChip='all';
+  if((persoChip.startsWith('cat:')&&!cats.some(c=>'cat:'+c.id===persoChip))||persoChip==='actifs'||persoChip==='inactifs')persoChip='all';
   if(persoChip.startsWith('cat:')){
     const cid=persoChip.slice(4);
     const list=all.filter(a=>PCx.map[a.id]===cid).sort((a,b)=>{
@@ -308,12 +308,10 @@ function renderPersoAthletes(){
 function _persoChipsHTML(nFav,nAct,nIna){
   const c=(key,lbl,n,extra='')=>`<span class="perso-chip ${extra} ${persoChip===key?'on':''}" onclick="setPersoChip('${key}')">${lbl} <span class="n">${n}</span></span>`;
   return `<div class="perso-chips">
-    ${c('all','Tous',nFav+nAct+nIna)}
-    ${c('fav','★ Favoris',nFav,'fav')}
-    ${window.persoCats?`<span class="perso-chip gear" onclick="persoCatManage()" title="Gérer les catégories de suivi">🏷 Catégories</span>`:''}
+    ${window.persoCats?`<span class="perso-chip gear" onclick="persoCatManage()" title="Créer et ordonner les catégories de suivi">+ Catégorie</span>`:''}
     ${((window.persoCats&&window.persoCats.list)||[]).map(k=>{const n=persoAthletesCache.filter(a=>window.persoCats.map[a.id]===k.id).length;return `<span class="perso-chip cat ${persoChip==='cat:'+k.id?'on':''}" style="--c:${escapeHtml(k.color)}" onclick="setPersoChip('cat:${k.id}')"><i></i>${escapeHtml(k.name)} <span class="n">${n}</span></span>`;}).join('')}
-    ${c('actifs','Actifs',nAct)}
-    ${c('inactifs','Sans séance',nIna)}
+    ${c('fav','★ Favoris',nFav,'fav')}
+    ${c('all','Tous',nFav+nAct+nIna)}
   </div>`;
 }
 
