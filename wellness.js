@@ -195,6 +195,8 @@ async function loadPersoAthletes(){
     .eq('coach_id', currentUser.id);
   const favSet=new Set((favRows||[]).map(r=>r.athlete_id));
   persoAthletesCache.forEach(a=>{ a.coach_favorite=favSet.has(a.id); });
+  // Catégories de suivi (perso-categories.js)
+  if(window.persoCats)await window.persoCats.load();
 
   // Compter + tracker la dernière date par athlète
   const {data:rows}=await sb.from('personal_sessions').select('athlete_id,date');
@@ -247,18 +249,40 @@ function renderPersoAthletes(){
     return;
   }
 
+  // Catégories de suivi : une section par catégorie (athlètes actifs, hors favoris)
+  const PCx=window.persoCats||{list:[],of:()=>null};
+  const cats=PCx.list||[];
+  if(persoChip.startsWith('cat:')&&!cats.some(c=>'cat:'+c.id===persoChip))persoChip='all';
+  if(persoChip.startsWith('cat:')){
+    const cid=persoChip.slice(4);
+    const list=all.filter(a=>PCx.map[a.id]===cid).sort((a,b)=>{
+      const da=personalLastDate[a.id]||'',db=personalLastDate[b.id]||'';
+      return da!==db?db.localeCompare(da):byName(a,b);
+    });
+    el.innerHTML=_persoChipsHTML(favs.length,actifs.length,inactifs.length)+
+      (list.length?list.map(_renderPersoCard).join(''):'<div class="empty"><p>Aucun athlète dans cette catégorie.</p><p style="font-size:12px">Touchez « + catégorie » sur la carte d\'un athlète pour l\'y ranger.</p></div>');
+    return;
+  }
+
   // Filtre par chip
   const visible=new Set();
   if(persoChip==='all'||persoChip==='fav') favs.forEach(a=>visible.add(a.id));
   if(persoChip==='all'||persoChip==='actifs') actifs.forEach(a=>visible.add(a.id));
   if(persoChip==='all'||persoChip==='inactifs') inactifs.forEach(a=>visible.add(a.id));
+  // En vue « Tous », les actifs rangés dans une catégorie passent dans la section de leur catégorie
+  const catSecs=[];
+  let actifsLibres=actifs;
+  if(persoChip==='all'&&cats.length){
+    cats.forEach(c=>{const l=actifs.filter(a=>PCx.map[a.id]===c.id);if(l.length)catSecs.push({c,l});});
+    actifsLibres=actifs.filter(a=>!PCx.map[a.id]||!cats.some(c=>c.id===PCx.map[a.id]));
+  }
 
-  const sec=(key,lbl,ic,icCls,list)=>{
+  const sec=(key,lbl,ic,icCls,list,col)=>{
     if(!list.length || !list.some(a=>visible.has(a.id))) return '';
     const collapsed=!!persoCollapsed[key];
     const body=collapsed?'':list.filter(a=>visible.has(a.id)).map(_renderPersoCard).join('');
     return `<div class="perso-section">
-      <div class="perso-sec-bar ${collapsed?'collapsed':''} ${key}" onclick="togglePersoSection('${key}')">
+      <div class="perso-sec-bar ${collapsed?'collapsed':''} ${col?'cat':key}" ${col?`style="--c:${escapeHtml(col)}"`:''} onclick="togglePersoSection('${key}')">
         <span class="perso-sec-ic ${icCls}">${ic}</span>
         <span class="perso-sec-lb">${lbl}</span>
         <span class="perso-sec-ct">${list.length}</span>
@@ -271,7 +295,8 @@ function renderPersoAthletes(){
   let html =
     _persoChipsHTML(favs.length,actifs.length,inactifs.length) +
     sec('fav',     'Favoris',          '★', 'fav', favs) +
-    sec('actifs',  'Actifs récents',   '🔥','act', actifs) +
+    catSecs.map(x=>sec('cat-'+x.c.id, escapeHtml(x.c.name), '', 'cat', x.l, x.c.color)).join('') +
+    sec('actifs',  catSecs.length?'Autres actifs récents':'Actifs récents',   '🔥','act', actifsLibres) +
     sec('inactive','Sans séance perso','○', 'oth', inactifs);
 
   if(!favs.length && !actifs.length && !inactifs.length){
@@ -285,6 +310,8 @@ function _persoChipsHTML(nFav,nAct,nIna){
   return `<div class="perso-chips">
     ${c('all','Tous',nFav+nAct+nIna)}
     ${c('fav','★ Favoris',nFav,'fav')}
+    ${window.persoCats?`<span class="perso-chip gear" onclick="persoCatManage()" title="Gérer les catégories de suivi">🏷 Catégories</span>`:''}
+    ${((window.persoCats&&window.persoCats.list)||[]).map(k=>{const n=persoAthletesCache.filter(a=>window.persoCats.map[a.id]===k.id).length;return `<span class="perso-chip cat ${persoChip==='cat:'+k.id?'on':''}" style="--c:${escapeHtml(k.color)}" onclick="setPersoChip('cat:${k.id}')"><i></i>${escapeHtml(k.name)} <span class="n">${n}</span></span>`;}).join('')}
     ${c('actifs','Actifs',nAct)}
     ${c('inactifs','Sans séance',nIna)}
   </div>`;
@@ -293,7 +320,7 @@ function _persoChipsHTML(nFav,nAct,nIna){
 function setPersoChip(chip){
   persoChip=chip;
   try{localStorage.setItem('perso_chip',chip);}catch(e){}
-  if(chip!=='all'){
+  if(chip!=='all'&&!chip.startsWith('cat:')){
     const key = chip==='fav'?'fav':chip==='actifs'?'actifs':'inactive';
     persoCollapsed[key]=false;
     try{localStorage.setItem('perso_collapsed',JSON.stringify(persoCollapsed));}catch(e){}
@@ -352,6 +379,7 @@ function _renderPersoCard(a){
     <div class="perso-meta">
       <div class="perso-name">${escapeHtml(a.full_name||'—')}</div>
       <div class="perso-sub">${sub}</div>
+      ${window.persoCats?window.persoCats.tagHTML(a):''}
     </div>
     ${pill}
     <button class="perso-fav-btn${fav?' on':''}" onclick="togglePersoFavorite('${a.id}',event)" aria-label="${fav?'Retirer des favoris':'Mettre en favori'}">${fav?'★':'☆'}</button>
