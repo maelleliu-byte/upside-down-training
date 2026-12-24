@@ -107,10 +107,16 @@
       var L = (await q).data || [];
       if (L.length) load = { rpe: Math.max.apply(null, L.map(function (x) { return +x.rpe || 0; })), min: sum(L.map(function (x) { return +x.minutes || 0; })) };
     } catch (e) {}
+    var vbt = null;
+    try {
+      var keys = [s.id].concat(s.source_block_id ? [s.source_block_id] : []).map(function (k) { return 's-x' + String(k).replace(/-/g, ''); });
+      var vr = (await sb.from('vbt_journal').select('doc_key,data').eq('user_id', u.id).in('doc_key', keys)).data || [];
+      if (vr[0]) vbt = typeof vr[0].data === 'string' ? JSON.parse(vr[0].data) : vr[0].data;
+    } catch (e) {}
     var prog = '';
     if (!perso && s.programme_id) { try { prog = ((await sb.from('programmes').select('name').eq('id', s.programme_id).maybeSingle()).data || {}).name || ''; } catch (e) {} }
     var sets = null; try { sets = sc && sc[0] && sc[0].sets_data ? (typeof sc[0].sets_data === 'string' ? JSON.parse(sc[0].sets_data) : sc[0].sets_data) : null; } catch (e) {}
-    return { s: s, perso: perso, prog: prog, score: sc && sc[0] ? Object.assign({}, sc[0], { sets: Array.isArray(sets) ? sets : null }) : null, load: load, secs: parseContent(s.content) };
+    return { s: s, perso: perso, prog: prog, vbt: vbt, score: sc && sc[0] ? Object.assign({}, sc[0], { sets: Array.isArray(sets) ? sets : null }) : null, load: load, secs: parseContent(s.content) };
   }
   function titleParts(D) {
     var t = String(D.s.title || ''), wk = (t.match(/\bWEEK\s*(\d+\s*\/\s*\d+)/i) || [])[1];
@@ -130,15 +136,42 @@
   }
   function lvl(sc) { var m = { rx: 'RX', intermediate: 'INTER', scaled: 'SCALED', foundation: 'FOUNDATION' }; return sc && sc.level ? m[sc.level] || '' : ''; }
 
+  /* ---------- VBT : charge + vitesse (Journal VBT de la séance) ---------- */
+  function vbtSets(D) {
+    var out = []; if (!D.vbt || !D.vbt.blocks) return out;
+    D.vbt.blocks.forEach(function (b) { (b.sets || []).forEach(function (st) {
+      var v = (st.v || []).map(Number).filter(function (x) { return x > 0; });
+      if (v.length && +st.load > 0) out.push({ load: +st.load, reps: +st.reps || v.length, v: v, rpe: +st.rpe || 0, vmin: b.vmin, mv: b.mv });
+    }); });
+    return out;
+  }
+  function vbtBlocks(D, S) {
+    var all = [].concat.apply([], S.map(function (x) { return x.v; })), best = Math.max.apply(null, all), mean = avg(all);
+    var top = Math.max.apply(null, S.map(function (x) { return x.load; })), lo = Math.min.apply(null, S.map(function (x) { return x.load; }));
+    var vmin = S[0].vmin, tgt = vmin ? all.filter(function (v) { return v >= vmin; }).length : 0;
+    var B = [{ t: 'hero', v: fr(mean, 2), u: 'M/S', l: 'Vitesse moyenne · ' + all.length + ' reps' }];
+    var st = [{ v: fr(top), u: 'KG', l: 'Charge max' }, { v: fr(best, 2), u: 'M/S', l: 'Meilleure rep' }];
+    if (vmin) st.push({ v: tgt + '/' + all.length, l: 'Reps ≥ ' + fr(vmin, 2) });
+    B.push({ t: 'stats', items: loadStats(D, st) });
+    var base = lo * .7;
+    B.push({ t: 'hbars', title: 'Charge par série', items: S.slice(0, 10).map(function (x, i) { return { k: 'S' + (i + 1), w: (x.load - base) / (top - base || 1), v: x.reps + ' × ' + fr(x.load), sub: 'kg', top: x.load === top }; }) });
+    var vlo = Math.min.apply(null, all) * .8;
+    B.push({ t: 'cols', title: 'Vitesse par rep (m/s)', h: 170, groups: S.slice(0, 10).map(function (x, i) { return { label: 'S' + (i + 1), items: x.v.map(function (v) { return { h: (v - vlo) / (best - vlo || 1), v: fr(v, 2), top: v === best }; }) }; }) });
+    if (S.filter(function (x) { return x.rpe > 0; }).length >= 2) B.push(rpeCols([{ label: '', vals: S.slice(0, 10).map(function (x) { return x.rpe; }) }]));
+    return B;
+  }
+
   /* ---------- récap du score ---------- */
   function rpeCols(groups) { // petit graphique du RPE (teal), une colonne par série / répétition
     return { t: 'cols', title: 'RPE', h: 120, color: '#14A595', groups: groups.map(function (g) { return { label: g.label, items: g.vals.map(function (v) { return { h: v / 10, v: v ? fr(v) : '' }; }) }; }) };
   }
   function recapBlocks(D) {
     var sc = D.score, B = [head(D)];
+    var vb = vbtSets(D);
+    if (vb.length) return B.concat(vbtBlocks(D, vb), [foot(D)]);
     if (!sc) { B.push({ t: 'text', lines: ['Pas encore de score sur cette séance.'], mut: true }); B.push(foot(D)); return B; }
     var S = sc.sets || [];
-    var iv = S.filter(function (x) { return x && x.serie != null && x.value != null; });
+    var iv = S.filter(function (x) { return x && x.value != null && x.kind !== 'str' && !x.label && (x.serie != null || x.unit); }).map(function (x) { return x.serie != null ? x : Object.assign({}, x, { serie: 1 }); });
     var str = S.filter(function (x) { return x && x.kind === 'str' && x.value != null; });
     var parts = S.filter(function (x) { return x && x.label && x.part != null && x.value != null && x.kind !== 'str'; });
     if (iv.length) {
@@ -163,7 +196,7 @@
         }); });
         B.push({ t: 'hbars', title: 'Allure par répétition', items: hb });
       } else {
-        B.push({ t: 'cols', groups: keys.map(function (k) { return { label: keys.length > 1 ? 'Série ' + k : '', items: series[k].map(function (x) { return { h: h(+x.value), v: fmt(+x.value), top: +x.value === (isPace ? mn : mx) }; }) }; }) });
+        B.push({ t: 'cols', groups: keys.map(function (k) { return { label: keys.length > 1 ? 'Série ' + k : '', items: series[k].map(function (x) { return { h: h(+x.value), v: fmt(+x.value), top: mx !== mn && +x.value === (isPace ? mn : mx) }; }) }; }) });
       }
       if (rpes.length >= 2) B.push(rpeCols(keys.map(function (k) { return { label: keys.length > 1 ? 'Série ' + k : '', vals: series[k].map(function (x) { return +x.rpe || 0; }) }; })));
     } else if (str.length) {
@@ -413,18 +446,21 @@
   window.openPartageSeance = open;
 
   /* ---------- bouton sur les cartes séance ---------- */
-  function inject(root) {
-    (root.querySelectorAll ? root : document).querySelectorAll('.session-card[id^="sc-"] .btn-open-scores').forEach(function (b) {
-      if (b.previousElementSibling && b.previousElementSibling.classList.contains('ps-btn')) return;
-      var card = b.closest('.session-card'), sid = card.id.slice(3);
+  function inject() {
+    document.querySelectorAll('.session-card[id^="sc-"]').forEach(function (card) {
+      var last = card.querySelectorAll('.btn-open-scores'); if (!last.length) return;
+      var ex = card.querySelectorAll('.ps-btn');
+      if (ex.length === 1 && ex[0].previousElementSibling === last[last.length - 1]) return;
+      ex.forEach(function (e) { e.remove(); });
+      var sid = card.id.slice(3), anchor = last[last.length - 1];
       var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'ps-btn'; btn.innerHTML = ICON + 'Partager';
       btn.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); open(sid); });
-      b.parentNode.insertBefore(btn, b);
+      anchor.parentNode.insertBefore(btn, anchor.nextSibling);
     });
   }
   function bind() {
-    styles(); inject(document);
-    new MutationObserver(function (ms) { for (var i = 0; i < ms.length; i++) if (ms[i].addedNodes.length) { inject(document); break; } }).observe(document.body, { childList: true, subtree: true });
+    styles(); inject();
+    new MutationObserver(function (ms) { for (var i = 0; i < ms.length; i++) if (ms[i].addedNodes.length) { inject(); break; } }).observe(document.body, { childList: true, subtree: true });
   }
   window.__psTest = { recapBlocks: recapBlocks, seanceBlocks: seanceBlocks, fcBlocks: fcBlocks, parseContent: parseContent, parseFIT: parseFIT, parseXML: parseXML };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind); else bind();
