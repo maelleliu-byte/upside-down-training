@@ -258,7 +258,7 @@
   /* ---------- fichiers de montre ---------- */
   function parseFIT(buf) {
     var dv = new DataView(buf), hs = dv.getUint8(0), size = dv.getUint32(4, true), end = Math.min(buf.byteLength, hs + size), p = hs;
-    var defs = {}, lastTs = 0, recs = [], laps = [];
+    var defs = {}, lastTs = 0, recs = [], laps = [], sess = {};
     function rd(off, sz, le, base) {
       if (sz === 1) { var v = dv.getUint8(off); return v === 0xFF ? null : v; }
       if (sz === 2) { var w = dv.getUint16(off, le); return w === 0xFFFF ? null : w; }
@@ -286,11 +286,14 @@
       if (g === 20) {
         var sg = function (v) { return v == null || v === 0x7FFFFFFF ? null : (v > 0x7FFFFFFF ? v - 0x100000000 : v) * (180 / 2147483648); };
         var alt = o[78] != null ? o[78] / 5 - 500 : (o[2] != null ? o[2] / 5 - 500 : null);
-        recs.push({ t: o[253], hr: o[3], d: o[5] != null ? o[5] / 100 : null, lat: sg(o[0]), lon: sg(o[1]), alt: alt });
+        recs.push({ t: o[253], hr: o[3], d: o[5] != null ? o[5] / 100 : null, lat: sg(o[0]), lon: sg(o[1]), alt: alt, cad: o[4], pw: o[7] != null && o[7] < 4000 ? o[7] : null });
       }
-      else if (g === 19) laps.push({ time: (o[8] != null ? o[8] : o[7]) / 1000, dist: o[9] != null ? o[9] / 100 : null, rest: o[23] === 1, warm: o[23] === 2, cool: o[23] === 3, hasInt: o[23] != null });
+      else if (g === 18 && o[22] != null) sess.ascent = o[22];
+      else if (g === 19) laps.push({ time: (o[8] != null ? o[8] : o[7]) / 1000, dist: o[9] != null ? o[9] / 100 : null, st: o[2], en: o[253], rest: o[23] === 1, warm: o[23] === 2, cool: o[23] === 3, hasInt: o[23] != null });
     }
-    return finish(recs.filter(function (r) { return r.t; }), laps);
+    var out = finish(recs.filter(function (r) { return r.t; }), laps);
+    if (sess.ascent != null) { out.dplus = sess.ascent; out.sum.dplus = sess.ascent; } // D+ calculé par la montre
+    return out;
   }
   function parseXML(text) {
     var doc = new DOMParser().parseFromString(text, 'application/xml'), recs = [], laps = [];
@@ -315,6 +318,10 @@
     if (!recs.length) throw new Error('Aucune donnée lisible dans ce fichier');
     var t0 = recs[0].t, T = recs[recs.length - 1].t - t0, hr = recs.filter(function (r) { return r.hr > 30; }).map(function (r) { return [r.t - t0, r.hr]; });
     laps = laps.filter(function (l) { return l.time > 0; });
+    // tours sans distance (certaines montres) : distance reprise des points enregistrés
+    var dr = recs.filter(function (r) { return r.d != null; });
+    function dAt(t) { var lo = 0, hi = dr.length - 1; if (hi < 0) return null; if (t <= dr[0].t) return dr[0].d; if (t >= dr[hi].t) return dr[hi].d; while (hi - lo > 1) { var m = (lo + hi) >> 1; if (dr[m].t <= t) lo = m; else hi = m; } return dr[lo].d; }
+    laps.forEach(function (l) { if ((l.dist == null || isNaN(l.dist)) && l.st && l.en && dr.length) { var a = dAt(l.st), b = dAt(l.en); if (a != null && b != null) l.dist = Math.max(0, b - a); } });
     if (laps.length > 1 && !laps.some(function (l) { return l.hasInt && l.rest; })) { // pas d'intensité : repos = tours nettement plus lents
       var sp = laps.filter(function (l) { return l.dist > 0; }).map(function (l) { return l.dist / l.time; }).sort(function (a, b) { return a - b; }), med = sp[Math.floor(sp.length / 2)] || 0;
       laps.forEach(function (l) { if (!l.dist || l.dist / l.time < med * .55) l.rest = true; });
@@ -322,7 +329,13 @@
     var dists = recs.map(function (r) { return r.d; }).filter(function (d) { return d != null; });
     var gps = recs.filter(function (r) { return r.lat != null && r.lon != null && Math.abs(r.lat) > .0001; }).map(function (r) { return [r.lat, r.lon]; });
     var hrs = hr.map(function (p) { return p[1]; });
-    return { T: T, hr: hr, laps: laps, dist: dists.length ? dists[dists.length - 1] : null, gps: gps,
+    var alts = recs.filter(function (r) { return r.alt != null && r.alt > -400; }).map(function (r) { return [r.t - t0, r.alt]; });
+    var cads = recs.map(function (r) { return r.cad; }).filter(function (v) { return v > 20 && v < 255; });
+    var pws = recs.map(function (r) { return r.pw; }).filter(function (v) { return v > 0; });
+    var dplus = 0, ref = alts.length ? alts[0][1] : 0; for (var ai = 1; ai < alts.length; ai++) { var dd = alts[ai][1] - ref; if (dd >= 3) { dplus += dd; ref = alts[ai][1]; } else if (dd <= -3) ref = alts[ai][1]; }
+    var kms = []; if (dr.length) { var nxt = 1000, tPrev = dr[0].t; dr.forEach(function (r) { if (r.d >= nxt) { kms.push(r.t - tPrev); tPrev = r.t; nxt += 1000; } }); }
+    return { T: T, hr: hr, laps: laps, dist: dists.length ? dists[dists.length - 1] : null, gps: gps, alt: alts, kms: kms, dplus: Math.round(dplus),
+      cad: cads.length ? Math.round(avg(cads) * (avg(cads) < 120 ? 2 : 1)) : null, pw: pws.length ? Math.round(avg(pws)) : null,
       sum: { dist: dists.length ? Math.round(dists[dists.length - 1]) : null, time: Math.round(T), hrMax: hrs.length ? Math.max.apply(null, hrs) : null, hrAvg: hrs.length ? Math.round(avg(hrs)) : null, laps: laps.length, run: laps.filter(function (l) { return !l.rest; }).length, gps: gps.length > 10 } };
   }
   function fcBlocks(D, W) {
@@ -333,6 +346,7 @@
       for (var i = 0; i < W.hr.length; i += step) { var sl = W.hr.slice(Math.max(0, i - step), i + step + 1).map(function (p) { return p[1]; }); pts.push([W.hr[i][0] / (W.T || 1), (avg(sl) - lo) / (hi - lo)]); }
       B.push({ t: 'line', pts: pts, l: 'Fréquence cardiaque', r: Math.round(W.T / 60) + ' min' });
     }
+    if (!isIntervals(D, W)) { var kb = kmBlock(W); if (kb) { B.push(kb); B.push(foot(D)); return B; } }
     var mid = run.slice(), wu = null, cd = null;
     if (mid.length > 3 && (mid[0].warm || mid[0].dist > 1500)) wu = mid.shift();
     if (mid.length > 2 && (mid[mid.length - 1].cool || mid[mid.length - 1].dist > 1500)) cd = mid.pop();
@@ -385,9 +399,31 @@
     if (hrv.length) st.push({ v: String(Math.round(Math.max.apply(null, hrv))), l: 'FC max' });
     return { t: 'stats', items: st };
   }
+  function altBlock(W) {
+    var a = W.alt; if (!a || a.length < 10) return null;
+    var v = a.map(function (p) { return p[1]; }), lo = Math.min.apply(null, v), hi = Math.max.apply(null, v), rng = Math.max(hi - lo, 15), step = Math.max(1, Math.floor(a.length / 450)), pts = [];
+    for (var i = 0; i < a.length; i += step) pts.push([a[i][0] / (W.T || 1), (a[i][1] - lo) / rng * .9 + .05]);
+    return { t: 'line', pts: pts, h: 160, l: 'Altitude', r: 'D+ ' + (W.dplus || 0) + ' m' };
+  }
+  function extraStats(W) {
+    var st = [];
+    if (W.dplus) st.push({ v: String(W.dplus), u: 'M', l: 'D+' });
+    if (W.cad) st.push({ v: String(W.cad), u: 'PPM', l: 'Cadence moy.' });
+    if (W.pw) st.push({ v: String(W.pw), u: 'W', l: 'Puissance moy.' });
+    return st.length ? { t: 'stats', items: st } : null;
+  }
+  function kmBlock(W) { // splits par km (sorties continues)
+    var k = W.kms || []; if (k.length < 2) return null;
+    var mn = Math.min.apply(null, k);
+    return { t: 'hbars', title: 'Allure par kilomètre', items: k.slice(0, 15).map(function (s, i) { return { k: String(i + 1), w: Math.max(.2, 1 - (s - mn) / mn * 2.5), v: mmss(s), sub: '/km', top: s === mn }; }) };
+  }
+  function isIntervals(D, W) { return (W.laps.filter(function (l) { return !l.rest; }).length > 3) || (D.score && D.score.sets && D.score.sets.some(function (x) { return x && x.serie != null; })); }
   function traceBlocks(D, W) {
     var B = [head(D), fileStats(W)];
     if (W.gps && W.gps.length > 10) B.push(routeBlock(W));
+    var al = altBlock(W); if (al) B.push(al);
+    var ex = extraStats(W); if (ex) B.push(ex);
+    if (!isIntervals(D, W)) { var km = kmBlock(W); if (km) B.push(km); }
     B.push(foot(D)); return B;
   }
   function fcRecapBlocks(D, W) { // courbe FC du fichier + graphiques du score (allures / watts / RPE)

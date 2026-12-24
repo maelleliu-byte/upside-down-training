@@ -317,7 +317,7 @@
         });
         y += g_lbl(gs) ? 40 : 6;
       } else if (b.t === "line") {
-        var gh = 300, gw = W - 2 * P; y += 50;
+        var gh = b.h || 300, gw = W - 2 * P; y += 50;
         if (!measure && b.pts && b.pts.length > 1) {
           ctx.save(); sh(true); ctx.strokeStyle = ST.ink; ctx.lineWidth = 6; ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.beginPath();
           b.pts.forEach(function (p, i) { var px = P + p[0] * gw, py = y + gh - p[1] * gh; if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); });
