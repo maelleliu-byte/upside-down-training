@@ -456,11 +456,12 @@
       '.ps-prev img{max-width:100%;max-height:58vh;display:block}' +
       '.ps-file{display:flex;align-items:center;gap:10px;margin:12px 0 4px;font-size:12.5px;color:var(--muted);line-height:1.4}' +
       '.ps-file label{flex:0 0 auto;border:1px dashed var(--border2);border-radius:10px;padding:9px 12px;color:var(--text);font-weight:600;cursor:pointer}' +
+      '.ps-acts{display:flex;gap:8px;margin-top:12px}.ps-acts .ps-go{margin-top:0}.ps-acts .ps-go:first-child{flex:2}.ps-acts .ps-alt{flex:1;background:var(--dark);border:1px solid var(--border2);color:var(--text)}' +
       '.ps-go{width:100%;margin-top:12px;background:#14A595;border:0;border-radius:12px;color:#fff;font:700 14px/1 inherit;font-family:inherit;padding:14px;cursor:pointer}' +
       '.ps-coach{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:10px;padding:9px 10px;border:1px solid color-mix(in srgb,#14A595 45%,var(--border2));border-radius:10px;font-size:12.5px}' +
       '.ps-cl{font-weight:700;color:#14A595;font-size:11px;letter-spacing:.06em;text-transform:uppercase}.ps-cv{flex:1;min-width:140px}' +
       '.ps-ca{display:flex;gap:6px}.ps-ca button{background:var(--dark);border:1px solid var(--border2);border-radius:8px;color:var(--text);font:600 12px/1 inherit;font-family:inherit;padding:7px 9px;cursor:pointer}' +
-      '.ps-hint{font-size:11.5px;color:var(--muted);margin-top:8px;line-height:1.45;text-align:center}';
+      '.ps-hint{font-size:11.5px;color:var(--muted);margin-top:10px;line-height:1.5;text-align:left}.ps-hint b{color:var(--text)}';
     document.head.appendChild(st);
   }
   var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>';
@@ -491,6 +492,29 @@
       var c = await window.udtZonesExport.stickerCanvas({ blocks: blocksFor(STATE.cur), accent: STATE.color });
       STATE.canvas = c; box.innerHTML = ''; var img = new Image(); img.src = c.toDataURL('image/png'); box.appendChild(img);
     } catch (e) { box.innerHTML = '<span style="color:#ddd;font-size:12px">' + esc(e.message || e) + '</span>'; }
+  }
+  function blobNow() {
+    return new Promise(function (res) {
+      if (STATE.canvas) STATE.canvas.toBlob(function (b) { res(b); }, 'image/png');
+      else window.udtZonesExport.stickerCanvas({ blocks: blocksFor(STATE.cur), accent: STATE.color }).then(function (c) { c.toBlob(function (b) { res(b); }, 'image/png'); });
+    });
+  }
+  function slugName() { return fileName().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.png'; }
+  async function act(kind, btn) {
+    var b = await blobNow(); if (!b) { toast('Image non prête, réessaie'); return; }
+    var name = slugName();
+    if (kind === 'save') {
+      var url = URL.createObjectURL(b), a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 4000);
+      toast('Image enregistrée dans Téléchargements');
+    } else if (kind === 'copy') {
+      try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': b })]); toast('Image copiée : colle-la dans ta story'); }
+      catch (e) { toast('Copie impossible sur ce téléphone : utilise Enregistrer'); }
+    } else {
+      var f = null; try { f = new File([b], name, { type: 'image/png' }); } catch (e) {}
+      if (f && navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f], title: name }).catch(function () {});
+      else act('save', btn);
+    }
   }
   function renderPanel() {
     var ov = document.getElementById('ps-ov'); if (!ov) return;
@@ -536,13 +560,14 @@
     ov.innerHTML = '<div class="ps-sh"><div class="ps-top"><b>PARTAGER MA SÉANCE</b><button type="button" class="ps-x" aria-label="Fermer">×</button></div>' +
       '<div class="ps-tabs"></div><div class="ps-colors"></div><div class="ps-prev" id="ps-prev"><span style="color:#ddd;font-size:12px">Chargement…</span></div>' +
       '<div class="ps-file"><label>Fichier .fit<input type="file" accept=".fit,application/octet-stream" hidden></label><span id="ps-fs">Ajoute le fichier <b>.fit</b> exporté de ta montre (Garmin, Coros, Suunto, Polar…) : courbe de FC, intervalles sans les repos et tracé. Un .gpx ne contient pas les intervalles.</span></div>' +
-      '<button type="button" class="ps-go">Partager l’image</button><div class="ps-hint">Image sans fond : pose-la sur ta photo ou ta vidéo en story.</div></div>';
+      '<div class="ps-acts"><button type="button" class="ps-go" data-act="save">Enregistrer l’image</button><button type="button" class="ps-go ps-alt" data-act="share">Partager</button><button type="button" class="ps-go ps-alt" data-act="copy">Copier</button></div>' +
+      '<div class="ps-hint"><b>Pour la story Instagram</b> : enregistre l’image, puis dans ta story touche l’icône autocollant → <b>Photo</b> → choisis l’album <b>Téléchargements</b> (Download) si elle n’est pas dans les récents. Tu peux aussi <b>Copier</b> puis appuyer longuement dans la story → <b>Coller</b>. Sur l’aperçu, un appui long → « Télécharger l’image » marche aussi.</div></div>';
     document.body.appendChild(ov);
     ov.addEventListener('click', function (e) {
       if (e.target === ov || e.target.closest('.ps-x')) { ov.remove(); STATE = null; return; }
       var tb = e.target.closest('.ps-tab'); if (tb) { STATE.cur = tb.getAttribute('data-ps'); renderPanel(); return; }
       var dt = e.target.closest('.ps-dot'); if (dt) { STATE.color = dt.getAttribute('data-psc'); try { localStorage.setItem('udt_share_color', STATE.color); } catch (er) {} renderPanel(); return; }
-      if (e.target.closest('.ps-go')) { if (STATE && STATE.D) window.udtZonesExport.sticker({ blocks: blocksFor(STATE.cur), file: fileName(), accent: STATE.color }); }
+      var go = e.target.closest('.ps-go'); if (go && STATE && STATE.D) act(go.getAttribute('data-act'), go);
     });
     ov.querySelector('input[type=file]').addEventListener('change', async function (e) {
       var f = e.target.files && e.target.files[0]; if (!f) return;
