@@ -91,8 +91,9 @@
   }
 
   /* ---------- données ---------- */
-  async function loadData(sid) {
-    var u = me(); if (!u) throw new Error('Connecte-toi pour partager');
+  async function loadData(sid, aid) {
+    var u0 = me(); if (!u0) throw new Error('Connecte-toi pour partager');
+    var u = { id: aid || u0.id };
     var s = null, perso = true;
     var r = await sb.from('personal_sessions').select('id,date,title,type,score_type,content,source_block_id,athlete_id').eq('id', sid).maybeSingle();
     s = r.data;
@@ -282,7 +283,11 @@
       }
     }
     function take(g, o) {
-      if (g === 20) recs.push({ t: o[253], hr: o[3], d: o[5] != null ? o[5] / 100 : null });
+      if (g === 20) {
+        var sg = function (v) { return v == null || v === 0x7FFFFFFF ? null : (v > 0x7FFFFFFF ? v - 0x100000000 : v) * (180 / 2147483648); };
+        var alt = o[78] != null ? o[78] / 5 - 500 : (o[2] != null ? o[2] / 5 - 500 : null);
+        recs.push({ t: o[253], hr: o[3], d: o[5] != null ? o[5] / 100 : null, lat: sg(o[0]), lon: sg(o[1]), alt: alt });
+      }
       else if (g === 19) laps.push({ time: (o[8] != null ? o[8] : o[7]) / 1000, dist: o[9] != null ? o[9] / 100 : null, rest: o[23] === 1, warm: o[23] === 2, cool: o[23] === 3, hasInt: o[23] != null });
     }
     return finish(recs.filter(function (r) { return r.t; }), laps);
@@ -301,7 +306,7 @@
         var lat = +pt.getAttribute('lat'), lon = +pt.getAttribute('lon'), hr = null;
         Array.prototype.forEach.call(pt.getElementsByTagName('*'), function (e) { if (/(^|:)hr$/i.test(e.localName || e.nodeName) || /heartrate/i.test(e.localName || '')) hr = +e.textContent; });
         if (prev) { var R = 6371000, dl = (lat - prev[0]) * Math.PI / 180, dn = (lon - prev[1]) * Math.PI / 180, a = Math.sin(dl / 2) * Math.sin(dl / 2) + Math.cos(prev[0] * Math.PI / 180) * Math.cos(lat * Math.PI / 180) * Math.sin(dn / 2) * Math.sin(dn / 2); dist += 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)); }
-        prev = [lat, lon]; recs.push({ t: Date.parse(first(pt, 'time')) / 1000, hr: hr, d: dist });
+        prev = [lat, lon]; recs.push({ t: Date.parse(first(pt, 'time')) / 1000, hr: hr, d: dist, lat: lat, lon: lon });
       });
     }
     return finish(recs.filter(function (r) { return r.t; }), laps);
@@ -315,17 +320,14 @@
       laps.forEach(function (l) { if (!l.dist || l.dist / l.time < med * .55) l.rest = true; });
     }
     var dists = recs.map(function (r) { return r.d; }).filter(function (d) { return d != null; });
-    return { T: T, hr: hr, laps: laps, dist: dists.length ? dists[dists.length - 1] : null };
+    var gps = recs.filter(function (r) { return r.lat != null && r.lon != null && Math.abs(r.lat) > .0001; }).map(function (r) { return [r.lat, r.lon]; });
+    var hrs = hr.map(function (p) { return p[1]; });
+    return { T: T, hr: hr, laps: laps, dist: dists.length ? dists[dists.length - 1] : null, gps: gps,
+      sum: { dist: dists.length ? Math.round(dists[dists.length - 1]) : null, time: Math.round(T), hrMax: hrs.length ? Math.max.apply(null, hrs) : null, hrAvg: hrs.length ? Math.round(avg(hrs)) : null, laps: laps.length, run: laps.filter(function (l) { return !l.rest; }).length, gps: gps.length > 10 } };
   }
   function fcBlocks(D, W) {
     var B = [head(D)], run = W.laps.filter(function (l) { return !l.rest; }), hrv = W.hr.map(function (p) { return p[1]; });
-    var dist = run.length ? sum(run.map(function (l) { return l.dist || 0; })) : (W.dist || 0), time = run.length ? sum(run.map(function (l) { return l.time; })) : W.T;
-    var st = [];
-    if (dist) st.push({ v: fr(dist / 1000, 1), u: 'KM', l: run.length ? 'Couru' : 'Distance' });
-    st.push({ v: mmss(time), l: 'Temps' });
-    if (dist) st.push({ v: mmss(time / (dist / 1000)), u: '/KM', l: 'Allure moy.' });
-    if (hrv.length) st.push({ v: String(Math.round(Math.max.apply(null, hrv))), l: 'FC max' });
-    B.push({ t: 'stats', items: st });
+    B.push(fileStats(W));
     if (hrv.length > 5) {
       var lo = Math.min.apply(null, hrv) - 5, hi = Math.max.apply(null, hrv) + 5, step = Math.max(1, Math.floor(W.hr.length / 450)), pts = [];
       for (var i = 0; i < W.hr.length; i += step) { var sl = W.hr.slice(Math.max(0, i - step), i + step + 1).map(function (p) { return p[1]; }); pts.push([W.hr[i][0] / (W.T || 1), (avg(sl) - lo) / (hi - lo)]); }
@@ -364,6 +366,37 @@
     return B;
   }
 
+  function routeBlock(W) {
+    var g = W.gps, step = Math.max(1, Math.floor(g.length / 700)), pts = [];
+    var lat0 = avg(g.map(function (p) { return p[0]; })), k = Math.cos(lat0 * Math.PI / 180);
+    var xs = g.map(function (p) { return p[1] * k; }), ys = g.map(function (p) { return -p[0]; });
+    var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys), span = Math.max(x1 - x0, y1 - y0) || 1;
+    var wx = (x1 - x0) / span, wy = (y1 - y0) / span, s = 1 / Math.max(wx, .0001);
+    for (var i = 0; i < g.length; i += step) pts.push([(xs[i] - x0) / span * s, (ys[i] - y0) / span * s]);
+    pts.push([(xs[g.length - 1] - x0) / span * s, (ys[g.length - 1] - y0) / span * s]);
+    return { t: 'route', pts: pts, ratio: wy / Math.max(wx, .0001) };
+  }
+  function fileStats(W) {
+    var run = W.laps.filter(function (l) { return !l.rest; }), hrv = W.hr.map(function (p) { return p[1]; });
+    var dist = run.length > 1 ? sum(run.map(function (l) { return l.dist || 0; })) : (W.dist || 0), time = run.length > 1 ? sum(run.map(function (l) { return l.time; })) : W.T, st = [];
+    if (dist) st.push({ v: fr(dist / 1000, 1), u: 'KM', l: run.length > 1 ? 'Couru' : 'Distance' });
+    st.push({ v: mmss(time), l: 'Temps' });
+    if (dist) st.push({ v: mmss(time / (dist / 1000)), u: '/KM', l: 'Allure moy.' });
+    if (hrv.length) st.push({ v: String(Math.round(Math.max.apply(null, hrv))), l: 'FC max' });
+    return { t: 'stats', items: st };
+  }
+  function traceBlocks(D, W) {
+    var B = [head(D), fileStats(W)];
+    if (W.gps && W.gps.length > 10) B.push(routeBlock(W));
+    B.push(foot(D)); return B;
+  }
+  function fcRecapBlocks(D, W) { // courbe FC du fichier + graphiques du score (allures / watts / RPE)
+    var f = fcBlocks(D, W), line = f.filter(function (b) { return b.t === 'line'; });
+    var r = recapBlocks(D).filter(function (b) { return b.t === 'hbars' || b.t === 'cols' || b.t === 'rows'; });
+    if (!r.length) r = f.filter(function (b) { return b.t === 'hbars' || b.t === 'text'; });
+    return [head(D), fileStats(W)].concat(line, r, [foot(D)]);
+  }
+
   /* ---------- panneau ---------- */
   var STATE = null;
   function styles() {
@@ -383,6 +416,9 @@
       '.ps-file{display:flex;align-items:center;gap:10px;margin:12px 0 4px;font-size:12.5px;color:var(--muted);line-height:1.4}' +
       '.ps-file label{flex:0 0 auto;border:1px dashed var(--border2);border-radius:10px;padding:9px 12px;color:var(--text);font-weight:600;cursor:pointer}' +
       '.ps-go{width:100%;margin-top:12px;background:#14A595;border:0;border-radius:12px;color:#fff;font:700 14px/1 inherit;font-family:inherit;padding:14px;cursor:pointer}' +
+      '.ps-coach{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:10px;padding:9px 10px;border:1px solid color-mix(in srgb,#14A595 45%,var(--border2));border-radius:10px;font-size:12.5px}' +
+      '.ps-cl{font-weight:700;color:#14A595;font-size:11px;letter-spacing:.06em;text-transform:uppercase}.ps-cv{flex:1;min-width:140px}' +
+      '.ps-ca{display:flex;gap:6px}.ps-ca button{background:var(--dark);border:1px solid var(--border2);border-radius:8px;color:var(--text);font:600 12px/1 inherit;font-family:inherit;padding:7px 9px;cursor:pointer}' +
       '.ps-hint{font-size:11.5px;color:var(--muted);margin-top:8px;line-height:1.45;text-align:center}';
     document.head.appendChild(st);
   }
@@ -390,12 +426,18 @@
 
   function options() {
     var o = [{ id: 'recap', l: 'Récap' }, { id: 'seance', l: 'Séance' }, { id: 'mix', l: 'Séance + score' }];
-    if (STATE.watch) o.unshift({ id: 'fc', l: 'Courbe FC' });
+    if (STATE.watch) {
+      var w = [{ id: 'fc', l: 'Courbe FC' }, { id: 'fcrecap', l: 'Courbe + récap' }];
+      if (STATE.watch.gps && STATE.watch.gps.length > 10) w.push({ id: 'trace', l: 'Tracé' });
+      o = w.concat(o);
+    }
     return o;
   }
   function blocksFor(id) {
     var D = STATE.D;
     if (id === 'fc' && STATE.watch) return fcBlocks(D, STATE.watch);
+    if (id === 'fcrecap' && STATE.watch) return fcRecapBlocks(D, STATE.watch);
+    if (id === 'trace' && STATE.watch) return traceBlocks(D, STATE.watch);
     if (id === 'seance') return seanceBlocks(D, false);
     if (id === 'mix') return seanceBlocks(D, true);
     return recapBlocks(D);
@@ -414,13 +456,44 @@
     ov.querySelector('.ps-tabs').innerHTML = options().map(function (o) { return '<button type="button" class="ps-tab' + (o.id === STATE.cur ? ' on' : '') + '" data-ps="' + o.id + '">' + esc(o.l) + '</button>'; }).join('');
     preview();
   }
-  async function open(sid) {
+  function describe(name, W) {
+    var nR = W.laps.filter(function (l) { return !l.rest; }).length;
+    return name + ' : ' + Math.round(W.T / 60) + ' min' + (W.hr.length ? ', FC ok' : ', pas de FC') + (nR > 1 ? ', ' + nR + ' tours de course (repos retirés)' : '') + (W.gps && W.gps.length > 10 ? ', tracé GPS' : '') + '.';
+  }
+  async function saveFit(sid, name, buf, W) {
+    try {
+      var u = me(), path = u.id + '/' + sid + '.fit';
+      var up = await sb.storage.from('activity-files').upload(path, new Blob([buf], { type: 'application/octet-stream' }), { upsert: true, contentType: 'application/octet-stream' });
+      if (up.error) throw up.error;
+      var r = await sb.from('activity_files').upsert({ athlete_id: u.id, session_id: sid, file_path: path, file_name: name, summary: W.sum, updated_at: new Date().toISOString() }, { onConflict: 'athlete_id,session_id' });
+      if (r.error) throw r.error;
+      CACHE[u.id + ':' + sid] = { file_path: path, file_name: name, summary: W.sum };
+      return true;
+    } catch (e) { console.warn('saveFit', e); toast('Fichier non enregistré : ' + (e.message || e)); return false; }
+  }
+  async function loadFit(sid, aid, src) {
+    try {
+      var ids = [sid].concat(src ? [src] : []);
+      var r = (await sb.from('activity_files').select('file_path,file_name,summary,session_id').eq('athlete_id', aid).in('session_id', ids).limit(1)).data;
+      if (!r || !r[0]) return null;
+      var dl = await sb.storage.from('activity-files').download(r[0].file_path);
+      if (dl.error || !dl.data) return null;
+      return { name: r[0].file_name || 'activité.fit', W: parseFIT(await dl.data.arrayBuffer()) };
+    } catch (e) { console.warn('loadFit', e); return null; }
+  }
+  async function downloadFit(path, name) {
+    var r = await sb.storage.from('activity-files').createSignedUrl(path, 300, { download: name || true });
+    if (r.error) { toast('❌ ' + r.error.message); return; }
+    var a = document.createElement('a'); a.href = r.data.signedUrl; a.download = name || 'activite.fit'; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 1000);
+  }
+  var CACHE = {};
+  async function open(sid, aid) {
     styles();
     if (!window.udtZonesExport || !window.udtZonesExport.stickerCanvas) { toast('Export indisponible, recharge l’app'); return; }
     var ov = document.createElement('div'); ov.id = 'ps-ov';
     ov.innerHTML = '<div class="ps-sh"><div class="ps-top"><b>PARTAGER MA SÉANCE</b><button type="button" class="ps-x" aria-label="Fermer">×</button></div>' +
       '<div class="ps-tabs"></div><div class="ps-prev" id="ps-prev"><span style="color:#ddd;font-size:12px">Chargement…</span></div>' +
-      '<div class="ps-file"><label>Fichier de montre<input type="file" accept=".fit,.gpx,.tcx,application/octet-stream,application/gpx+xml" hidden></label><span id="ps-fs">Ajoute le .fit, .gpx ou .tcx de ta séance (Garmin, Coros, Suunto, Polar…) pour la courbe de FC et tes intervalles sans les repos.</span></div>' +
+      '<div class="ps-file"><label>Fichier .fit<input type="file" accept=".fit,application/octet-stream" hidden></label><span id="ps-fs">Ajoute le fichier <b>.fit</b> exporté de ta montre (Garmin, Coros, Suunto, Polar…) : courbe de FC, intervalles sans les repos et tracé. Un .gpx ne contient pas les intervalles.</span></div>' +
       '<button type="button" class="ps-go">Partager l’image</button><div class="ps-hint">Image sans fond : pose-la sur ta photo ou ta vidéo en story.</div></div>';
     document.body.appendChild(ov);
     ov.addEventListener('click', function (e) {
@@ -432,15 +505,27 @@
       var f = e.target.files && e.target.files[0]; if (!f) return;
       var lab = document.getElementById('ps-fs'); lab.textContent = 'Lecture de ' + f.name + '…';
       try {
-        var W = /\.fit$/i.test(f.name) ? parseFIT(await f.arrayBuffer()) : parseXML(await f.text());
-        STATE.watch = W; STATE.cur = 'fc';
-        var nR = W.laps.filter(function (l) { return !l.rest; }).length;
-        lab.textContent = f.name + ' : ' + Math.round(W.T / 60) + ' min' + (W.hr.length ? ', FC ok' : ', pas de FC dans le fichier') + (nR > 1 ? ', ' + nR + ' tours de course (repos retirés)' : '') + '.';
+        if (!/\.fit$/i.test(f.name)) throw new Error('il faut le fichier .fit exporté de la montre');
+        var buf = await f.arrayBuffer(), W = parseFIT(buf);
+        STATE.watch = W; STATE.cur = 'fcrecap';
+        lab.textContent = describe(f.name, W);
         renderPanel();
+        if (STATE.own) {
+          var ok = await saveFit(STATE.sid, f.name, buf, W);
+          lab.textContent = describe(f.name, W) + (ok ? ' Enregistré avec ta séance : ton coach y a accès.' : ' (non enregistré)');
+        }
       } catch (err) { lab.textContent = 'Fichier illisible : ' + (err.message || err); }
     });
-    STATE = { sid: sid, cur: 'recap', D: null, watch: null };
-    try { STATE.D = await loadData(sid); renderPanel(); }
+    var u = me();
+    STATE = { sid: sid, aid: aid || (u && u.id), own: !aid || (u && aid === u.id), cur: 'recap', D: null, watch: null };
+    if (!STATE.own) { var fl = ov.querySelector('.ps-file label'); if (fl) fl.style.display = 'none'; }
+    try {
+      STATE.D = await loadData(sid, STATE.aid);
+      var st = await loadFit(sid, STATE.aid, STATE.D.s.source_block_id);
+      if (st) { STATE.watch = st.W; STATE.cur = 'fcrecap'; document.getElementById('ps-fs').textContent = describe(st.name, st.W) + (STATE.own ? ' Déjà enregistré avec ta séance.' : ''); }
+      else if (!STATE.own) document.getElementById('ps-fs').textContent = 'Pas de fichier de montre sur cette séance.';
+      renderPanel();
+    }
     catch (e) { var b = document.getElementById('ps-prev'); if (b) b.innerHTML = '<span style="color:#ddd;font-size:12px">' + esc(e.message || e) + '</span>'; }
   }
   window.openPartageSeance = open;
@@ -458,10 +543,48 @@
       anchor.parentNode.insertBefore(btn, anchor.nextSibling);
     });
   }
+  /* ---------- côté coach : fichier .fit visible dans le retour de séance de l'athlète ---------- */
+  function viewed() { return (typeof currentPersoAthlete !== 'undefined' && currentPersoAthlete) ? currentPersoAthlete : (window.currentPersoAthlete || null); }
+  function coachBind() {
+    var origLoad = window.loadPersoRetours;
+    if (typeof origLoad === 'function' && !origLoad.__ps) {
+      window.loadPersoRetours = async function () {
+        var r = await origLoad.apply(this, arguments);
+        try {
+          var a = viewed(), u = me();
+          if (a && u && a.id !== u.id) {
+            var q = (await sb.from('activity_files').select('session_id,file_path,file_name,summary').eq('athlete_id', a.id).order('updated_at', { ascending: false }).limit(300)).data || [];
+            q.forEach(function (x) { CACHE[a.id + ':' + x.session_id] = x; });
+          }
+        } catch (e) {}
+        return r;
+      };
+      window.loadPersoRetours.__ps = true;
+    }
+    var origBlock = window.persoRetourBlock;
+    if (typeof origBlock === 'function' && !origBlock.__ps) {
+      window.persoRetourBlock = function (sid) {
+        var html = origBlock.apply(this, arguments), a = viewed(), u = me();
+        if (!a || !u || a.id === u.id) return html;
+        var f = CACHE[a.id + ':' + sid]; if (!f) return html;
+        var m = f.summary || {}, bits = [];
+        if (m.dist) bits.push(fr(m.dist / 1000, 1) + ' km'); if (m.time) bits.push(mmss(m.time)); if (m.hrMax) bits.push('FC max ' + m.hrMax); if (m.run > 1) bits.push(m.run + ' intervalles');
+        var box = '<div class="ps-coach"><span class="ps-cl">Fichier de montre</span><span class="ps-cv">' + esc(bits.join(' · ') || f.file_name || '.fit') + '</span>' +
+          '<span class="ps-ca"><button type="button" data-psv="' + esc(sid) + '">Voir la courbe</button><button type="button" data-psd="' + esc(f.file_path) + '" data-psn="' + esc(f.file_name || '') + '">Télécharger</button></span></div>';
+        var i = html.lastIndexOf('</div>');
+        return i < 0 ? html + box : html.slice(0, i) + box + html.slice(i);
+      };
+      window.persoRetourBlock.__ps = true;
+    }
+  }
+  document.addEventListener('click', function (e) {
+    var v = e.target.closest && e.target.closest('[data-psv]'); if (v) { e.preventDefault(); e.stopPropagation(); var a = viewed(); open(v.getAttribute('data-psv'), a && a.id); return; }
+    var d = e.target.closest && e.target.closest('[data-psd]'); if (d) { e.preventDefault(); e.stopPropagation(); downloadFit(d.getAttribute('data-psd'), d.getAttribute('data-psn')); }
+  }, true);
   function bind() {
-    styles(); inject();
+    styles(); inject(); coachBind();
     new MutationObserver(function (ms) { for (var i = 0; i < ms.length; i++) if (ms[i].addedNodes.length) { inject(); break; } }).observe(document.body, { childList: true, subtree: true });
   }
-  window.__psTest = { recapBlocks: recapBlocks, seanceBlocks: seanceBlocks, fcBlocks: fcBlocks, parseContent: parseContent, parseFIT: parseFIT, parseXML: parseXML };
+  window.__psTest = { fcRecapBlocks: fcRecapBlocks, traceBlocks: traceBlocks, recapBlocks: recapBlocks, seanceBlocks: seanceBlocks, fcBlocks: fcBlocks, parseContent: parseContent, parseFIT: parseFIT, parseXML: parseXML };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind); else bind();
 })();

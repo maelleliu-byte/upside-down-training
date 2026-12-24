@@ -327,6 +327,20 @@
         t(String(b.l || "").toUpperCase(), P, y, "700 22px " + SGF, ST.mut, "left", "4px");
         t(String(b.r || "").toUpperCase(), W - P, y, "700 22px " + SGF, ST.mut, "right", "4px");
         y += 6;
+      } else if (b.t === "route") {
+        // tracé GPS : pts déjà projetés en [0..1] (x) et [0..ratio] (y), départ teal, arrivée crème
+        var pts = b.pts || [], rw = W - 2 * P, ratio = b.ratio || 1, rh = Math.min(620, rw * ratio), sc = Math.min(rw, rh / ratio), ox = (W - sc) / 2;
+        y += 50;
+        if (!measure && pts.length > 1) {
+          ctx.save(); sh(true); ctx.strokeStyle = ST.ink; ctx.lineWidth = 8; ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.beginPath();
+          pts.forEach(function (p, i) { var px = ox + p[0] * sc, py = y + p[1] * sc; if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); });
+          ctx.stroke();
+          var a0 = pts[0], a1 = pts[pts.length - 1];
+          ctx.fillStyle = ST.teal; ctx.beginPath(); ctx.arc(ox + a0[0] * sc, y + a0[1] * sc, 14, 0, 7); ctx.fill();
+          ctx.fillStyle = ST.ink; ctx.beginPath(); ctx.arc(ox + a1[0] * sc, y + a1[1] * sc, 11, 0, 7); ctx.fill();
+          ctx.restore();
+        }
+        y += ratio * sc + 10;
       } else if (b.t === "rows") {
         y += 30;
         (b.items || []).forEach(function (r) {
