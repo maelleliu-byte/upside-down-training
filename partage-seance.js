@@ -164,7 +164,7 @@
 
   /* ---------- récap du score ---------- */
   function rpeCols(groups) { // petit graphique du RPE (teal), une colonne par série / répétition
-    return { t: 'cols', title: 'RPE', h: 120, color: '#14A595', groups: groups.map(function (g) { return { label: g.label, items: g.vals.map(function (v) { return { h: v / 10, v: v ? fr(v) : '' }; }) }; }) };
+    return { t: 'cols', title: 'RPE', h: 120, color: 'accent', groups: groups.map(function (g) { return { label: g.label, items: g.vals.map(function (v) { return { h: v / 10, v: v ? fr(v) : '' }; }) }; }) };
   }
   function recapBlocks(D) {
     var sc = D.score, B = [head(D)];
@@ -435,6 +435,9 @@
 
   /* ---------- panneau ---------- */
   var STATE = null;
+  // couleurs d'accent proposées (teal UDT par défaut, puis les couleurs de l'app)
+  var COLORS = [['#14A595', 'Teal'], ['#f472b6', 'Rose'], ['#e8ff47', 'Jaune'], ['#fbbf24', 'Ambre'], ['#4ade80', 'Vert'], ['#47c8ff', 'Bleu'], ['#c084fc', 'Violet'], ['#ff7a45', 'Orange'], ['#f87171', 'Rouge'], ['#F6F4E8', 'Crème']];
+  function savedColor() { try { var c = localStorage.getItem('udt_share_color'); if (c && COLORS.some(function (x) { return x[0] === c; })) return c; } catch (e) {} return COLORS[0][0]; }
   function styles() {
     if (document.getElementById('ps-styles')) return;
     var st = document.createElement('style'); st.id = 'ps-styles';
@@ -447,6 +450,8 @@
       '.ps-x{background:none;border:0;color:var(--muted);font-size:24px;cursor:pointer;line-height:1}' +
       '.ps-tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px}.ps-tab{flex:0 0 auto;border:1px solid var(--border2);background:var(--dark);color:var(--text);border-radius:999px;padding:8px 13px;font:600 12.5px/1 inherit;font-family:inherit;cursor:pointer}' +
       '.ps-tab.on{background:#14A595;border-color:#14A595;color:#fff}' +
+      '.ps-colors{display:flex;gap:9px;flex-wrap:wrap;margin:-2px 0 12px}.ps-dot{width:26px;height:26px;border-radius:50%;border:2px solid transparent;box-shadow:0 0 0 1px var(--border2);cursor:pointer;padding:0}' +
+      '.ps-dot.on{border-color:var(--text);box-shadow:0 0 0 2px var(--card,#161616),0 0 0 4px var(--text)}' +
       '.ps-prev{border-radius:14px;overflow:hidden;background:radial-gradient(circle at 45% 35%,#8a8478,#3b3a37 70%,#1c1c1b);display:flex;justify-content:center;align-items:center;min-height:300px;padding:14px}' +
       '.ps-prev img{max-width:100%;max-height:58vh;display:block}' +
       '.ps-file{display:flex;align-items:center;gap:10px;margin:12px 0 4px;font-size:12.5px;color:var(--muted);line-height:1.4}' +
@@ -483,12 +488,13 @@
     var box = document.getElementById('ps-prev'); if (!box) return;
     box.innerHTML = '<span style="color:#ddd;font-size:12px">Préparation…</span>';
     try {
-      var c = await window.udtZonesExport.stickerCanvas({ blocks: blocksFor(STATE.cur) });
+      var c = await window.udtZonesExport.stickerCanvas({ blocks: blocksFor(STATE.cur), accent: STATE.color });
       STATE.canvas = c; box.innerHTML = ''; var img = new Image(); img.src = c.toDataURL('image/png'); box.appendChild(img);
     } catch (e) { box.innerHTML = '<span style="color:#ddd;font-size:12px">' + esc(e.message || e) + '</span>'; }
   }
   function renderPanel() {
     var ov = document.getElementById('ps-ov'); if (!ov) return;
+    ov.querySelector('.ps-colors').innerHTML = COLORS.map(function (c) { return '<button type="button" class="ps-dot' + (c[0] === STATE.color ? ' on' : '') + '" data-psc="' + c[0] + '" title="' + c[1] + '" aria-label="' + c[1] + '" style="background:' + c[0] + '"></button>'; }).join('');
     ov.querySelector('.ps-tabs').innerHTML = options().map(function (o) { return '<button type="button" class="ps-tab' + (o.id === STATE.cur ? ' on' : '') + '" data-ps="' + o.id + '">' + esc(o.l) + '</button>'; }).join('');
     preview();
   }
@@ -528,14 +534,15 @@
     if (!window.udtZonesExport || !window.udtZonesExport.stickerCanvas) { toast('Export indisponible, recharge l’app'); return; }
     var ov = document.createElement('div'); ov.id = 'ps-ov';
     ov.innerHTML = '<div class="ps-sh"><div class="ps-top"><b>PARTAGER MA SÉANCE</b><button type="button" class="ps-x" aria-label="Fermer">×</button></div>' +
-      '<div class="ps-tabs"></div><div class="ps-prev" id="ps-prev"><span style="color:#ddd;font-size:12px">Chargement…</span></div>' +
+      '<div class="ps-tabs"></div><div class="ps-colors"></div><div class="ps-prev" id="ps-prev"><span style="color:#ddd;font-size:12px">Chargement…</span></div>' +
       '<div class="ps-file"><label>Fichier .fit<input type="file" accept=".fit,application/octet-stream" hidden></label><span id="ps-fs">Ajoute le fichier <b>.fit</b> exporté de ta montre (Garmin, Coros, Suunto, Polar…) : courbe de FC, intervalles sans les repos et tracé. Un .gpx ne contient pas les intervalles.</span></div>' +
       '<button type="button" class="ps-go">Partager l’image</button><div class="ps-hint">Image sans fond : pose-la sur ta photo ou ta vidéo en story.</div></div>';
     document.body.appendChild(ov);
     ov.addEventListener('click', function (e) {
       if (e.target === ov || e.target.closest('.ps-x')) { ov.remove(); STATE = null; return; }
       var tb = e.target.closest('.ps-tab'); if (tb) { STATE.cur = tb.getAttribute('data-ps'); renderPanel(); return; }
-      if (e.target.closest('.ps-go')) { if (STATE && STATE.D) window.udtZonesExport.sticker({ blocks: blocksFor(STATE.cur), file: fileName() }); }
+      var dt = e.target.closest('.ps-dot'); if (dt) { STATE.color = dt.getAttribute('data-psc'); try { localStorage.setItem('udt_share_color', STATE.color); } catch (er) {} renderPanel(); return; }
+      if (e.target.closest('.ps-go')) { if (STATE && STATE.D) window.udtZonesExport.sticker({ blocks: blocksFor(STATE.cur), file: fileName(), accent: STATE.color }); }
     });
     ov.querySelector('input[type=file]').addEventListener('change', async function (e) {
       var f = e.target.files && e.target.files[0]; if (!f) return;
@@ -553,7 +560,7 @@
       } catch (err) { lab.textContent = 'Fichier illisible : ' + (err.message || err); }
     });
     var u = me();
-    STATE = { sid: sid, aid: aid || (u && u.id), own: !aid || (u && aid === u.id), cur: 'recap', D: null, watch: null };
+    STATE = { sid: sid, aid: aid || (u && u.id), own: !aid || (u && aid === u.id), cur: 'recap', D: null, watch: null, color: savedColor() };
     if (!STATE.own) { var fl = ov.querySelector('.ps-file label'); if (fl) fl.style.display = 'none'; }
     try {
       STATE.D = await loadData(sid, STATE.aid);

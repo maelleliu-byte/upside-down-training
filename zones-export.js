@@ -297,7 +297,7 @@
         });
         y += 10;
       } else if (b.t === "cols") {
-        var gs = b.groups || [], cw = 44, cg = 8, gg = 26, maxH = b.h || 230, totW = 0, base = b.color || ST.ink;
+        var gs = b.groups || [], cw = 44, cg = 8, gg = 26, maxH = b.h || 230, totW = 0, base = b.color === "accent" ? ST.teal : (b.color || ST.ink);
         if (b.title) { y += 56; t(String(b.title).toUpperCase(), W / 2, y, "700 22px " + SGF, ST.mut, "center", "4px"); y -= 30; }
         var nAll = gs.reduce(function (a, g) { return a + g.items.length; }, 0);
         if (nAll > 18) { cw = 30; cg = 6; }
@@ -391,12 +391,18 @@
     function g_lbl(gs) { return gs.some(function (g) { return g.label; }); }
     return y + 60;
   }
+  function lighten(hex, k) { var c = hexRgb(hex) || [20, 165, 149]; return "#" + c.map(function (v) { return Math.round(v + (255 - v) * k).toString(16).padStart(2, "0"); }).join(""); }
+  // d.accent : couleur d'accent choisie (teal UDT par défaut) → titre de rubrique, barres mises en avant, RPE
   function stickerCanvas(d) {
     return Promise.all([stFonts(), stLogo()]).then(function (r) {
       var logo = r[1], W = 1080, c = document.createElement("canvas"), ctx = c.getContext("2d");
-      c.width = W; c.height = 10; var H = stDraw(ctx, d, W, logo, true);
-      c.width = W; c.height = Math.ceil(H); ctx.clearRect(0, 0, W, c.height);
-      stDraw(ctx, d, W, logo, false);
+      var keep = { teal: ST.teal, acc: ST.acc };
+      if (d.accent && hexRgb(d.accent)) { ST.teal = d.accent; ST.acc = lighten(d.accent, .45); }
+      try {
+        c.width = W; c.height = 10; var H = stDraw(ctx, d, W, logo, true);
+        c.width = W; c.height = Math.ceil(H); ctx.clearRect(0, 0, W, c.height);
+        stDraw(ctx, d, W, logo, false);
+      } finally { ST.teal = keep.teal; ST.acc = keep.acc; }
       return c;
     });
   }
