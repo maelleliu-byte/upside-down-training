@@ -366,6 +366,45 @@
           });
         });
         y += 6;
+      } else if (b.t === "spark") {
+        // courbe à points : une ligne par groupe, valeur au-dessus de chaque point
+        var gs = b.groups || [], ser = !!b.series, n = ser ? Math.max.apply(null, gs.map(function (g) { return g.items.length; })) : gs.reduce(function (a, g) { return a + g.items.length; }, 0), gh = b.h || 190, gw = W - 2 * P - (ser ? 120 : 0), gap = !ser && gs.length > 1 ? 50 : 0;
+        y += 40;
+        if (b.title) { y += 30; t(String(b.title).toUpperCase(), P, y, "700 22px " + SGF, ST.mut, "left", "4px"); }
+        y += 64; var step = (gw - gap * (gs.length - 1)) / Math.max(1, n), x = P + step / 2, col0 = b.color === "accent" ? ST.teal : ST.ink, fs = step < 52 ? 17 : 21;
+        gs.forEach(function (g, gi) {
+          if (ser) x = P + step / 2;
+          var col = ser && gi % 2 ? ST.acc : col0;
+          var pts = g.items.map(function (it, i) { return [x + i * step, y + gh - Math.max(0, Math.min(1, it.h)) * gh, it]; });
+          if (!measure) {
+            ctx.save(); sh(true); ctx.strokeStyle = col; ctx.lineWidth = 5; ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.beginPath();
+            pts.forEach(function (p, i) { if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); }); ctx.stroke();
+            pts.forEach(function (p) { ctx.fillStyle = !ser && p[2].top ? ST.acc : col; ctx.beginPath(); ctx.arc(p[0], p[1], !ser && p[2].top ? 11 : 8, 0, 7); ctx.fill(); });
+            ctx.restore();
+          }
+          pts.forEach(function (p) { if (p[2].v != null && p[2].v !== "") t(String(p[2].v), p[0], p[1] - 20, "700 " + fs + "px " + SGF, ser ? col : (p[2].top ? ST.acc : ST.ink), "center"); });
+          if (ser) { if (g.label) { var lp = pts[pts.length - 1]; t(String(g.label).toUpperCase(), W - P, lp[1] + 8, "700 21px " + SGF, col, "right", "2px"); } return; }
+          if (g.label) t(String(g.label).toUpperCase(), (pts[0][0] + pts[pts.length - 1][0]) / 2, y + gh + 42, "700 20px " + SGF, ST.mut, "center", "3px");
+          x += g.items.length * step + gap;
+        });
+        if (ser && b.xl) b.xl.forEach(function (l, i) { t(String(l).toUpperCase(), P + step / 2 + i * step, y + gh + 42, "700 20px " + SGF, ST.mut, "center", "3px"); });
+        y += gh + ((ser && b.xl) || gs.some(function (g) { return g.label; }) ? 52 : 14);
+      } else if (b.t === "vals") {
+        // tableau de valeurs : une ligne par série, valeurs alignées
+        if (b.title) { y += 30; t(String(b.title).toUpperCase(), P, y, "700 22px " + SGF, ST.mut, "left", "4px"); }
+        y += 14; var col2 = b.color === "accent" ? ST.teal : ST.ink;
+        (b.rows || []).forEach(function (r) {
+          if (!measure) { ctx.fillStyle = ST.rule; sh(false); ctx.fillRect(P, y, W - 2 * P, 2); }
+          var vs = r.vals || [], avail = W - 2 * P - 130, cw = Math.min(150, avail / Math.max(1, Math.min(vs.length, 8))), size = cw < 80 ? 30 : 38;
+          for (var i = 0; i < vs.length; i += 8) {
+            y += size + 22;
+            if (i === 0) t(r.k || "", P, y - 6, "700 24px " + SGF, ST.mut, "left");
+            vs.slice(i, i + 8).forEach(function (v, j) { an(String(v.v), P + 130 + j * cw, y, size, v.top ? ST.acc : col2, "left"); });
+          }
+          y += 14;
+        });
+        if (!measure) { ctx.fillStyle = ST.rule; sh(false); ctx.fillRect(P, y, W - 2 * P, 2); }
+        y += 6;
       } else if (b.t === "rows") {
         y += 30;
         (b.items || []).forEach(function (r) {

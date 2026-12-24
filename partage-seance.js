@@ -300,6 +300,45 @@
     return body.concat(g, [foot(D)]);
   }
 
+  /* ---------- styles de récap : 1 barres · 2 lignes (tableau) · 3 courbe à points ---------- */
+  function stretch(groups) { // étire les hauteurs pour que la courbe se lise (min → bas, max → haut)
+    var all = [].concat.apply([], groups.map(function (g) { return g.items.map(function (x) { return x.h; }); })), lo = Math.min.apply(null, all), hi = Math.max.apply(null, all);
+    return groups.map(function (g) { return Object.assign({}, g, { items: g.items.map(function (x) { return Object.assign({}, x, { h: hi === lo ? .5 : .12 + .76 * (x.h - lo) / (hi - lo) }); }) }); });
+  }
+  function applyStyle(B, st) {
+    if (!st || st === 1) return B;
+    var out = [];
+    for (var bi = 0; bi < B.length; bi++) {
+      var b = B[bi];
+      if (b.t === 'hbars') {
+        var its = b.items || [], pair = its.some(function (x) { return !x.k; });
+        var nxt = B[bi + 1], rpe = nxt && nxt.t === 'cols' && nxt.title === 'RPE' ? [].concat.apply([], nxt.groups.map(function (g) { return g.items; })) : null;
+        if (rpe && rpe.length !== its.length) rpe = null;
+        if (st === 2) {
+          var rows = [];
+          its.forEach(function (x, i) {
+            var cell = { v: x.v, sub: [x.sub, rpe && rpe[i].v ? 'RPE ' + rpe[i].v : ''].filter(Boolean).join(' · ') };
+            if (!pair || x.k || !rows.length) rows.push({ k: x.k, a: cell }); else rows[rows.length - 1].b = cell;
+          });
+          out.push({ t: 'rows', items: rows });
+          if (rpe) bi++;
+        } else if (pair) { // séries d'intervalles : une courbe par position (ex. 800 m et 400 m)
+          var per = 0; its.forEach(function (x, i) { if (x.k && i) per = per || i; }); per = per || 2;
+          var ser = []; for (var q = 0; q < per; q++) ser.push({ label: (its[q].sub || '').split(' · ')[0], items: [] });
+          var xl = [];
+          its.forEach(function (x, i) { ser[i % per].items.push({ h: x.w, v: x.v, top: x.top }); if (i % per === 0) xl.push(x.k); });
+          out.push({ t: 'spark', series: true, title: b.title, groups: stretch(ser), xl: xl });
+        } else {
+          out.push({ t: 'spark', title: b.title, groups: stretch([{ label: '', items: its.map(function (x) { return { h: x.w, v: x.v, top: x.top }; }) }]), xl: null });
+        }
+      } else if (b.t === 'cols') {
+        if (st === 2) out.push({ t: 'vals', title: b.title, color: b.color, rows: (b.groups || []).map(function (g, i) { return { k: g.label || (b.groups.length > 1 ? String(i + 1) : ''), vals: g.items }; }) });
+        else out.push({ t: 'spark', title: b.title, color: b.color, h: b.color ? 120 : 190, groups: stretch(b.groups || []) });
+      } else out.push(b);
+    }
+    return out;
+  }
+
   /* ---------- fichiers de montre ---------- */
   function parseFIT(buf) {
     var dv = new DataView(buf), hs = dv.getUint8(0), size = dv.getUint32(4, true), end = Math.min(buf.byteLength, hs + size), p = hs;
@@ -495,6 +534,7 @@
       '.ps-x{background:none;border:0;color:var(--muted);font-size:24px;cursor:pointer;line-height:1}' +
       '.ps-tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px}.ps-tab{flex:0 0 auto;border:1px solid var(--border2);background:var(--dark);color:var(--text);border-radius:999px;padding:8px 13px;font:600 12.5px/1 inherit;font-family:inherit;cursor:pointer}' +
       '.ps-tab.on{background:#14A595;border-color:#14A595;color:#fff}' +
+      '.ps-styles{display:flex;gap:6px;overflow-x:auto;margin:-4px 0 12px}.ps-sty{flex:0 0 auto;border:1px solid var(--border2);background:transparent;color:var(--muted);border-radius:8px;padding:7px 10px;font:600 12px/1 inherit;font-family:inherit;cursor:pointer}.ps-sty.on{color:var(--text);border-color:var(--text)}' +
       '.ps-colors{display:flex;gap:9px;flex-wrap:wrap;margin:-2px 0 12px}.ps-dot{width:26px;height:26px;border-radius:50%;border:2px solid transparent;box-shadow:0 0 0 1px var(--border2);cursor:pointer;padding:0}' +
       '.ps-dot.on{border-color:var(--text);box-shadow:0 0 0 2px var(--card,#161616),0 0 0 4px var(--text)}' +
       '.ps-prev{border-radius:14px;overflow:hidden;background:radial-gradient(circle at 45% 35%,#8a8478,#3b3a37 70%,#1c1c1b);display:flex;justify-content:center;align-items:center;min-height:300px;padding:14px}' +
@@ -520,7 +560,8 @@
     }
     return o;
   }
-  function blocksFor(id) {
+  function blocksFor(id) { return applyStyle(rawBlocks(id), /^(seance|mix|trace)$/.test(id) ? 1 : STATE.style); }
+  function rawBlocks(id) {
     var D = STATE.D;
     if (id === 'fc' && STATE.watch) return fcBlocks(D, STATE.watch);
     if (id === 'fcrecap' && STATE.watch) return fcRecapBlocks(D, STATE.watch);
@@ -564,6 +605,9 @@
   }
   function renderPanel() {
     var ov = document.getElementById('ps-ov'); if (!ov) return;
+    var sty = ov.querySelector('.ps-styles'), withGraphs = !/^(seance|mix|trace)$/.test(STATE.cur);
+    sty.style.display = withGraphs ? '' : 'none';
+    sty.innerHTML = [[1, 'Récap 1 · Barres'], [2, 'Récap 2 · Lignes'], [3, 'Récap 3 · Courbe']].map(function (x) { return '<button type="button" class="ps-sty' + (x[0] === STATE.style ? ' on' : '') + '" data-pss="' + x[0] + '">' + x[1] + '</button>'; }).join('');
     ov.querySelector('.ps-colors').innerHTML = COLORS.map(function (c) { return '<button type="button" class="ps-dot' + (c[0] === STATE.color ? ' on' : '') + '" data-psc="' + c[0] + '" title="' + c[1] + '" aria-label="' + c[1] + '" style="background:' + c[0] + '"></button>'; }).join('');
     ov.querySelector('.ps-tabs').innerHTML = options().map(function (o) { return '<button type="button" class="ps-tab' + (o.id === STATE.cur ? ' on' : '') + '" data-ps="' + o.id + '">' + esc(o.l) + '</button>'; }).join('');
     preview();
@@ -604,7 +648,7 @@
     if (!window.udtZonesExport || !window.udtZonesExport.stickerCanvas) { toast('Export indisponible, recharge l’app'); return; }
     var ov = document.createElement('div'); ov.id = 'ps-ov';
     ov.innerHTML = '<div class="ps-sh"><div class="ps-top"><b>PARTAGER MA SÉANCE</b><button type="button" class="ps-x" aria-label="Fermer">×</button></div>' +
-      '<div class="ps-tabs"></div><div class="ps-colors"></div><div class="ps-prev" id="ps-prev"><span style="color:#ddd;font-size:12px">Chargement…</span></div>' +
+      '<div class="ps-tabs"></div><div class="ps-styles"></div><div class="ps-colors"></div><div class="ps-prev" id="ps-prev"><span style="color:#ddd;font-size:12px">Chargement…</span></div>' +
       '<div class="ps-file"><label>Fichier .fit<input type="file" accept=".fit,application/octet-stream" hidden></label><span id="ps-fs">Ajoute le fichier <b>.fit</b> exporté de ta montre (Garmin, Coros, Suunto, Polar…) : courbe de FC, intervalles sans les repos et tracé. Un .gpx ne contient pas les intervalles.</span></div>' +
       '<div class="ps-acts"><button type="button" class="ps-go" data-act="save">Enregistrer l’image</button><button type="button" class="ps-go ps-alt" data-act="share">Partager</button><button type="button" class="ps-go ps-alt" data-act="copy">Copier</button></div>' +
       '<div class="ps-hint"><b>Pour la story Instagram</b> : enregistre l’image, puis dans ta story touche l’icône autocollant → <b>Photo</b> → choisis l’album <b>Téléchargements</b> (Download) si elle n’est pas dans les récents. Tu peux aussi <b>Copier</b> puis appuyer longuement dans la story → <b>Coller</b>. Sur l’aperçu, un appui long → « Télécharger l’image » marche aussi.</div></div>';
@@ -612,6 +656,7 @@
     ov.addEventListener('click', function (e) {
       if (e.target === ov || e.target.closest('.ps-x')) { ov.remove(); STATE = null; return; }
       var tb = e.target.closest('.ps-tab'); if (tb) { STATE.cur = tb.getAttribute('data-ps'); renderPanel(); return; }
+      var sb2 = e.target.closest('.ps-sty'); if (sb2) { STATE.style = +sb2.getAttribute('data-pss'); try { localStorage.setItem('udt_share_style', STATE.style); } catch (er) {} renderPanel(); return; }
       var dt = e.target.closest('.ps-dot'); if (dt) { STATE.color = dt.getAttribute('data-psc'); try { localStorage.setItem('udt_share_color', STATE.color); } catch (er) {} renderPanel(); return; }
       var go = e.target.closest('.ps-go'); if (go && STATE && STATE.D) act(go.getAttribute('data-act'), go);
     });
@@ -631,7 +676,7 @@
       } catch (err) { lab.textContent = 'Fichier illisible : ' + (err.message || err); }
     });
     var u = me();
-    STATE = { sid: sid, aid: aid || (u && u.id), own: !aid || (u && aid === u.id), cur: 'recap', D: null, watch: null, color: savedColor() };
+    STATE = { sid: sid, aid: aid || (u && u.id), own: !aid || (u && aid === u.id), cur: 'recap', D: null, watch: null, color: savedColor(), style: (function () { try { var v = +localStorage.getItem('udt_share_style'); return v >= 1 && v <= 3 ? v : 1; } catch (e) { return 1; } })() };
     if (!STATE.own) { var fl = ov.querySelector('.ps-file label'); if (fl) fl.style.display = 'none'; }
     try {
       STATE.D = await loadData(sid, STATE.aid);
@@ -699,6 +744,6 @@
     styles(); inject(); coachBind();
     new MutationObserver(function (ms) { for (var i = 0; i < ms.length; i++) if (ms[i].addedNodes.length) { inject(); break; } }).observe(document.body, { childList: true, subtree: true });
   }
-  window.__psTest = { seanceRecapBlocks: seanceRecapBlocks, fcRecapBlocks: fcRecapBlocks, traceBlocks: traceBlocks, recapBlocks: recapBlocks, seanceBlocks: seanceBlocks, fcBlocks: fcBlocks, parseContent: parseContent, parseFIT: parseFIT, parseXML: parseXML };
+  window.__psTest = { applyStyle: applyStyle, seanceRecapBlocks: seanceRecapBlocks, fcRecapBlocks: fcRecapBlocks, traceBlocks: traceBlocks, recapBlocks: recapBlocks, seanceBlocks: seanceBlocks, fcBlocks: fcBlocks, parseContent: parseContent, parseFIT: parseFIT, parseXML: parseXML };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind); else bind();
 })();
