@@ -131,6 +131,9 @@
   function lvl(sc) { var m = { rx: 'RX', intermediate: 'INTER', scaled: 'SCALED', foundation: 'FOUNDATION' }; return sc && sc.level ? m[sc.level] || '' : ''; }
 
   /* ---------- récap du score ---------- */
+  function rpeCols(groups) { // petit graphique du RPE (teal), une colonne par série / répétition
+    return { t: 'cols', title: 'RPE', h: 120, color: '#14A595', groups: groups.map(function (g) { return { label: g.label, items: g.vals.map(function (v) { return { h: v / 10, v: v ? fr(v) : '' }; }) }; }) };
+  }
   function recapBlocks(D) {
     var sc = D.score, B = [head(D)];
     if (!sc) { B.push({ t: 'text', lines: ['Pas encore de score sur cette séance.'], mut: true }); B.push(foot(D)); return B; }
@@ -151,20 +154,26 @@
       B.push({ t: 'stats', items: loadStats(D, st) });
       var series = {}; iv.forEach(function (x) { (series[x.serie] = series[x.serie] || []).push(x); });
       var keys = Object.keys(series).sort(function (p, q) { return p - q; }), perSerie = series[keys[0]].length, dists = distancesOf(D.secs);
-      if (perSerie <= 2 && keys.length <= 10 && isPace) {
-        B.push({ t: 'rows', items: keys.map(function (k) { var r = series[k]; return { k: 'S' + k,
-          a: { v: fmt(r[0].value), sub: (dists[0] || '') + (r[0].rpe ? ' · RPE ' + fr(r[0].rpe) : '') },
-          b: r[1] ? { v: fmt(r[1].value), sub: (dists[1] || '') + (r[1].rpe ? ' · RPE ' + fr(r[1].rpe) : '') } : null }; }) });
+      if (isPace && iv.length <= 20) {
+        // une barre par répétition : plus elle est longue, plus c'était rapide
+        var hb = [];
+        keys.forEach(function (k, ki) { series[k].forEach(function (x, j) {
+          var dl = perSerie === dists.length ? dists[j] : (dists.length === 1 ? dists[0] : '');
+          hb.push({ k: j ? '' : 'S' + k, gap: ki > 0 && j === 0, w: Math.max(.2, 1 - (x.value - mn) / mn * 2.5), v: fmt(+x.value), sub: dl, top: +x.value === mn });
+        }); });
+        B.push({ t: 'hbars', title: 'Allure par répétition', items: hb });
       } else {
         B.push({ t: 'cols', groups: keys.map(function (k) { return { label: keys.length > 1 ? 'Série ' + k : '', items: series[k].map(function (x) { return { h: h(+x.value), v: fmt(+x.value), top: +x.value === (isPace ? mn : mx) }; }) }; }) });
       }
+      if (rpes.length >= 2) B.push(rpeCols(keys.map(function (k) { return { label: keys.length > 1 ? 'Série ' + k : '', vals: series[k].map(function (x) { return +x.rpe || 0; }) }; })));
     } else if (str.length) {
       var top = str.reduce(function (p, q) { return +q.value >= +p.value ? q : p; }), lo = Math.min.apply(null, str.map(function (x) { return +x.value; }));
       var ton = sum(str.map(function (x) { return (+x.reps || 1) * +x.value; })), reps = sum(str.map(function (x) { return +x.reps || 1; }));
       B.push({ t: 'hero', v: fr(top.value), u: (top.unit || 'kg').toUpperCase(), l: 'Top set · ' + (top.reps || 1) + ' rep' + ((top.reps || 1) > 1 ? 's' : '') + (top.rpe ? ' · RPE ' + fr(top.rpe) : '') });
       B.push({ t: 'stats', items: loadStats(D, [{ v: fr(ton), u: 'KG', l: 'Tonnage' }, { v: String(reps), l: 'Reps' }]) });
       var base = lo * .7;
-      B.push({ t: 'hbars', items: str.slice(0, 10).map(function (x, i) { return { k: 'S' + (i + 1), w: (+x.value - base) / (+top.value - base || 1), v: (x.reps || 1) + ' × ' + fr(x.value), sub: x.rpe ? 'RPE ' + fr(x.rpe) : '', top: x === top }; }) });
+      B.push({ t: 'hbars', title: 'Charge par série', items: str.slice(0, 10).map(function (x, i) { return { k: 'S' + (i + 1), w: (+x.value - base) / (+top.value - base || 1), v: (x.reps || 1) + ' × ' + fr(x.value), sub: 'kg', top: x === top }; }) });
+      if (str.filter(function (x) { return +x.rpe > 0; }).length >= 2) B.push(rpeCols([{ label: '', vals: str.slice(0, 10).map(function (x) { return +x.rpe || 0; }) }]));
     } else if (parts.length) {
       var groups = [], byL = {};
       parts.forEach(function (x) { if (!byL[x.part]) { byL[x.part] = { label: x.label, items: [] }; groups.push(byL[x.part]); } byL[x.part].items.push(+x.value); });
@@ -295,7 +304,16 @@
     var pairOk = mid.length >= 4 && mid.length % 2 === 0 && mid.every(function (l, i) { return Math.abs((l.dist || 0) - (mid[i % 2].dist || 0)) < 30; }) && Math.abs((mid[0].dist || 0) - (mid[1].dist || 0)) > 50;
     var pace = function (l) { return l.dist ? mmss(l.time / (l.dist / 1000)) : mmss(l.time); };
     var dlab = function (d) { return d >= 1000 ? fr(d / 1000, 2) + ' km' : Math.round(d) + ' m'; };
-    if (pairOk) {
+    if (mid.length > 1 && mid.length <= 20 && mid.every(function (l) { return l.dist > 0; })) {
+      var ps = mid.map(function (l) { return l.time / (l.dist / 1000); }), pmn = Math.min.apply(null, ps), pmx = Math.max.apply(null, ps), hb = [];
+      mid.forEach(function (l, i) {
+        var first = pairOk ? i % 2 === 0 : true;
+        hb.push({ k: pairOk ? (first ? 'S' + (i / 2 + 1) : '') : String(i + 1), gap: pairOk && first && i > 0, w: Math.max(.2, 1 - (ps[i] - pmn) / pmn * 2.5), v: mmss(ps[i]), sub: dlab(l.dist) + ' · ' + mmss(l.time), top: ps[i] === pmn });
+      });
+      B.push({ t: 'hbars', title: 'Allure par intervalle · repos retirés', items: hb });
+      var ext = []; if (wu) ext.push('Éch. ' + dlab(wu.dist) + ' · ' + pace(wu) + ' /km'); if (cd) ext.push('Récup ' + dlab(cd.dist) + ' · ' + pace(cd) + ' /km');
+      if (ext.length) B.push({ t: 'text', mut: true, lines: [ext.join('   ·   ')] });
+    } else if (pairOk) {
       var it = [];
       if (wu) it.push({ k: 'ÉCH.', dim: true, a: { v: dlab(wu.dist), sub: mmss(wu.time) }, b: { v: pace(wu), sub: '/km' } });
       for (var q = 0; q < mid.length; q += 2) it.push({ k: 'S' + (q / 2 + 1), a: { v: pace(mid[q]), sub: dlab(mid[q].dist) + ' · ' + mmss(mid[q].time) }, b: { v: pace(mid[q + 1]), sub: dlab(mid[q + 1].dist) + ' · ' + mmss(mid[q + 1].time) } });

@@ -285,8 +285,9 @@
         y += 46;
       } else if (b.t === "hbars") {
         y += 34;
+        if (b.title) { y += 30; t(String(b.title).toUpperCase(), P, y, "700 22px " + SGF, ST.mut, "left", "4px"); y += 4; }
         (b.items || []).forEach(function (r) {
-          y += 54;
+          y += r.gap ? 70 : 54;
           t(r.k || "", P, y - 6, "700 27px " + SGF, ST.mut, "left");
           var bx = P + 74, bw = W - 2 * P - 74 - 320;
           rr(bx, y - 30, bw, 26, 13, ST.track); rr(bx, y - 30, Math.max(26, bw * Math.max(0, Math.min(1, r.w))), 26, 13, r.top ? ST.acc : ST.ink);
@@ -296,7 +297,8 @@
         });
         y += 10;
       } else if (b.t === "cols") {
-        var gs = b.groups || [], cw = 44, cg = 8, gg = 26, maxH = 230, totW = 0;
+        var gs = b.groups || [], cw = 44, cg = 8, gg = 26, maxH = b.h || 230, totW = 0, base = b.color || ST.ink;
+        if (b.title) { y += 56; t(String(b.title).toUpperCase(), W / 2, y, "700 22px " + SGF, ST.mut, "center", "4px"); y -= 30; }
         var nAll = gs.reduce(function (a, g) { return a + g.items.length; }, 0);
         if (nAll > 18) { cw = 30; cg = 6; }
         var gW = gs.map(function (g) { var w = g.items.length * cw + (g.items.length - 1) * cg; return Math.max(w, wSG(String(g.label || "").toUpperCase(), "700 20px " + SGF) + 10, 0); });
@@ -307,7 +309,7 @@
           var w = g.items.length * cw + (g.items.length - 1) * cg, x0 = x + (gW[gi] - w) / 2;
           g.items.forEach(function (c, i) {
             var h = Math.max(10, maxH * Math.max(0, Math.min(1, c.h))), cx = x0 + i * (cw + cg);
-            rr(cx, y - h, cw, h, 9, c.top ? ST.acc : ST.ink);
+            rr(cx, y - h, cw, h, 9, c.top ? ST.acc : base);
             if (c.v != null && c.v !== "") t(String(c.v), cx + cw / 2, y - h - 10, "700 " + (cw < 36 ? 17 : 21) + "px " + SGF, ST.ink, "center");
           });
           if (g.label) t(String(g.label).toUpperCase(), x + gW[gi] / 2, y + 34, "700 20px " + SGF, ST.mut, "center", "3px");
