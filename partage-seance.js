@@ -34,7 +34,7 @@
     return s.replace(/(\d+(?:[.,]\d+)?)\s*%\s*\|([^|]*)\|([^|]*)\|(?:([^|%a-z]*)\|)?/g, function (_, p, a, b, c) {
       var all = (a + ' ' + b + ' ' + (c || '')).toUpperCase(), tag = /VITESSE CRITIQUE/.test(all) ? 'VC' : /PUISSANCE CRITIQUE/.test(all) ? 'PC' : /1RM/.test(all) ? '1RM' : '';
       return p + ' %' + (tag ? ' ' + tag : '');
-    }).replace(/\s+/g, ' ').trim();
+    }).replace(/\s*\/\/\s*/g, ' · ').replace(/\s+/g, ' ').trim();
   }
   function parseContent(html) {
     var secs = [], cur = { name: '', lines: [] };
@@ -292,6 +292,14 @@
     return B;
   }
 
+  // Séance + récap : la séance prescrite, puis ce qui s'est passé (graphiques), sans le score en gros
+  function seanceRecapBlocks(D, W) {
+    var body = seanceBlocks(D, false).filter(function (b) { return b.t !== 'foot'; });
+    var g = recapBlocks(D).filter(function (b) { return b.t === 'hbars' || b.t === 'cols' || b.t === 'rows'; });
+    if (W) { var ln = fcBlocks(D, W).filter(function (b) { return b.t === 'line'; }); g = ln.concat(g); }
+    return body.concat(g, [foot(D)]);
+  }
+
   /* ---------- fichiers de montre ---------- */
   function parseFIT(buf) {
     var dv = new DataView(buf), hs = dv.getUint8(0), size = dv.getUint32(4, true), end = Math.min(buf.byteLength, hs + size), p = hs;
@@ -504,7 +512,7 @@
   var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>';
 
   function options() {
-    var o = [{ id: 'recap', l: 'Récap' }, { id: 'seance', l: 'Séance' }, { id: 'mix', l: 'Séance + score' }];
+    var o = [{ id: 'recap', l: 'Récap' }, { id: 'seance', l: 'Séance' }, { id: 'srecap', l: 'Séance + récap' }, { id: 'mix', l: 'Séance + score' }];
     if (STATE.watch) {
       var w = [{ id: 'fc', l: 'Courbe FC' }, { id: 'fcrecap', l: 'Courbe + récap' }];
       if (STATE.watch.gps && STATE.watch.gps.length > 10) w.push({ id: 'trace', l: 'Tracé' });
@@ -518,6 +526,7 @@
     if (id === 'fcrecap' && STATE.watch) return fcRecapBlocks(D, STATE.watch);
     if (id === 'trace' && STATE.watch) return traceBlocks(D, STATE.watch);
     if (id === 'seance') return seanceBlocks(D, false);
+    if (id === 'srecap') return seanceRecapBlocks(D, STATE.watch);
     if (id === 'mix') return seanceBlocks(D, true);
     return recapBlocks(D);
   }
@@ -690,6 +699,6 @@
     styles(); inject(); coachBind();
     new MutationObserver(function (ms) { for (var i = 0; i < ms.length; i++) if (ms[i].addedNodes.length) { inject(); break; } }).observe(document.body, { childList: true, subtree: true });
   }
-  window.__psTest = { fcRecapBlocks: fcRecapBlocks, traceBlocks: traceBlocks, recapBlocks: recapBlocks, seanceBlocks: seanceBlocks, fcBlocks: fcBlocks, parseContent: parseContent, parseFIT: parseFIT, parseXML: parseXML };
+  window.__psTest = { seanceRecapBlocks: seanceRecapBlocks, fcRecapBlocks: fcRecapBlocks, traceBlocks: traceBlocks, recapBlocks: recapBlocks, seanceBlocks: seanceBlocks, fcBlocks: fcBlocks, parseContent: parseContent, parseFIT: parseFIT, parseXML: parseXML };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind); else bind();
 })();
