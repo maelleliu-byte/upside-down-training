@@ -212,5 +212,205 @@
     deliver(new Blob([body], { type: "text/csv;charset=utf-8" }), slug(d.file || d.title) + ".csv");
   }
 
-  window.udtZonesExport = { png: png, csv: csv, palette: PALETTE.slice(), logo: LOGO_DEFAULT };
+
+  /* ---------------------------------------------------------------------------
+     STICKER (partage façon Strava) : image PNG SANS FOND, 1080 px de large, à poser
+     sur une photo ou une vidéo en story. Même charte : Anton italique, Space Grotesk,
+     crème #F6F4E8, teal #14A595 / #7FF0DF, logo crème, ombre portée pour rester lisible.
+     udtZonesExport.sticker(d)          → partage / téléchargement du PNG
+     udtZonesExport.stickerCanvas(d)    → Promise<canvas> (aperçu)
+     d = { file, blocks:[ {t:'head',sur,title} | {t:'hero',v,u,l} | {t:'stats',items:[{v,u,l}]}
+          | {t:'hbars',items:[{k,w,v,sub,top}]} | {t:'cols',groups:[{label,items:[{h,v,top}]}]}
+          | {t:'line',pts:[[x,y]],l,r} | {t:'rows',items:[{k,a:{v,sub},b:{v,sub},dim}]}
+          | {t:'lines',items:[{em,t,b}]} | {t:'text',lines:[],big} | {t:'foot',text} ] }
+     --------------------------------------------------------------------------- */
+  var ST = { ink: "#F6F4E8", mut: "rgba(246,244,232,.82)", teal: "#14A595", acc: "#7FF0DF", track: "rgba(246,244,232,.16)", rule: "rgba(246,244,232,.26)" };
+  var _logoImg = null;
+  function stLogo() {
+    if (_logoImg) return _logoImg;
+    _logoImg = new Promise(function (res) { var i = new Image(); i.onload = function () { res(i); }; i.onerror = function () { res(null); }; i.src = "/img/logo-creme.png"; });
+    return _logoImg;
+  }
+  function stFonts() {
+    if (typeof FontFace === "undefined" || !document.fonts) return Promise.resolve();
+    var L = [["Anton", "/fonts/anton-latin-400-normal.woff2", "400"], ["Space Grotesk", "/fonts/space-grotesk-latin-500-normal.woff2", "500"], ["Space Grotesk", "/fonts/space-grotesk-latin-700-normal.woff2", "700"]];
+    return Promise.all(L.map(function (f) {
+      if (document.fonts.check(f[2] + " 40px '" + f[0] + "'")) return null;
+      return new FontFace(f[0], "url(" + f[1] + ")", { weight: f[2] }).load().then(function (ff) { document.fonts.add(ff); }).catch(function () {});
+    }));
+  }
+  function stDraw(ctx, d, W, logo, measure) {
+    var P = 90, y = 70, SGF = "'Space Grotesk', system-ui, sans-serif", AN = "Anton, Impact, sans-serif";
+    function sh(on) { ctx.shadowColor = on ? "rgba(0,0,0,.55)" : "transparent"; ctx.shadowBlur = on ? 16 : 0; ctx.shadowOffsetY = on ? 2 : 0; }
+    function t(s, x, yy, font, col, al, ls) {
+      if (measure) return; ctx.font = font; ctx.fillStyle = col; ctx.textAlign = al || "center";
+      try { ctx.letterSpacing = ls || "0px"; } catch (e) {}
+      sh(true); ctx.fillText(s, x, yy); try { ctx.letterSpacing = "0px"; } catch (e) {}
+    }
+    function an(s, x, yy, size, col, al) { // Anton italique (skew)
+      if (measure) return; ctx.save(); ctx.translate(x, yy); ctx.transform(1, 0, -0.18, 1, 0, 0);
+      ctx.font = "400 " + size + "px " + AN; ctx.fillStyle = col; ctx.textAlign = al || "center"; sh(true); ctx.fillText(s, 0, 0); ctx.restore();
+    }
+    function wAn(s, size) { ctx.font = "400 " + size + "px " + AN; return ctx.measureText(s).width; }
+    function wSG(s, font) { ctx.font = font; return ctx.measureText(s).width; }
+    function valUnit(v, u, x, yy, size, al) { // « 175 KG » : valeur Anton + unité plus petite
+      var us = Math.round(size * 0.45), wv = wAn(v, size), wu = u ? wAn(u, us) + 8 : 0, tot = wv + wu;
+      var x0 = al === "left" ? x : al === "right" ? x - tot : x - tot / 2;
+      an(v, x0, yy, size, ST.ink, "left"); if (u) an(u, x0 + wv + 8, yy, us, ST.ink, "left");
+    }
+    function rr(x, yy, w, h, r, col) { if (measure) return; sh(true); ctx.fillStyle = col; roundRect(ctx, x, yy, w, h, Math.min(r, h / 2, w / 2)); ctx.fill(); }
+    function wrapSG(s, font, maxW) { ctx.font = font; return wrap(ctx, s, maxW); }
+    (d.blocks || []).forEach(function (b) {
+      if (b.t === "head") {
+        if (logo && !measure) { sh(true); ctx.drawImage(logo, W / 2 - 37, y, 74, 74 * logo.height / logo.width); }
+        y += logo ? 74 * logo.height / logo.width + 52 : 20;
+        if (b.sur) { t(String(b.sur).toUpperCase(), W / 2, y, "700 30px " + SGF, ST.teal, "center", "7px"); y += 22; }
+        var size = 104; while (size > 64 && wAn(String(b.title).toUpperCase(), size) > W - 2 * P) size -= 4;
+        y += size; an(String(b.title || "").toUpperCase(), W / 2, y, size, ST.ink); y += 30;
+        rr(W / 2 - 120, y, 240, 8, 2, ST.teal); y += 8;
+      } else if (b.t === "hero") {
+        var hs = b.size || 130; y += hs + 20; valUnit(String(b.v), b.u, W / 2, y, hs); y += 46;
+        if (b.l) { t(String(b.l).toUpperCase(), W / 2, y, "700 25px " + SGF, ST.mut, "center", "4px"); y += 8; }
+      } else if (b.t === "stats") {
+        var it = b.items || [], n = it.length; if (!n) return;
+        var size = 82, tw = function () { return it.reduce(function (a, x) { return a + Math.max(wAn(x.v, size) + (x.u ? wAn(x.u, size * .45) + 8 : 0), wSG(String(x.l).toUpperCase(), "700 22px " + SGF) + 22); }, 0); };
+        while (size > 54 && tw() + (n - 1) * 46 > W - 2 * P) size -= 4;
+        var gap = Math.max(30, (W - 2 * P - tw()) / (n + 1)), x = P + gap;
+        y += 50 + size;
+        it.forEach(function (s) {
+          var cw = Math.max(wAn(s.v, size) + (s.u ? wAn(s.u, size * .45) + 8 : 0), wSG(String(s.l).toUpperCase(), "700 22px " + SGF) + 22);
+          valUnit(String(s.v), s.u, x + cw / 2, y, size); t(String(s.l).toUpperCase(), x + cw / 2, y + 38, "700 22px " + SGF, ST.mut, "center", "4px");
+          x += cw + gap;
+        });
+        y += 46;
+      } else if (b.t === "hbars") {
+        y += 34;
+        if (b.title) { y += 30; t(String(b.title).toUpperCase(), P, y, "700 22px " + SGF, ST.mut, "left", "4px"); y += 4; }
+        (b.items || []).forEach(function (r) {
+          y += r.gap ? 70 : 54;
+          t(r.k || "", P, y - 6, "700 27px " + SGF, ST.mut, "left");
+          var bx = P + 74, bw = W - 2 * P - 74 - 320;
+          rr(bx, y - 30, bw, 26, 13, ST.track); rr(bx, y - 30, Math.max(26, bw * Math.max(0, Math.min(1, r.w))), 26, 13, r.top ? ST.acc : ST.ink);
+          var sub = r.sub || "", ws = sub ? wSG(sub, "700 23px " + SGF) + 12 : 0;
+          t(sub, W - P, y - 6, "700 23px " + SGF, ST.mut, "right");
+          an(String(r.v), W - P - ws, y - 2, 42, ST.ink, "right");
+        });
+        y += 10;
+      } else if (b.t === "cols") {
+        var gs = b.groups || [], cw = 44, cg = 8, gg = 26, maxH = b.h || 230, totW = 0, base = b.color === "accent" ? ST.teal : (b.color || ST.ink);
+        if (b.title) { y += 56; t(String(b.title).toUpperCase(), W / 2, y, "700 22px " + SGF, ST.mut, "center", "4px"); y -= 30; }
+        var nAll = gs.reduce(function (a, g) { return a + g.items.length; }, 0);
+        if (nAll > 18) { cw = 30; cg = 6; }
+        var gW = gs.map(function (g) { var w = g.items.length * cw + (g.items.length - 1) * cg; return Math.max(w, wSG(String(g.label || "").toUpperCase(), "700 20px " + SGF) + 10, 0); });
+        totW = gW.reduce(function (a, w) { return a + w; }, 0) + (gs.length - 1) * gg;
+        if (totW > W - 2 * P) { var k = (W - 2 * P) / totW; cw *= k; cg *= k; gg *= k; gW = gW.map(function (w) { return w * k; }); totW = W - 2 * P; }
+        y += 60 + maxH; var x = (W - totW) / 2;
+        gs.forEach(function (g, gi) {
+          var w = g.items.length * cw + (g.items.length - 1) * cg, x0 = x + (gW[gi] - w) / 2;
+          g.items.forEach(function (c, i) {
+            var h = Math.max(10, maxH * Math.max(0, Math.min(1, c.h))), cx = x0 + i * (cw + cg);
+            rr(cx, y - h, cw, h, 9, c.top ? ST.acc : base);
+            if (c.v != null && c.v !== "") t(String(c.v), cx + cw / 2, y - h - 10, "700 " + (cw < 36 ? 17 : 21) + "px " + SGF, ST.ink, "center");
+          });
+          if (g.label) t(String(g.label).toUpperCase(), x + gW[gi] / 2, y + 34, "700 20px " + SGF, ST.mut, "center", "3px");
+          x += gW[gi] + gg;
+        });
+        y += g_lbl(gs) ? 40 : 6;
+      } else if (b.t === "line") {
+        var gh = b.h || 300, gw = W - 2 * P; y += 50;
+        if (!measure && b.pts && b.pts.length > 1) {
+          ctx.save(); sh(true); ctx.strokeStyle = ST.ink; ctx.lineWidth = 6; ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.beginPath();
+          b.pts.forEach(function (p, i) { var px = P + p[0] * gw, py = y + gh - p[1] * gh; if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); });
+          ctx.stroke(); ctx.restore();
+        }
+        y += gh + 40;
+        t(String(b.l || "").toUpperCase(), P, y, "700 22px " + SGF, ST.mut, "left", "4px");
+        t(String(b.r || "").toUpperCase(), W - P, y, "700 22px " + SGF, ST.mut, "right", "4px");
+        y += 6;
+      } else if (b.t === "route") {
+        // tracé GPS : pts déjà projetés en [0..1] (x) et [0..ratio] (y), départ teal, arrivée crème
+        var pts = b.pts || [], rw = W - 2 * P, ratio = b.ratio || 1, rh = Math.min(620, rw * ratio), sc = Math.min(rw, rh / ratio), ox = (W - sc) / 2;
+        y += 50;
+        if (!measure && pts.length > 1) {
+          ctx.save(); sh(true); ctx.strokeStyle = ST.ink; ctx.lineWidth = 8; ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.beginPath();
+          pts.forEach(function (p, i) { var px = ox + p[0] * sc, py = y + p[1] * sc; if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); });
+          ctx.stroke();
+          var a0 = pts[0], a1 = pts[pts.length - 1];
+          ctx.fillStyle = ST.teal; ctx.beginPath(); ctx.arc(ox + a0[0] * sc, y + a0[1] * sc, 14, 0, 7); ctx.fill();
+          ctx.fillStyle = ST.ink; ctx.beginPath(); ctx.arc(ox + a1[0] * sc, y + a1[1] * sc, 11, 0, 7); ctx.fill();
+          ctx.restore();
+        }
+        y += ratio * sc + 10;
+      } else if (b.t === "rows") {
+        y += 30;
+        (b.items || []).forEach(function (r) {
+          if (!measure) { ctx.fillStyle = ST.rule; sh(false); ctx.fillRect(P, y, W - 2 * P, 2); }
+          y += 58;
+          var al = r.dim ? .8 : 1; if (!measure) ctx.globalAlpha = al;
+          t(r.k || "", P, y - 6, "700 26px " + SGF, ST.mut, "left");
+          [r.a, r.b].forEach(function (c, ci) {
+            if (!c) return; var x = P + 120 + ci * (W - 2 * P - 120) / 2, vs = r.dim ? 32 : 42;
+            an(String(c.v), x, y - 2, vs, ci && !r.dim ? ST.acc : ST.ink, "left");
+            if (c.sub) t(c.sub, x + wAn(String(c.v), vs) + 14, y - 6, "700 23px " + SGF, ST.mut, "left");
+          });
+          if (!measure) ctx.globalAlpha = 1;
+        });
+        if (!measure) { ctx.fillStyle = ST.rule; sh(false); ctx.fillRect(P, y + 14, W - 2 * P, 2); }
+        y += 18;
+      } else if (b.t === "lines") {
+        y += 30;
+        (b.items || []).forEach(function (r) {
+          if (!measure) { ctx.fillStyle = ST.rule; sh(false); ctx.fillRect(P, y, W - 2 * P, 2); }
+          var big = !!b.big, fs = big ? 36 : 30, bs = big ? 40 : 38, bw = r.b ? Math.min(wAn(String(r.b), bs), (W - 2 * P) * .45) + 30 : 0, tl = wrapSG(r.t || "", "700 " + fs + "px " + SGF, W - 2 * P - bw);
+          y += 18;
+          var sec = r.sec || r.em;
+          if (sec) { y += 24; t(String(sec).toUpperCase(), P, y, "700 21px " + SGF, ST.teal, "left", "3px"); }
+          if (r.fmt) { var fz = big ? 60 : 46; y += fz + 12; an(String(r.fmt).toUpperCase(), P, y, fz, ST.ink, "left"); y += 6; }
+          tl.forEach(function (l, i) { y += fs + 12; t(l, P, y, "700 " + fs + "px " + SGF, ST.ink, "left"); if (!i && r.b) { var bsz = bs; while (bsz > 22 && wAn(String(r.b), bsz) > (W - 2 * P) * .45) bsz -= 2; an(String(r.b), W - P, y + 2, bsz, ST.acc, "right"); } });
+          y += 16;
+        });
+        if (!measure) { ctx.fillStyle = ST.rule; sh(false); ctx.fillRect(P, y, W - 2 * P, 2); }
+        y += 4;
+      } else if (b.t === "scoreline") {
+        // score en bandeau discret sous la séance : « MON SCORE  7 + 12  ·  RX · 15 MIN · RPE 8 »
+        y += 84; var lab = String(b.l || "Mon score").toUpperCase(), lw = wSG(lab, "700 22px " + SGF) + lab.length * 4 + 20, vw = wAn(String(b.v || ""), 48), dt = String(b.d || "").toUpperCase(), dw = dt ? wSG(dt, "700 22px " + SGF) + dt.length * 3 + 22 : 0;
+        var tot = lw + vw + dw, x0 = (W - tot) / 2;
+        t(lab, x0, y - 6, "700 22px " + SGF, ST.teal, "left", "4px");
+        an(String(b.v || ""), x0 + lw, y, 48, ST.ink, "left");
+        if (dt) t(dt, x0 + lw + vw + 22, y - 6, "700 22px " + SGF, ST.mut, "left", "3px");
+        y += 6;
+      } else if (b.t === "text") {
+        var font = b.big ? "700 34px " + SGF : "500 30px " + SGF, lh = b.big ? 46 : 42; y += 30;
+        (b.lines || []).forEach(function (para) {
+          wrapSG(String(para), font, W - 2 * P).forEach(function (l) { y += lh; t(l, W / 2, y, font, b.mut ? ST.mut : ST.ink, "center"); });
+        });
+      } else if (b.t === "foot") {
+        y += 70; t(String(b.text || "").toUpperCase(), W / 2, y, "700 24px " + SGF, ST.mut, "center", "5px");
+      }
+    });
+    function g_lbl(gs) { return gs.some(function (g) { return g.label; }); }
+    return y + 60;
+  }
+  function lighten(hex, k) { var c = hexRgb(hex) || [20, 165, 149]; return "#" + c.map(function (v) { return Math.round(v + (255 - v) * k).toString(16).padStart(2, "0"); }).join(""); }
+  // d.accent : couleur d'accent choisie (teal UDT par défaut) → titre de rubrique, barres mises en avant, RPE
+  function stickerCanvas(d) {
+    return Promise.all([stFonts(), stLogo()]).then(function (r) {
+      var logo = r[1], W = 1080, c = document.createElement("canvas"), ctx = c.getContext("2d");
+      var keep = { teal: ST.teal, acc: ST.acc };
+      if (d.accent && hexRgb(d.accent)) { ST.teal = d.accent; ST.acc = lighten(d.accent, .45); }
+      try {
+        c.width = W; c.height = 10; var H = stDraw(ctx, d, W, logo, true);
+        c.width = W; c.height = Math.ceil(H); ctx.clearRect(0, 0, W, c.height);
+        stDraw(ctx, d, W, logo, false);
+      } finally { ST.teal = keep.teal; ST.acc = keep.acc; }
+      return c;
+    });
+  }
+  function sticker(d) {
+    return stickerCanvas(d).then(function (c) {
+      return new Promise(function (res) { c.toBlob(function (b) { if (b) deliver(b, slug(d.file || "seance") + ".png"); res(b); }, "image/png"); });
+    });
+  }
+
+  window.udtZonesExport = { png: png, csv: csv, sticker: sticker, stickerCanvas: stickerCanvas, palette: PALETTE.slice(), logo: LOGO_DEFAULT };
 })();
