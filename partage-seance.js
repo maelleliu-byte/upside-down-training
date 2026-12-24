@@ -186,7 +186,7 @@
       } else if (/^(time|rounds|reps|weight|distance|calories|watt|pace)$/.test(tp) && txt.length <= 18) {
         var lab = { time: 'Temps', rounds: 'Rounds + reps', reps: 'Reps', weight: 'Charge', distance: 'Distance', calories: 'Calories', watt: 'Puissance', pace: 'Allure' }[tp];
         var mU = txt.match(/^([\d\s+:.,]+?)\s*(kg|m|km|cal|w|\/km)?$/i);
-        B.push({ t: 'hero', v: mU ? mU[1].trim() : txt, u: mU && mU[2] ? mU[2].toUpperCase() : '', l: lab + (lvl(sc) ? ' · ' + lvl(sc) : '') });
+        B.push({ t: 'hero', v: mU ? mU[1].trim() : txt, u: mU && mU[2] ? mU[2].toUpperCase() : '', l: lab + (D.s.type === 'wod' && lvl(sc) ? ' · ' + lvl(sc) : '') });
         var stt = loadStats(D, []); if (stt.length) B.push({ t: 'stats', items: stt });
       } else {
         var stt2 = loadStats(D, []); if (stt2.length) B.push({ t: 'stats', items: stt2 });
@@ -196,14 +196,18 @@
     B.push(foot(D));
     return B;
   }
+  function scoreLine(D) {
+    var r = recapBlocks(D), h = r.filter(function (b) { return b.t === 'hero'; })[0], st = r.filter(function (b) { return b.t === 'stats'; })[0];
+    var v = h ? h.v + (h.u ? ' ' + h.u : '') : String(D.score.score_text || '').split('\n')[0].slice(0, 40);
+    var det = []; if (D.s.type === 'wod' && lvl(D.score)) det.push(lvl(D.score));
+    if (D.load && D.load.min) det.push(D.load.min + ' min');
+    var rpe = (D.load && D.load.rpe) || D.score.rpe; if (rpe) det.push('RPE ' + fr(rpe));
+    return { t: 'scoreline', l: 'Mon score', v: v, d: det.join(' · ') };
+  }
   function seanceBlocks(D, withScore) {
-    var B = [head(D)], items = seanceLines(D.secs, withScore ? 9 : 13);
-    if (withScore && D.score) {
-      var r = recapBlocks(D).filter(function (b) { return b.t === 'hero' || b.t === 'stats'; });
-      if (!r.length && D.score.score_text) r = [{ t: 'text', big: true, lines: [String(D.score.score_text).slice(0, 160)] }];
-      B = B.concat(r.map(function (b) { return b.t === 'hero' ? Object.assign({}, b) : b; }));
-    }
-    if (items.length) B.push({ t: 'lines', items: items });
+    var B = [head(D)], items = seanceLines(D.secs, 12);
+    if (items.length) B.push({ t: 'lines', big: true, items: items });
+    if (withScore && D.score) B.push(scoreLine(D));
     B.push(foot(D));
     return B;
   }

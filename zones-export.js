@@ -269,7 +269,7 @@
         y += size; an(String(b.title || "").toUpperCase(), W / 2, y, size, ST.ink); y += 30;
         rr(W / 2 - 120, y, 240, 8, 2, ST.teal); y += 8;
       } else if (b.t === "hero") {
-        y += 200; valUnit(String(b.v), b.u, W / 2, y, 190); y += 46;
+        var hs = b.size || 130; y += hs + 20; valUnit(String(b.v), b.u, W / 2, y, hs); y += 46;
         if (b.l) { t(String(b.l).toUpperCase(), W / 2, y, "700 25px " + SGF, ST.mut, "center", "4px"); y += 8; }
       } else if (b.t === "stats") {
         var it = b.items || [], n = it.length; if (!n) return;
@@ -345,16 +345,24 @@
         y += 30;
         (b.items || []).forEach(function (r) {
           if (!measure) { ctx.fillStyle = ST.rule; sh(false); ctx.fillRect(P, y, W - 2 * P, 2); }
-          var bs = 38, bw = r.b ? Math.min(wAn(String(r.b), bs), (W - 2 * P) * .45) + 30 : 0, tl = wrapSG(r.t || "", "700 30px " + SGF, W - 2 * P - bw);
+          var big = !!b.big, fs = big ? 36 : 30, bs = big ? 40 : 38, bw = r.b ? Math.min(wAn(String(r.b), bs), (W - 2 * P) * .45) + 30 : 0, tl = wrapSG(r.t || "", "700 " + fs + "px " + SGF, W - 2 * P - bw);
           y += 18;
           var sec = r.sec || r.em;
           if (sec) { y += 24; t(String(sec).toUpperCase(), P, y, "700 21px " + SGF, ST.teal, "left", "3px"); }
-          if (r.fmt) { y += 58; an(String(r.fmt).toUpperCase(), P, y, 46, ST.ink, "left"); y += 6; }
-          tl.forEach(function (l, i) { y += 42; t(l, P, y, "700 30px " + SGF, ST.ink, "left"); if (!i && r.b) { var bsz = bs; while (bsz > 22 && wAn(String(r.b), bsz) > (W - 2 * P) * .45) bsz -= 2; an(String(r.b), W - P, y + 2, bsz, ST.acc, "right"); } });
+          if (r.fmt) { var fz = big ? 60 : 46; y += fz + 12; an(String(r.fmt).toUpperCase(), P, y, fz, ST.ink, "left"); y += 6; }
+          tl.forEach(function (l, i) { y += fs + 12; t(l, P, y, "700 " + fs + "px " + SGF, ST.ink, "left"); if (!i && r.b) { var bsz = bs; while (bsz > 22 && wAn(String(r.b), bsz) > (W - 2 * P) * .45) bsz -= 2; an(String(r.b), W - P, y + 2, bsz, ST.acc, "right"); } });
           y += 16;
         });
         if (!measure) { ctx.fillStyle = ST.rule; sh(false); ctx.fillRect(P, y, W - 2 * P, 2); }
         y += 4;
+      } else if (b.t === "scoreline") {
+        // score en bandeau discret sous la séance : « MON SCORE  7 + 12  ·  RX · 15 MIN · RPE 8 »
+        y += 84; var lab = String(b.l || "Mon score").toUpperCase(), lw = wSG(lab, "700 22px " + SGF) + lab.length * 4 + 20, vw = wAn(String(b.v || ""), 48), dt = String(b.d || "").toUpperCase(), dw = dt ? wSG(dt, "700 22px " + SGF) + dt.length * 3 + 22 : 0;
+        var tot = lw + vw + dw, x0 = (W - tot) / 2;
+        t(lab, x0, y - 6, "700 22px " + SGF, ST.teal, "left", "4px");
+        an(String(b.v || ""), x0 + lw, y, 48, ST.ink, "left");
+        if (dt) t(dt, x0 + lw + vw + 22, y - 6, "700 22px " + SGF, ST.mut, "left", "3px");
+        y += 6;
       } else if (b.t === "text") {
         var font = b.big ? "700 34px " + SGF : "500 30px " + SGF, lh = b.big ? 46 : 42; y += 30;
         (b.lines || []).forEach(function (para) {

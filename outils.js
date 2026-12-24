@@ -21,11 +21,11 @@
   // Idem pour ef.html (profil endurance fondamentale)
   var EF_VERSION = '2026-12-13i';
   // Idem pour pc.html (profil puissance / vitesse critique)
-  var PC_VERSION = '2026-12-24a';
+  var PC_VERSION = '2026-12-24b';
   // Idem pour lv-test.html (profil charge-vitesse · test standardisé)
-  var LV_VERSION = '2026-12-24a';
+  var LV_VERSION = '2026-12-24b';
   // Idem pour lactate.html (profilage lactate · profilage RPE, protocole 41)
-  var ENDU_VERSION = '2026-12-24a';
+  var ENDU_VERSION = '2026-12-24b';
 
   // Onglets de la boîte à outils (ordre d'affichage)
   var CATS = [
