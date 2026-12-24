@@ -126,7 +126,7 @@
     var foot = dateFr((D.score && D.score.done_at) || D.s.date) + (wk ? ' · SEMAINE ' + wk.replace(/\s/g, '') : '');
     return { title: t, sur: sur, foot: foot };
   }
-  function head(D) { var p = titleParts(D); return { t: 'head', sur: p.sur, title: p.title }; }
+  function head(D) { var p = titleParts(D); return { t: 'head', sur: String(p.sur).toUpperCase() === String(p.title).toUpperCase() ? '' : p.sur, title: p.title }; }
   function foot(D) { return { t: 'foot', text: titleParts(D).foot }; }
   function loadStats(D, arr) {
     arr = arr || [];
@@ -241,13 +241,50 @@
   }
   function scoreLine(D) {
     var r = recapBlocks(D), h = r.filter(function (b) { return b.t === 'hero'; })[0], st = r.filter(function (b) { return b.t === 'stats'; })[0];
-    var v = h ? h.v + (h.u ? ' ' + h.u : '') : String(D.score.score_text || '').split('\n')[0].slice(0, 40);
+    var raw = String(D.score.score_text || '').trim(), parts = raw.split(/\s*\|\s*/).filter(Boolean);
+    var v = (!(D.score.sets && D.score.sets.length) && parts.length > 1 && parts.length <= 6 && parts.every(function (x) { return x.length <= 8; })) ? parts.join(' · ')
+      : h ? h.v + (h.u ? ' ' + h.u : '') : raw.split('\n')[0].slice(0, 40);
     var det = []; if (D.s.type === 'wod' && lvl(D.score)) det.push(lvl(D.score));
     if (D.load && D.load.min) det.push(D.load.min + ' min');
     var rpe = (D.load && D.load.rpe) || D.score.rpe; if (rpe) det.push('RPE ' + fr(rpe));
     return { t: 'scoreline', l: 'Mon score', v: v, d: det.join(' · ') };
   }
+  /* WOD : lecture fine du contenu (format, sets, reps, charges) pour la mise en page « affiche » */
+  function wodParse(html) {
+    var out = { fmt: '', sub: '', groups: [] }, cur = null, pre = [];
+    String(html || '').split(/<br\s*\/?>|\n/i).forEach(function (raw) {
+      var r = raw.trim(); if (!r) return;
+      var txt = cleanRefs(decode(r.replace(/<[^>]+>/g, ' '))); if (!txt || /^_{3,}/.test(txt)) return;
+      var title = /^<b>\s*<i>|^<i>\s*<b>/i.test(r), cue = !title && /^<i>/i.test(r);
+      if (cue || isCueText(txt)) return;
+      if (/^(SET|ROUND|PART(IE)?|BLOC|BLOCK)\s*\d+\.?$/i.test(txt) || (title && txt.length < 30 && !RX_FMT.test(txt))) { cur = { label: txt.replace(/\.$/, ''), fmt: '', items: [] }; out.groups.push(cur); return; }
+      if (RX_FMT.test(txt) && txt.length < 60) {
+        if (cur && cur.items.length === 0) cur.fmt = txt; else if (!cur && !out.fmt) out.fmt = txt; else if (!cur) out.sub = out.sub ? out.sub + ' · ' + txt : txt; else cur = (out.groups.push(cur = { label: '', fmt: txt, items: [] }), cur);
+        return;
+      }
+      var m = txt.match(/^((?:\d+(?:[.,]\d+)?(?:\/\d+)?\s*(?:x\s*)?(?:CAL|M|KM|REPS?|\")?|MAX(?:\s+REPS?)?|\d+:\d+))\s+(.+)$/i), it;
+      if (m) it = { r: m[1].trim(), t: m[2] }; else it = { r: '', t: txt };
+      var w = it.t.match(/^(.*?)\s+(@?\s*\d+(?:[.,]\d+)?(?:\s*\/\s*\d+(?:[.,]\d+)?)?\s*(?:kg|lb|%.*)?|\d+\s*%\s*(?:1RM|VC|PC))$/i);
+      if (w && /[A-Z]/i.test(w[1])) { it.t = w[1]; it.w = w[2].trim() + (/kg|lb|%/i.test(w[2]) ? '' : ' kg'); }
+      if (!cur) { cur = { label: '', fmt: '', items: [] }; out.groups.push(cur); }
+      cur.items.push(it);
+    });
+    // format principal : « 3 SETS 4:00 ON / 2:00 OFF » → titre « 4:00 ON / 2:00 OFF » + sous-titre « 3 SETS »
+    var mm = out.fmt.match(/^(\d+\s*(?:SETS?|ROUNDS?|TOURS?))\s+(.+)$/i);
+    if (mm) { out.fmt = mm[2]; out.sub = mm[1] + (out.sub ? ' · ' + out.sub : ''); }
+    out.groups = out.groups.filter(function (g) { return g.items.length; }).slice(0, 6);
+    out.groups.forEach(function (g) { g.items = g.items.slice(0, 8); });
+    return out;
+  }
   function seanceBlocks(D, withScore) {
+    if (D.s.type === 'wod') {
+      var wp = wodParse(D.s.content);
+      if (wp.groups.length) {
+        var W0 = [head(D), { t: 'wod', fmt: wp.fmt, sub: wp.sub, groups: wp.groups }];
+        if (withScore && D.score) W0.push(scoreLine(D));
+        W0.push(foot(D)); return W0;
+      }
+    }
     var B = [head(D)], items = seanceLines(D.secs, 12);
     if (items.length) B.push({ t: 'lines', big: true, items: items });
     if (withScore && D.score) B.push(scoreLine(D));

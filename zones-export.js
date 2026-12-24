@@ -341,6 +341,31 @@
           ctx.restore();
         }
         y += ratio * sc + 10;
+      } else if (b.t === "wod") {
+        // WOD « affiche » : format en titre, sets centrés, reps en couleur, point entre les sets
+        var MF = "700 38px " + SGF, WF = "500 34px " + SGF;
+        if (b.fmt) { y += 104; an(String(b.fmt).toUpperCase(), W / 2, y, 70, ST.ink); }
+        if (b.sub) { y += 46; t(String(b.sub).toUpperCase(), W / 2, y, "700 24px " + SGF, ST.mut, "center", "5px"); }
+        (b.groups || []).forEach(function (g, gi) {
+          if (gi) { y += 40; if (!measure) { sh(true); ctx.fillStyle = ST.teal; ctx.beginPath(); ctx.arc(W / 2, y, 6, 0, 7); ctx.fill(); } y += 6; }
+          y += 40;
+          if (g.label) { y += 18; t(String(g.label).toUpperCase(), W / 2, y, "700 24px " + SGF, ST.teal, "center", "7px"); }
+          if (g.fmt) { y += 52; an(String(g.fmt).toUpperCase(), W / 2, y, 44, ST.ink); }
+          (g.items || []).forEach(function (it) {
+            var segs = [];
+            if (it.r) segs.push([it.r + " ", MF, ST.acc]);
+            segs.push([it.t || "", MF, ST.ink]);
+            if (it.w) segs.push([" " + it.w, WF, ST.mut]);
+            var tw = segs.reduce(function (a, sg) { return a + wSG(sg[0], sg[1]); }, 0);
+            if (tw > W - 2 * P) { // trop long : reps + mouvement sur une ligne réduite
+              segs = segs.map(function (sg) { return [sg[0], sg[1].replace("38px", "31px").replace("34px", "28px"), sg[2]]; });
+              tw = segs.reduce(function (a, sg) { return a + wSG(sg[0], sg[1]); }, 0);
+            }
+            y += 56; var x = (W - tw) / 2;
+            segs.forEach(function (sg) { t(sg[0], x, y, sg[1], sg[2], "left"); x += wSG(sg[0], sg[1]); });
+          });
+        });
+        y += 6;
       } else if (b.t === "rows") {
         y += 30;
         (b.items || []).forEach(function (r) {
