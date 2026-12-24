@@ -1,0 +1,409 @@
+/* ============================================================================
+ * partage-seance.js — « Partager » une séance en sticker façon Strava
+ * ----------------------------------------------------------------------------
+ * Bouton « Partager » sur chaque carte séance (à côté du classement). Il ouvre
+ * un panneau avec plusieurs présentations, toutes en PNG SANS FOND (à poser sur
+ * une photo ou une vidéo en story) :
+ *   1. Récap       : le score mis en forme (allures, charges, watts, rounds…)
+ *   2. Séance      : la séance prescrite seule
+ *   3. Séance + score
+ *   4. Courbe FC   : si un fichier de montre (.fit, .gpx, .tcx) est ajouté :
+ *                    courbe de fréquence cardiaque + intervalles sans les repos
+ * Le rendu passe par udtZonesExport.sticker (zones-export.js), charte UDT.
+ * Le fichier de montre est lu dans le téléphone, il n'est pas envoyé ni stocké.
+ * ========================================================================== */
+(function () {
+  'use strict';
+  if (window.__patchBound_partageSeance) return;
+  window.__patchBound_partageSeance = true;
+
+  function esc(s) { return (s == null ? '' : String(s)).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function toast(m) { if (typeof showToast === 'function') showToast(m); }
+  function me() { return (typeof currentUser !== 'undefined' && currentUser) ? currentUser : null; }
+  function fr(n, d) { if (n == null || isNaN(n)) return ''; var s = (d != null ? Number(n).toFixed(d) : String(Math.round(n * 10) / 10)); return s.replace('.', ','); }
+  function mmss(sec) { sec = Math.round(sec); var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); }
+  function dateFr(iso) { if (!iso) return ''; var d = new Date(iso + 'T12:00:00'); return isNaN(d) ? '' : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }).replace('.', ''); }
+  function sum(a) { return a.reduce(function (x, y) { return x + y; }, 0); }
+  function avg(a) { return a.length ? sum(a) / a.length : 0; }
+
+  var TYPE_SUR = { run: 'Course à pied', engine: 'Engine', strength: 'Force', weightlifting: 'Weightlifting', wod: 'WOD', bodybuilding: 'Renfo', renforcement: 'Renfo', gymnastics: 'Gymnastics', skill: 'Skill', mobility: 'Mobilité' };
+
+  /* ---------- séance prescrite : HTML → lignes ---------- */
+  function decode(s) { var t = document.createElement('textarea'); t.innerHTML = s; return t.value; }
+  function cleanRefs(s) {
+    return s.replace(/(\d+(?:[.,]\d+)?)\s*%\s*\|([^|]*)\|([^|]*)\|(?:([^|%a-z]*)\|)?/g, function (_, p, a, b, c) {
+      var all = (a + ' ' + b + ' ' + (c || '')).toUpperCase(), tag = /VITESSE CRITIQUE/.test(all) ? 'VC' : /PUISSANCE CRITIQUE/.test(all) ? 'PC' : /1RM/.test(all) ? '1RM' : '';
+      return p + ' %' + (tag ? ' ' + tag : '');
+    }).replace(/\s+/g, ' ').trim();
+  }
+  function parseContent(html) {
+    var secs = [], cur = { name: '', lines: [] };
+    String(html || '').split(/<br\s*\/?>|\n/i).forEach(function (raw) {
+      var r = raw.trim(); if (!r) return;
+      var txt = cleanRefs(decode(r.replace(/<[^>]+>/g, ' ')));
+      if (!txt) return;
+      if (/^_{3,}$/.test(txt)) { if (cur.lines.length || cur.name) secs.push(cur); cur = { name: '', lines: [] }; return; }
+      if (/^_{3,}/.test(txt)) return;
+      var isTitle = /^<b>\s*<i>/i.test(r) || /^<i>\s*<b>/i.test(r), isCue = !isTitle && /^<i>/i.test(r);
+      if (isTitle && !cur.lines.length && !cur.name) { cur.name = txt; return; }
+      if (isCue) return; // conseils du coach : pas sur le sticker
+      cur.lines.push(txt);
+    });
+    if (cur.lines.length || cur.name) secs.push(cur);
+    return secs;
+  }
+  var RX_FMT = /^(\d+\s*(SETS?|ROUNDS?|RFT|TOURS?)\b|AMRAP|EMOM|E\d+MOM|EVERY|FOR TIME|TABATA|CUMULER|CHIPPER|\d+:\d+\s+(TO FIND|AMRAP|EMOM|FOR)|REST\b|DEATH BY)/i;
+  var RX_TGT = /^(FROM|START AT|À|A)\s|^\d+(?:[.,]\d+)?\s*%|^RPE\b|^@/i;
+  function isCueText(t) { var low = (t.match(/[a-zàâçéèêëîïôûù]/g) || []).length, up = (t.match(/[A-ZÀÂÇÉÈÊËÎÏÔÛÙ]/g) || []).length; return t.length > 34 && low > up * 1.5 && !/^\d/.test(t); }
+  function shortTgt(t) {
+    var m = t.match(/^(?:FROM\s+)?(\d+(?:[.,]\d+)?)\s*%\s*(VC|PC|1RM)?\s+TO\s+(\d+(?:[.,]\d+)?)\s*%\s*(VC|PC|1RM)?/i);
+    if (m) return m[1] + '→' + m[3] + ' % ' + (m[4] || m[2] || '');
+    return t.replace(/^START AT\s+/i, '').replace(/\s+or\s+/i, ' · ').replace(/\s*\/\s*/g, '/').trim();
+  }
+  function seanceLines(secs, max) {
+    var items = [], n = 0;
+    mainSections(secs).forEach(function (s) {
+      var sec = s.name || '', fmt = '';
+      s.lines.forEach(function (l) {
+        if (n >= max) return;
+        if (isCueText(l)) return;
+        if (/^\d+\.\s+[A-ZÀ-Ü]/.test(l) && l.length < 40) { sec = l.replace(/^\d+\.\s+/, ''); return; }
+        if (RX_FMT.test(l) && l.length < 60) { fmt = fmt ? fmt + ' · ' + l : l; return; }
+        if (RX_TGT.test(l) && items.length) { var last = items[items.length - 1]; last.b = last.b ? last.b + ' · ' + shortTgt(l) : shortTgt(l); return; }
+        var m = l.match(/^(.*?)\s+((?:\d+(?:[.,]\d+)?\s*%\s*(?:VC|PC|1RM)?(?:\s*\/\s*\d+(?:[.,]\d+)?\s*%\s*(?:VC|PC|1RM)?)?)|(?:RPE\s*[\d\-\/,]+))$/i);
+        items.push({ sec: sec, fmt: fmt, t: m && m[1] ? m[1] : l, b: m && m[1] ? m[2] : '' }); sec = ''; fmt = ''; n++;
+      });
+    });
+    return items;
+  }
+  function mainSections(secs) {
+    var skip = /^(WARM ?UP|ÉCHAUFFEMENT|ECHAUFFEMENT|MOBILIT|RECUP|RÉCUP|COOL ?DOWN|RETOUR AU CALME|INFORMATIONS)/i;
+    var m = secs.filter(function (s) { return !skip.test(s.name || ''); });
+    return m.length ? m : secs;
+  }
+  function distancesOf(secs) {
+    var out = [];
+    mainSections(secs).forEach(function (s) { s.lines.forEach(function (l) {
+      var m = l.match(/^(?:\d+\s*x\s*)?(\d+(?:[.,]\d+)?)\s*(m|km)\b/i);
+      if (m) out.push(m[1].replace('.', ',') + ' ' + m[2].toLowerCase());
+    }); });
+    return out;
+  }
+
+  /* ---------- données ---------- */
+  async function loadData(sid) {
+    var u = me(); if (!u) throw new Error('Connecte-toi pour partager');
+    var s = null, perso = true;
+    var r = await sb.from('personal_sessions').select('id,date,title,type,score_type,content,source_block_id,athlete_id').eq('id', sid).maybeSingle();
+    s = r.data;
+    if (!s) { perso = false; r = await sb.from('sessions').select('id,date,title,type,score_type,content,programme_id').eq('id', sid).maybeSingle(); s = r.data; }
+    if (!s) throw new Error('Séance introuvable');
+    var ids = [s.id]; if (s.source_block_id) ids.push(s.source_block_id);
+    var sc = (await sb.from('wod_scores').select('score_text,score_value,score_type,sets_data,level,rpe,done_at,created_at').eq('athlete_id', u.id).in('session_id', ids).order('created_at', { ascending: false }).limit(1)).data;
+    var load = null;
+    try {
+      var q = sb.from('training_load_blocks').select('rpe,minutes').eq('athlete_id', u.id);
+      q = perso ? q.or('personal_session_id.eq.' + s.id + (s.source_block_id ? ',session_id.eq.' + s.source_block_id : '')) : q.eq('session_id', s.id);
+      var L = (await q).data || [];
+      if (L.length) load = { rpe: Math.max.apply(null, L.map(function (x) { return +x.rpe || 0; })), min: sum(L.map(function (x) { return +x.minutes || 0; })) };
+    } catch (e) {}
+    var prog = '';
+    if (!perso && s.programme_id) { try { prog = ((await sb.from('programmes').select('name').eq('id', s.programme_id).maybeSingle()).data || {}).name || ''; } catch (e) {} }
+    var sets = null; try { sets = sc && sc[0] && sc[0].sets_data ? (typeof sc[0].sets_data === 'string' ? JSON.parse(sc[0].sets_data) : sc[0].sets_data) : null; } catch (e) {}
+    return { s: s, perso: perso, prog: prog, score: sc && sc[0] ? Object.assign({}, sc[0], { sets: Array.isArray(sets) ? sets : null }) : null, load: load, secs: parseContent(s.content) };
+  }
+  function titleParts(D) {
+    var t = String(D.s.title || ''), wk = (t.match(/\bWEEK\s*(\d+\s*\/\s*\d+)/i) || [])[1];
+    t = t.replace(/\s*[-–·|]*\s*\bWEEK\s*\d+\s*\/\s*\d+/i, '').replace(/\s*\|\|\s*/g, ' · ').trim();
+    var sur = D.prog && !/^__/.test(D.prog) ? D.prog : (TYPE_SUR[D.s.type] || D.s.type || '');
+    var foot = dateFr((D.score && D.score.done_at) || D.s.date) + (wk ? ' · SEMAINE ' + wk.replace(/\s/g, '') : '');
+    return { title: t, sur: sur, foot: foot };
+  }
+  function head(D) { var p = titleParts(D); return { t: 'head', sur: p.sur, title: p.title }; }
+  function foot(D) { return { t: 'foot', text: titleParts(D).foot }; }
+  function loadStats(D, arr) {
+    arr = arr || [];
+    if (D.load && D.load.min) arr.push({ v: String(D.load.min), u: 'MIN', l: 'Durée' });
+    var rpe = (D.load && D.load.rpe) || (D.score && D.score.rpe);
+    if (rpe) arr.push({ v: fr(rpe), l: 'RPE séance' });
+    return arr.slice(0, 4);
+  }
+  function lvl(sc) { var m = { rx: 'RX', intermediate: 'INTER', scaled: 'SCALED', foundation: 'FOUNDATION' }; return sc && sc.level ? m[sc.level] || '' : ''; }
+
+  /* ---------- récap du score ---------- */
+  function recapBlocks(D) {
+    var sc = D.score, B = [head(D)];
+    if (!sc) { B.push({ t: 'text', lines: ['Pas encore de score sur cette séance.'], mut: true }); B.push(foot(D)); return B; }
+    var S = sc.sets || [];
+    var iv = S.filter(function (x) { return x && x.serie != null && x.value != null; });
+    var str = S.filter(function (x) { return x && x.kind === 'str' && x.value != null; });
+    var parts = S.filter(function (x) { return x && x.label && x.part != null && x.value != null && x.kind !== 'str'; });
+    if (iv.length) {
+      var unit = iv[0].unit || '', isPace = /\/km|\/500|\/100/.test(unit), vals = iv.map(function (x) { return +x.value; });
+      var mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals), a = avg(vals), rpes = iv.map(function (x) { return +x.rpe; }).filter(function (x) { return x > 0; });
+      var fmt = function (v) { return isPace ? mmss(v) : fr(v); };
+      var h = function (v) { return mx === mn ? .8 : isPace ? .35 + .65 * (mx - v) / (mx - mn) : .35 + .65 * (v - mn) / (mx - mn); };
+      B.push({ t: 'hero', v: isPace ? fmt(a) : String(Math.round(a)), u: unit.replace('/', '/ ').toUpperCase().replace('/ ', '/'), l: 'Moyenne sur ' + iv.length + ' répétitions' });
+      var st = [{ v: String(iv.length), l: 'Répétitions' }];
+      if (!isPace && unit === 'W') st.push({ v: '±' + Math.round((mx - mn) / 2), u: 'W', l: 'Écart' });
+      if (isPace) st.push({ v: mmss(mn), u: unit.toUpperCase(), l: 'Plus rapide' });
+      if (rpes.length) st.push({ v: fr(avg(rpes), 1), l: 'RPE moyen' });
+      B.push({ t: 'stats', items: loadStats(D, st) });
+      var series = {}; iv.forEach(function (x) { (series[x.serie] = series[x.serie] || []).push(x); });
+      var keys = Object.keys(series).sort(function (p, q) { return p - q; }), perSerie = series[keys[0]].length, dists = distancesOf(D.secs);
+      if (perSerie <= 2 && keys.length <= 10 && isPace) {
+        B.push({ t: 'rows', items: keys.map(function (k) { var r = series[k]; return { k: 'S' + k,
+          a: { v: fmt(r[0].value), sub: (dists[0] || '') + (r[0].rpe ? ' · RPE ' + fr(r[0].rpe) : '') },
+          b: r[1] ? { v: fmt(r[1].value), sub: (dists[1] || '') + (r[1].rpe ? ' · RPE ' + fr(r[1].rpe) : '') } : null }; }) });
+      } else {
+        B.push({ t: 'cols', groups: keys.map(function (k) { return { label: keys.length > 1 ? 'Série ' + k : '', items: series[k].map(function (x) { return { h: h(+x.value), v: fmt(+x.value), top: +x.value === (isPace ? mn : mx) }; }) }; }) });
+      }
+    } else if (str.length) {
+      var top = str.reduce(function (p, q) { return +q.value >= +p.value ? q : p; }), lo = Math.min.apply(null, str.map(function (x) { return +x.value; }));
+      var ton = sum(str.map(function (x) { return (+x.reps || 1) * +x.value; })), reps = sum(str.map(function (x) { return +x.reps || 1; }));
+      B.push({ t: 'hero', v: fr(top.value), u: (top.unit || 'kg').toUpperCase(), l: 'Top set · ' + (top.reps || 1) + ' rep' + ((top.reps || 1) > 1 ? 's' : '') + (top.rpe ? ' · RPE ' + fr(top.rpe) : '') });
+      B.push({ t: 'stats', items: loadStats(D, [{ v: fr(ton), u: 'KG', l: 'Tonnage' }, { v: String(reps), l: 'Reps' }]) });
+      var base = lo * .7;
+      B.push({ t: 'hbars', items: str.slice(0, 10).map(function (x, i) { return { k: 'S' + (i + 1), w: (+x.value - base) / (+top.value - base || 1), v: (x.reps || 1) + ' × ' + fr(x.value), sub: x.rpe ? 'RPE ' + fr(x.rpe) : '', top: x === top }; }) });
+    } else if (parts.length) {
+      var groups = [], byL = {};
+      parts.forEach(function (x) { if (!byL[x.part]) { byL[x.part] = { label: x.label, items: [] }; groups.push(byL[x.part]); } byL[x.part].items.push(+x.value); });
+      var heavy = /FORCE|PULL|DEADLIFT|DL\b|SQUAT$/i, main = groups.filter(function (g) { return !heavy.test(g.label); });
+      var pool = (main.length ? main : groups), best = Math.max.apply(null, [].concat.apply([], pool.map(function (g) { return g.items; })).filter(function (v) { return v > 0; }));
+      var mxAll = Math.max.apply(null, [].concat.apply([], groups.map(function (g) { return g.items; })));
+      var bestLab = (pool.filter(function (g) { return g.items.indexOf(best) >= 0; })[0] || {}).label || '';
+      B.push({ t: 'hero', v: fr(best), u: 'KG', l: 'Meilleur ' + bestLab.toLowerCase() });
+      B.push({ t: 'stats', items: loadStats(D, [{ v: String(parts.length), l: 'Séries' }]) });
+      B.push({ t: 'cols', groups: groups.map(function (g) { return { label: g.label, items: g.items.filter(function (v) { return v > 0; }).map(function (v) { return { h: v / mxAll, v: fr(v), top: v === best && pool.indexOf(g) >= 0 }; }) }; }) });
+    } else {
+      var txt = String(sc.score_text || '').trim(), multi = txt.split(/\s*\|\s*/).filter(Boolean);
+      var tp = sc.score_type || D.s.score_type || '';
+      if (multi.length > 1 && multi.every(function (x) { return /^[\d.,:]+$/.test(x); })) {
+        var nums = multi.map(function (x) { return parseFloat(x.replace(',', '.')); }), mxn = Math.max.apply(null, nums);
+        B.push({ t: 'hero', v: fr(sum(nums)), l: 'Total' + (lvl(sc) ? ' · ' + lvl(sc) : '') });
+        B.push({ t: 'stats', items: loadStats(D, [{ v: String(multi.length), l: 'Rounds' }, { v: fr(mxn), l: 'Meilleur' }]) });
+        B.push({ t: 'cols', groups: [{ label: '', items: nums.map(function (v) { return { h: v / mxn, v: fr(v), top: v === mxn }; }) }] });
+      } else if (/^(time|rounds|reps|weight|distance|calories|watt|pace)$/.test(tp) && txt.length <= 18) {
+        var lab = { time: 'Temps', rounds: 'Rounds + reps', reps: 'Reps', weight: 'Charge', distance: 'Distance', calories: 'Calories', watt: 'Puissance', pace: 'Allure' }[tp];
+        var mU = txt.match(/^([\d\s+:.,]+?)\s*(kg|m|km|cal|w|\/km)?$/i);
+        B.push({ t: 'hero', v: mU ? mU[1].trim() : txt, u: mU && mU[2] ? mU[2].toUpperCase() : '', l: lab + (lvl(sc) ? ' · ' + lvl(sc) : '') });
+        var stt = loadStats(D, []); if (stt.length) B.push({ t: 'stats', items: stt });
+      } else {
+        var stt2 = loadStats(D, []); if (stt2.length) B.push({ t: 'stats', items: stt2 });
+        B.push({ t: 'text', big: true, lines: txt.split(/\n+/).slice(0, 6) });
+      }
+    }
+    B.push(foot(D));
+    return B;
+  }
+  function seanceBlocks(D, withScore) {
+    var B = [head(D)], items = seanceLines(D.secs, withScore ? 9 : 13);
+    if (withScore && D.score) {
+      var r = recapBlocks(D).filter(function (b) { return b.t === 'hero' || b.t === 'stats'; });
+      if (!r.length && D.score.score_text) r = [{ t: 'text', big: true, lines: [String(D.score.score_text).slice(0, 160)] }];
+      B = B.concat(r.map(function (b) { return b.t === 'hero' ? Object.assign({}, b) : b; }));
+    }
+    if (items.length) B.push({ t: 'lines', items: items });
+    B.push(foot(D));
+    return B;
+  }
+
+  /* ---------- fichiers de montre ---------- */
+  function parseFIT(buf) {
+    var dv = new DataView(buf), hs = dv.getUint8(0), size = dv.getUint32(4, true), end = Math.min(buf.byteLength, hs + size), p = hs;
+    var defs = {}, lastTs = 0, recs = [], laps = [];
+    function rd(off, sz, le, base) {
+      if (sz === 1) { var v = dv.getUint8(off); return v === 0xFF ? null : v; }
+      if (sz === 2) { var w = dv.getUint16(off, le); return w === 0xFFFF ? null : w; }
+      if (sz === 4) { var x = dv.getUint32(off, le); return x === 0xFFFFFFFF ? null : x; }
+      return null;
+    }
+    while (p < end) {
+      var h = dv.getUint8(p++);
+      if (h & 0x80) { // timestamp compressé
+        var lt = (h >> 5) & 3, off = h & 0x1F, d = defs[lt]; if (!d) break;
+        var ts = (lastTs & ~0x1F) + off; if (off < (lastTs & 0x1F)) ts += 0x20; lastTs = ts;
+        var o = {}; d.f.forEach(function (f) { o[f.n] = rd(p, f.s, d.le); p += f.s; }); p += d.dev; o[253] = ts; take(d.g, o);
+      } else if (h & 0x40) {
+        var ltp = h & 0x0F, hasDev = h & 0x20; p++; var le = dv.getUint8(p++) === 0, g = dv.getUint16(p, le); p += 2; var n = dv.getUint8(p++), fs = [];
+        for (var i = 0; i < n; i++) { fs.push({ n: dv.getUint8(p), s: dv.getUint8(p + 1) }); p += 3; }
+        var dev = 0; if (hasDev) { var nd = dv.getUint8(p++); for (var j = 0; j < nd; j++) { dev += dv.getUint8(p + 1); p += 3; } }
+        defs[ltp] = { g: g, le: le, f: fs, dev: dev };
+      } else {
+        var dd = defs[h & 0x0F]; if (!dd) break;
+        var ob = {}; dd.f.forEach(function (f) { ob[f.n] = rd(p, f.s, dd.le); p += f.s; }); p += dd.dev;
+        if (ob[253] != null) lastTs = ob[253]; take(dd.g, ob);
+      }
+    }
+    function take(g, o) {
+      if (g === 20) recs.push({ t: o[253], hr: o[3], d: o[5] != null ? o[5] / 100 : null });
+      else if (g === 19) laps.push({ time: (o[8] != null ? o[8] : o[7]) / 1000, dist: o[9] != null ? o[9] / 100 : null, rest: o[23] === 1, warm: o[23] === 2, cool: o[23] === 3, hasInt: o[23] != null });
+    }
+    return finish(recs.filter(function (r) { return r.t; }), laps);
+  }
+  function parseXML(text) {
+    var doc = new DOMParser().parseFromString(text, 'application/xml'), recs = [], laps = [];
+    function all(el, name) { return Array.prototype.slice.call(el.getElementsByTagNameNS('*', name)); }
+    function first(el, name) { var a = el.getElementsByTagNameNS('*', name); return a.length ? a[0].textContent : null; }
+    var tps = all(doc, 'Trackpoint');
+    if (tps.length) { // TCX
+      tps.forEach(function (tp) { var hrE = tp.getElementsByTagNameNS('*', 'HeartRateBpm')[0]; recs.push({ t: Date.parse(first(tp, 'Time')) / 1000, hr: hrE ? +first(hrE, 'Value') : null, d: first(tp, 'DistanceMeters') != null ? +first(tp, 'DistanceMeters') : null }); });
+      all(doc, 'Lap').forEach(function (l) { var it = first(l, 'Intensity'); laps.push({ time: +first(l, 'TotalTimeSeconds'), dist: +first(l, 'DistanceMeters'), rest: /rest/i.test(it || ''), hasInt: !!it }); });
+    } else { // GPX
+      var prev = null, dist = 0;
+      all(doc, 'trkpt').forEach(function (pt) {
+        var lat = +pt.getAttribute('lat'), lon = +pt.getAttribute('lon'), hr = null;
+        Array.prototype.forEach.call(pt.getElementsByTagName('*'), function (e) { if (/(^|:)hr$/i.test(e.localName || e.nodeName) || /heartrate/i.test(e.localName || '')) hr = +e.textContent; });
+        if (prev) { var R = 6371000, dl = (lat - prev[0]) * Math.PI / 180, dn = (lon - prev[1]) * Math.PI / 180, a = Math.sin(dl / 2) * Math.sin(dl / 2) + Math.cos(prev[0] * Math.PI / 180) * Math.cos(lat * Math.PI / 180) * Math.sin(dn / 2) * Math.sin(dn / 2); dist += 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)); }
+        prev = [lat, lon]; recs.push({ t: Date.parse(first(pt, 'time')) / 1000, hr: hr, d: dist });
+      });
+    }
+    return finish(recs.filter(function (r) { return r.t; }), laps);
+  }
+  function finish(recs, laps) {
+    if (!recs.length) throw new Error('Aucune donnée lisible dans ce fichier');
+    var t0 = recs[0].t, T = recs[recs.length - 1].t - t0, hr = recs.filter(function (r) { return r.hr > 30; }).map(function (r) { return [r.t - t0, r.hr]; });
+    laps = laps.filter(function (l) { return l.time > 0; });
+    if (laps.length > 1 && !laps.some(function (l) { return l.hasInt && l.rest; })) { // pas d'intensité : repos = tours nettement plus lents
+      var sp = laps.filter(function (l) { return l.dist > 0; }).map(function (l) { return l.dist / l.time; }).sort(function (a, b) { return a - b; }), med = sp[Math.floor(sp.length / 2)] || 0;
+      laps.forEach(function (l) { if (!l.dist || l.dist / l.time < med * .55) l.rest = true; });
+    }
+    var dists = recs.map(function (r) { return r.d; }).filter(function (d) { return d != null; });
+    return { T: T, hr: hr, laps: laps, dist: dists.length ? dists[dists.length - 1] : null };
+  }
+  function fcBlocks(D, W) {
+    var B = [head(D)], run = W.laps.filter(function (l) { return !l.rest; }), hrv = W.hr.map(function (p) { return p[1]; });
+    var dist = run.length ? sum(run.map(function (l) { return l.dist || 0; })) : (W.dist || 0), time = run.length ? sum(run.map(function (l) { return l.time; })) : W.T;
+    var st = [];
+    if (dist) st.push({ v: fr(dist / 1000, 1), u: 'KM', l: run.length ? 'Couru' : 'Distance' });
+    st.push({ v: mmss(time), l: 'Temps' });
+    if (dist) st.push({ v: mmss(time / (dist / 1000)), u: '/KM', l: 'Allure moy.' });
+    if (hrv.length) st.push({ v: String(Math.round(Math.max.apply(null, hrv))), l: 'FC max' });
+    B.push({ t: 'stats', items: st });
+    if (hrv.length > 5) {
+      var lo = Math.min.apply(null, hrv) - 5, hi = Math.max.apply(null, hrv) + 5, step = Math.max(1, Math.floor(W.hr.length / 450)), pts = [];
+      for (var i = 0; i < W.hr.length; i += step) { var sl = W.hr.slice(Math.max(0, i - step), i + step + 1).map(function (p) { return p[1]; }); pts.push([W.hr[i][0] / (W.T || 1), (avg(sl) - lo) / (hi - lo)]); }
+      B.push({ t: 'line', pts: pts, l: 'Fréquence cardiaque', r: Math.round(W.T / 60) + ' min' });
+    }
+    var mid = run.slice(), wu = null, cd = null;
+    if (mid.length > 3 && (mid[0].warm || mid[0].dist > 1500)) wu = mid.shift();
+    if (mid.length > 2 && (mid[mid.length - 1].cool || mid[mid.length - 1].dist > 1500)) cd = mid.pop();
+    var pairOk = mid.length >= 4 && mid.length % 2 === 0 && mid.every(function (l, i) { return Math.abs((l.dist || 0) - (mid[i % 2].dist || 0)) < 30; }) && Math.abs((mid[0].dist || 0) - (mid[1].dist || 0)) > 50;
+    var pace = function (l) { return l.dist ? mmss(l.time / (l.dist / 1000)) : mmss(l.time); };
+    var dlab = function (d) { return d >= 1000 ? fr(d / 1000, 2) + ' km' : Math.round(d) + ' m'; };
+    if (pairOk) {
+      var it = [];
+      if (wu) it.push({ k: 'ÉCH.', dim: true, a: { v: dlab(wu.dist), sub: mmss(wu.time) }, b: { v: pace(wu), sub: '/km' } });
+      for (var q = 0; q < mid.length; q += 2) it.push({ k: 'S' + (q / 2 + 1), a: { v: pace(mid[q]), sub: dlab(mid[q].dist) + ' · ' + mmss(mid[q].time) }, b: { v: pace(mid[q + 1]), sub: dlab(mid[q + 1].dist) + ' · ' + mmss(mid[q + 1].time) } });
+      if (cd) it.push({ k: 'RÉCUP', dim: true, a: { v: dlab(cd.dist), sub: mmss(cd.time) }, b: { v: pace(cd), sub: '/km' } });
+      B.push({ t: 'rows', items: it.slice(0, 12) });
+    } else if (run.length > 1) {
+      var shown = run.slice(0, 12);
+      B.push({ t: 'rows', items: shown.map(function (l, i) {
+        var d = l.dist || 0, dl = d >= 1000 ? fr(d / 1000, 2) + ' km' : Math.round(d) + ' m', big = l.warm || l.cool || (i === 0 && d > 1500) || (i === shown.length - 1 && d > 1500);
+        return { k: l.warm || (i === 0 && big) ? 'ÉCH.' : l.cool || (i === shown.length - 1 && big) ? 'RÉCUP' : String(i + (shown[0].warm || (shown[0].dist > 1500) ? 0 : 1)), dim: big,
+          a: { v: d ? mmss(l.time / (d / 1000)) : mmss(l.time), sub: (d ? dl + ' · ' : '') + mmss(l.time) } };
+      }) });
+    }
+    B.push(foot(D));
+    return B;
+  }
+
+  /* ---------- panneau ---------- */
+  var STATE = null;
+  function styles() {
+    if (document.getElementById('ps-styles')) return;
+    var st = document.createElement('style'); st.id = 'ps-styles';
+    st.textContent =
+      '.ps-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:8px;background:transparent;border:1px solid var(--border2);border-radius:10px;color:var(--text);font:600 13px/1 inherit;font-family:inherit;padding:10px;cursor:pointer}' +
+      '.ps-btn svg{width:16px;height:16px}' +
+      '#ps-ov{position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.72);display:flex;align-items:flex-end;justify-content:center}' +
+      '#ps-ov .ps-sh{background:var(--card,#161616);border:1px solid var(--border2);border-radius:18px 18px 0 0;width:100%;max-width:560px;max-height:92vh;overflow:auto;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}' +
+      '.ps-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.ps-top b{font-family:Anton,sans-serif;font-weight:400;font-size:22px;letter-spacing:.02em;font-style:italic}' +
+      '.ps-x{background:none;border:0;color:var(--muted);font-size:24px;cursor:pointer;line-height:1}' +
+      '.ps-tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px}.ps-tab{flex:0 0 auto;border:1px solid var(--border2);background:var(--dark);color:var(--text);border-radius:999px;padding:8px 13px;font:600 12.5px/1 inherit;font-family:inherit;cursor:pointer}' +
+      '.ps-tab.on{background:#14A595;border-color:#14A595;color:#fff}' +
+      '.ps-prev{border-radius:14px;overflow:hidden;background:radial-gradient(circle at 45% 35%,#8a8478,#3b3a37 70%,#1c1c1b);display:flex;justify-content:center;align-items:center;min-height:300px;padding:14px}' +
+      '.ps-prev img{max-width:100%;max-height:58vh;display:block}' +
+      '.ps-file{display:flex;align-items:center;gap:10px;margin:12px 0 4px;font-size:12.5px;color:var(--muted);line-height:1.4}' +
+      '.ps-file label{flex:0 0 auto;border:1px dashed var(--border2);border-radius:10px;padding:9px 12px;color:var(--text);font-weight:600;cursor:pointer}' +
+      '.ps-go{width:100%;margin-top:12px;background:#14A595;border:0;border-radius:12px;color:#fff;font:700 14px/1 inherit;font-family:inherit;padding:14px;cursor:pointer}' +
+      '.ps-hint{font-size:11.5px;color:var(--muted);margin-top:8px;line-height:1.45;text-align:center}';
+    document.head.appendChild(st);
+  }
+  var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>';
+
+  function options() {
+    var o = [{ id: 'recap', l: 'Récap' }, { id: 'seance', l: 'Séance' }, { id: 'mix', l: 'Séance + score' }];
+    if (STATE.watch) o.unshift({ id: 'fc', l: 'Courbe FC' });
+    return o;
+  }
+  function blocksFor(id) {
+    var D = STATE.D;
+    if (id === 'fc' && STATE.watch) return fcBlocks(D, STATE.watch);
+    if (id === 'seance') return seanceBlocks(D, false);
+    if (id === 'mix') return seanceBlocks(D, true);
+    return recapBlocks(D);
+  }
+  function fileName() { return 'udt-' + (titleParts(STATE.D).title || 'seance') + '-' + STATE.cur; }
+  async function preview() {
+    var box = document.getElementById('ps-prev'); if (!box) return;
+    box.innerHTML = '<span style="color:#ddd;font-size:12px">Préparation…</span>';
+    try {
+      var c = await window.udtZonesExport.stickerCanvas({ blocks: blocksFor(STATE.cur) });
+      STATE.canvas = c; box.innerHTML = ''; var img = new Image(); img.src = c.toDataURL('image/png'); box.appendChild(img);
+    } catch (e) { box.innerHTML = '<span style="color:#ddd;font-size:12px">' + esc(e.message || e) + '</span>'; }
+  }
+  function renderPanel() {
+    var ov = document.getElementById('ps-ov'); if (!ov) return;
+    ov.querySelector('.ps-tabs').innerHTML = options().map(function (o) { return '<button type="button" class="ps-tab' + (o.id === STATE.cur ? ' on' : '') + '" data-ps="' + o.id + '">' + esc(o.l) + '</button>'; }).join('');
+    preview();
+  }
+  async function open(sid) {
+    styles();
+    if (!window.udtZonesExport || !window.udtZonesExport.stickerCanvas) { toast('Export indisponible, recharge l’app'); return; }
+    var ov = document.createElement('div'); ov.id = 'ps-ov';
+    ov.innerHTML = '<div class="ps-sh"><div class="ps-top"><b>PARTAGER MA SÉANCE</b><button type="button" class="ps-x" aria-label="Fermer">×</button></div>' +
+      '<div class="ps-tabs"></div><div class="ps-prev" id="ps-prev"><span style="color:#ddd;font-size:12px">Chargement…</span></div>' +
+      '<div class="ps-file"><label>Fichier de montre<input type="file" accept=".fit,.gpx,.tcx,application/octet-stream,application/gpx+xml" hidden></label><span id="ps-fs">Ajoute le .fit, .gpx ou .tcx de ta séance (Garmin, Coros, Suunto, Polar…) pour la courbe de FC et tes intervalles sans les repos.</span></div>' +
+      '<button type="button" class="ps-go">Partager l’image</button><div class="ps-hint">Image sans fond : pose-la sur ta photo ou ta vidéo en story.</div></div>';
+    document.body.appendChild(ov);
+    ov.addEventListener('click', function (e) {
+      if (e.target === ov || e.target.closest('.ps-x')) { ov.remove(); STATE = null; return; }
+      var tb = e.target.closest('.ps-tab'); if (tb) { STATE.cur = tb.getAttribute('data-ps'); renderPanel(); return; }
+      if (e.target.closest('.ps-go')) { if (STATE && STATE.D) window.udtZonesExport.sticker({ blocks: blocksFor(STATE.cur), file: fileName() }); }
+    });
+    ov.querySelector('input[type=file]').addEventListener('change', async function (e) {
+      var f = e.target.files && e.target.files[0]; if (!f) return;
+      var lab = document.getElementById('ps-fs'); lab.textContent = 'Lecture de ' + f.name + '…';
+      try {
+        var W = /\.fit$/i.test(f.name) ? parseFIT(await f.arrayBuffer()) : parseXML(await f.text());
+        STATE.watch = W; STATE.cur = 'fc';
+        var nR = W.laps.filter(function (l) { return !l.rest; }).length;
+        lab.textContent = f.name + ' : ' + Math.round(W.T / 60) + ' min' + (W.hr.length ? ', FC ok' : ', pas de FC dans le fichier') + (nR > 1 ? ', ' + nR + ' tours de course (repos retirés)' : '') + '.';
+        renderPanel();
+      } catch (err) { lab.textContent = 'Fichier illisible : ' + (err.message || err); }
+    });
+    STATE = { sid: sid, cur: 'recap', D: null, watch: null };
+    try { STATE.D = await loadData(sid); renderPanel(); }
+    catch (e) { var b = document.getElementById('ps-prev'); if (b) b.innerHTML = '<span style="color:#ddd;font-size:12px">' + esc(e.message || e) + '</span>'; }
+  }
+  window.openPartageSeance = open;
+
+  /* ---------- bouton sur les cartes séance ---------- */
+  function inject(root) {
+    (root.querySelectorAll ? root : document).querySelectorAll('.session-card[id^="sc-"] .btn-open-scores').forEach(function (b) {
+      if (b.previousElementSibling && b.previousElementSibling.classList.contains('ps-btn')) return;
+      var card = b.closest('.session-card'), sid = card.id.slice(3);
+      var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'ps-btn'; btn.innerHTML = ICON + 'Partager';
+      btn.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); open(sid); });
+      b.parentNode.insertBefore(btn, b);
+    });
+  }
+  function bind() {
+    styles(); inject(document);
+    new MutationObserver(function (ms) { for (var i = 0; i < ms.length; i++) if (ms[i].addedNodes.length) { inject(document); break; } }).observe(document.body, { childList: true, subtree: true });
+  }
+  window.__psTest = { recapBlocks: recapBlocks, seanceBlocks: seanceBlocks, fcBlocks: fcBlocks, parseContent: parseContent, parseFIT: parseFIT, parseXML: parseXML };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind); else bind();
+})();
