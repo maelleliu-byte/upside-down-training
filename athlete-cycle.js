@@ -23,6 +23,12 @@
     '#acy-goals li.p1 u{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#000)}',
     '#acy-goals li.p2 u{border-color:var(--accent);color:var(--accent)}',
     '#acy-goals.flash{animation:acyf 1.2s ease}',
+    '#acy-recaps{margin:0 20px 16px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 14px}',
+    '#acy-recaps .h{font:700 13px "DM Sans",sans-serif}#acy-recaps .s{font-size:11.5px;color:var(--muted);margin-top:2px}',
+    '#acy-recaps .acy-rl{list-style:none;margin:8px 0 0;padding:0;max-height:300px;overflow-y:auto}',
+    '#acy-recaps .acy-rl button{width:100%;display:flex;align-items:center;gap:10px;background:none;border:0;border-top:1px solid var(--border);padding:10px 0;color:var(--text);font:13px "DM Sans",sans-serif;text-align:left;cursor:pointer}',
+    '#acy-recaps .acy-rl li:first-child button{border-top:0}',
+    '#acy-recaps .w{flex:none;min-width:118px;font-weight:700}#acy-recaps .t{flex:1;color:var(--muted);font-size:12.5px}#acy-recaps .c{color:var(--accent);font-size:18px}',
     '@keyframes acyf{0%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:0 0 0 0 transparent}}',
     '@media (prefers-reduced-motion: reduce){#acy-goals.flash{animation:none}}'
   ].join('\n');
@@ -80,6 +86,27 @@
     var html = '<div class="h">Objectifs du cycle · <b>' + esc(c.name) + '</b></div><div class="s">Fixés par ton coach · semaine ' + weekInfo(c, iso(new Date())).n + ' / ' + weekInfo(c, iso(new Date())).of + '</div>' +
       '<ul>' + g.map(function (x) { return '<li class="p' + (x.p || 3) + '"><u>P' + (x.p || 3) + '</u><span>' + esc(x.t) + '</span></li>'; }).join('') + '</ul>';
     if (!el) { el = document.createElement('div'); el.id = 'acy-goals'; page.appendChild(el); }
+    if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
+  }
+
+  // Historique « Mes points hebdo » dans Profil › Mon suivi avec le coach (sous le suivi de la charge)
+  var RH = { at: 0, list: null };
+  async function recapsCard() {
+    var page = document.getElementById('page-profil'), me = uid(); if (!page || !me) return;
+    if (!RH.list || Date.now() - RH.at > 60000) {
+      var r = await sb.from('weekly_recaps').select('id,week_start,sent_at,sent_title').eq('athlete_id', me).not('sent_at', 'is', null).order('week_start', { ascending: false }).limit(52);
+      RH.list = r.data || []; RH.at = Date.now();
+    }
+    var el = document.getElementById('acy-recaps');
+    if (!RH.list.length) { if (el) el.remove(); return; }
+    css();
+    var html = '<div class="h">Mes points hebdo</div><div class="s">Le bilan de ton coach chaque dimanche · ' + RH.list.length + ' envoi' + (RH.list.length > 1 ? 's' : '') + '</div><ul class="acy-rl">' +
+      RH.list.map(function (x) {
+        var a = dd(x.week_start), e = new Date(x.week_start + 'T12:00:00'); e.setDate(e.getDate() + 6); var b = dd(iso(e));
+        var sub = String(x.sent_title || '').replace(/^Ton point hebdo\s*·?\s*/i, '');
+        return '<li><button type="button" data-rc="' + esc(x.id) + '"><span class="w">' + a.n + (a.m !== b.m ? ' ' + a.m : '') + ' → ' + b.n + ' ' + b.m + '</span><span class="t">' + esc(sub || 'Point hebdo') + '</span><span class="c">›</span></button></li>';
+      }).join('') + '</ul>';
+    if (!el) { el = document.createElement('div'); el.id = 'acy-recaps'; page.appendChild(el); el.addEventListener('click', function (ev) { var b = ev.target.closest('[data-rc]'); if (b) openRecap(b.getAttribute('data-rc')); }); }
     if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
   }
 
@@ -200,7 +227,7 @@
   }
   if (!hook()) { var t = setInterval(function () { if (hook()) clearInterval(t); }, 300); }
   setInterval(function () {
-    if (document.getElementById('page-profil')) profilCard().catch(function () {});
+    if (document.getElementById('page-profil')) { profilCard().catch(function () {}); recapsCard().catch(function () {}); }
     var ph = document.getElementById('cyc-phase'); if (ph && !ph.querySelector('.acy-pw')) pill().catch(function () {});
   }, 1500);
 })();
