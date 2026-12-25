@@ -495,7 +495,7 @@
     var r = await Promise.all([
       sb.from('followup_events').select('*').in('athlete_id', ids).is('done_at', null).lte('due_date', iso(lim)).order('due_date').order('due_time', { nullsFirst: true }),
       sb.from('athlete_payments').select('*').in('athlete_id', ids).eq('month', mk),
-      sb.from('session_videos').select('id,athlete_id,date,session_title,created_at,coach_seen_at,coach_reply').in('athlete_id', ids).is('coach_reply', null).order('created_at', { ascending: false }).limit(30),
+      sb.from('session_videos').select('id,athlete_id,date,session_title,created_at,coach_seen_at,coach_reply').in('athlete_id', ids).is('coach_seen_at', null).is('coach_reply', null).order('created_at', { ascending: false }).limit(30), // vidéos pas encore ouvertes par le coach (ouverte n'importe où = retirée de la liste)
       sb.from('personal_cycles').select('athlete_id').in('athlete_id', ids).lte('start_date', t).gte('end_date', t)
     ]);
     var active = {}; (r[3].data || []).forEach(function (c) { active[c.athlete_id] = 1; });
@@ -521,7 +521,7 @@
     if (late.length) h += sec('En retard', late, true);
     h += sec('Aujourd’hui', todayE) + sec('14 prochains jours', next);
     h += '<div class="rv-g">Retours vidéo à voir</div>' + (D.vid.length ? D.vid.map(function (v) {
-      return '<div class="rv-it"><span class="ck" style="display:flex;align-items:center;justify-content:center;border-color:var(--accent);color:var(--accent)">▶</span><div class="tx"><b>' + esc(first(D.names[v.athlete_id])) + (v.session_title ? ' · ' + esc(v.session_title) : '') + '</b><small>' + fmt(v.date) + (v.coach_seen_at ? ' · vue, sans réponse' : ' · nouvelle') + '</small></div><button type="button" class="nm" data-vid="' + v.id + '">Voir ›</button></div>';
+      return '<div class="rv-it"><span class="ck" style="display:flex;align-items:center;justify-content:center;border-color:var(--accent);color:var(--accent)">▶</span><div class="tx"><b>' + esc(first(D.names[v.athlete_id])) + (v.session_title ? ' · ' + esc(v.session_title) : '') + '</b><small>' + fmt(v.date) + ' · nouvelle' + '</small></div><button type="button" class="nm" data-vid="' + v.id + '">Voir ›</button></div>';
     }).join('') : '<div class="rv-empty">Aucune vidéo en attente.</div>');
     h += '<div class="rv-g">Règlements · ' + esc(mm) + ' (athlètes en cycle)</div>' + (D.ids.length ? '<div class="rv-pay">' + D.ids.map(function (i) {
       return '<button type="button" data-pay="' + i + '" class="' + (paid[i] ? 'ok' : '') + '" aria-pressed="' + (paid[i] ? 'true' : 'false') + '">' + (paid[i] ? '✓ ' : '') + esc(D.names[i] || '—') + '</button>';
@@ -531,7 +531,12 @@
     bindOptions(p);
     p.querySelectorAll('[data-done]').forEach(function (b) { b.onclick = async function () { await sb.from('followup_events').update({ done_at: new Date().toISOString() }).eq('id', b.dataset.done); D.ev = D.ev.filter(function (e) { return e.id !== b.dataset.done; }); gPaint(); }; });
     p.querySelectorAll('[data-ath]').forEach(function (b) { b.onclick = function () { openAth(b.dataset.ath); }; });
-    p.querySelectorAll('[data-vid]').forEach(function (b) { b.onclick = function () { if (window.openSessionVideo) window.openSessionVideo(b.dataset.vid, gLoad); }; });
+    p.querySelectorAll('[data-vid]').forEach(function (b) { b.onclick = function () {
+      var id = b.dataset.vid;
+      if (window.openSessionVideo) window.openSessionVideo(id, gLoad);
+      // ouverte = vue : elle sort tout de suite de « Retours vidéo à voir »
+      if (G.data && G.data.vid) { G.data.vid = G.data.vid.filter(function (v) { return v.id !== id; }); setTimeout(gPaint, 300); }
+    }; });
     p.querySelectorAll('[data-pay]').forEach(function (b) {
       b.onclick = async function () {
         var i = b.dataset.pay, isPaid = b.classList.contains('ok');
