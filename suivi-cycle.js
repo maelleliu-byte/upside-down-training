@@ -424,14 +424,6 @@
       if (r.error) return toast('❌ ' + r.error.message);
       await loadCycle(c.id, true); paint();
     };
-    p.querySelectorAll('[data-od]').forEach(function (b) {
-      b.onclick = async function () {
-        var v = b.dataset.od.split('|');
-        var r = await sb.from('athlete_payments').upsert({ athlete_id: v[0], month: v[1], paid_at: new Date().toISOString(), updated_by: uid() });
-        if (r.error) return toast('❌ ' + r.error.message);
-        D.overdue = D.overdue.filter(function (x) { return !(x.athlete_id === v[0] && x.month === v[1]); }); gPaint();
-      };
-    });
     p.querySelectorAll('[data-pay]').forEach(function (b) {
       b.onclick = async function () {
         var k = b.dataset.pay, cur = S.pay[k], v = cur && cur.paid_at ? null : new Date().toISOString();
@@ -558,6 +550,14 @@
       // ouverte = vue : elle sort tout de suite de « Retours vidéo à voir »
       if (G.data && G.data.vid) { G.data.vid = G.data.vid.filter(function (v) { return v.id !== id; }); setTimeout(gPaint, 300); }
     }; });
+    p.querySelectorAll('[data-od]').forEach(function (b) {
+      b.onclick = async function () {
+        var v = b.dataset.od.split('|');
+        var r = await sb.from('athlete_payments').upsert({ athlete_id: v[0], month: v[1], paid_at: new Date().toISOString(), updated_by: uid() });
+        if (r.error) return toast('❌ ' + r.error.message);
+        D.overdue = D.overdue.filter(function (x) { return !(x.athlete_id === v[0] && x.month === v[1]); }); gPaint();
+      };
+    });
     p.querySelectorAll('[data-pay]').forEach(function (b) {
       b.onclick = async function () {
         var i = b.dataset.pay, isPaid = b.classList.contains('ok');
