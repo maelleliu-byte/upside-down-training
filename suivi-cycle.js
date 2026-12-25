@@ -126,7 +126,7 @@
     '.scy-late{color:var(--red)!important;font-weight:700!important}',
     '.scy{margin-top:10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px}',
     '.scy-c{background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:12px}',
-    '.scy-c h4{margin:0 0 8px;font:400 16px/1 "Bebas Neue",sans-serif;letter-spacing:1.4px;color:var(--muted)}',
+    '.scy-c h4{margin:0 0 8px;font:400 17px/1 "Bebas Neue",sans-serif;letter-spacing:1.4px;color:var(--text)}',
     '.scy-cy{display:flex;gap:6px;flex-wrap:wrap;grid-column:1/-1}',
     '.scy-cy button{display:flex;align-items:center;gap:6px;min-height:34px;padding:0 12px;border-radius:17px;border:1px solid var(--border2);background:var(--card2);color:var(--muted);font:600 12px "DM Sans",sans-serif;cursor:pointer}',
     '.scy-cy button i{width:9px;height:9px;border-radius:5px;display:inline-block}',
@@ -156,7 +156,8 @@
     '.scy-ev.late .tx small{color:var(--red);font-weight:700}',
     '.scy-ev a{color:var(--accent);font-size:12px;font-weight:700}',
     '.scy-ev .x{background:none;border:0;color:var(--muted);cursor:pointer;font-size:15px;padding:6px}',
-    '.scy-pay{display:flex;gap:6px;flex-wrap:wrap}',
+    '.scy-pay{display:flex;gap:6px;flex-wrap:wrap;max-height:230px;overflow-y:auto}',
+    '.scy-pay button.cy{box-shadow:inset 0 0 0 1px var(--text)}',
     '.scy-pay button{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--border2);background:var(--card);color:var(--muted);font:600 13px "DM Sans",sans-serif;cursor:pointer}',
     '.scy-pay button.ok{background:color-mix(in srgb,var(--accent) 14%,var(--card));border-color:var(--accent);color:var(--text)}',
     '.scy-hint{color:var(--muted);font-size:12px;margin:6px 0 0}',
@@ -259,12 +260,20 @@
       '<label>Heure<input type="time" id="scy-n-h"></label><label>Lien<input type="url" id="scy-n-l" placeholder="https://…"></label></div>' +
       '<div style="display:flex;justify-content:flex-end;margin-top:8px"><button type="button" class="scy-btn" id="scy-n-add">Ajouter</button></div></details></div>';
     // règlements
-    var months = [], d0 = parse(c.start_date), d1 = parse(c.end_date), md = new Date(d0.getFullYear(), d0.getMonth(), 1, 12);
-    while (md <= d1) { months.push(md.getFullYear() + '-' + String(md.getMonth() + 1).padStart(2, '0')); md.setMonth(md.getMonth() + 1); }
-    h += '<div class="scy-c"><h4>Règlement</h4><div class="scy-pay">' + months.map(function (k) {
+    // historique depuis le début du suivi (1er cycle ou 1er règlement) jusqu'à la fin du cycle affiché
+    var mk = function (dt) { return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0'); };
+    var starts = (S.rows || []).map(function (x) { return x.start_date; }).filter(Boolean).concat(Object.keys(S.pay).map(function (k) { return k + '-01'; })).sort();
+    var d0 = parse(starts[0] || c.start_date), d1 = parse(c.end_date), nowM = new Date(); if (nowM > d1) d1 = nowM;
+    var cyIn = {}, cs = parse(c.start_date), ce = parse(c.end_date), cm = new Date(cs.getFullYear(), cs.getMonth(), 1, 12);
+    while (cm <= ce) { cyIn[mk(cm)] = 1; cm.setMonth(cm.getMonth() + 1); }
+    var months = [], md = new Date(d0.getFullYear(), d0.getMonth(), 1, 12);
+    while (md <= d1 && months.length < 60) { months.push(mk(md)); md.setMonth(md.getMonth() + 1); }
+    months.reverse(); // le plus récent en premier
+    var dus = months.filter(function (k) { return !(S.pay[k] && S.pay[k].paid_at); }).length;
+    h += '<div class="scy-c"><h4>Règlement <small style="font:600 11.5px \'DM Sans\',sans-serif;letter-spacing:0;color:var(--muted)">· depuis le début du suivi' + (dus ? ' · ' + dus + ' à régler' : ' · tout est réglé') + '</small></h4><div class="scy-pay">' + months.map(function (k) {
       var p = S.pay[k], ok = p && p.paid_at, mm = +k.slice(5) - 1;
-      return '<button type="button" data-pay="' + k + '" class="' + (ok ? 'ok' : '') + '" aria-pressed="' + (ok ? 'true' : 'false') + '">' + (ok ? '✓ ' : '') + MOISL[mm] + ' ' + k.slice(2, 4) + (ok ? ' · réglé' : ' · à régler') + '</button>';
-    }).join('') + '</div><p class="scy-hint">Touche un mois pour le marquer réglé.</p></div>';
+      return '<button type="button" data-pay="' + k + '" class="' + (ok ? 'ok' : '') + (cyIn[k] ? ' cy' : '') + '" aria-pressed="' + (ok ? 'true' : 'false') + '">' + (ok ? '✓ ' : '') + MOISL[mm] + ' ' + k.slice(2, 4) + (ok ? ' · réglé' : ' · à régler') + '</button>';
+    }).join('') + '</div><p class="scy-hint">Touche un mois pour le marquer réglé. Bord blanc : mois du cycle affiché.</p></div>';
     p.innerHTML = h + '</div>';
     bind(p, c);
     fillRecap(c).catch(function (e) { console.error('[recap]', e); });
@@ -346,6 +355,11 @@
   function bind(p, c) {
     p.querySelectorAll('[data-cy]').forEach(function (b) { b.onclick = async function () { S.cycleId = b.dataset.cy; await loadCycle(S.cycleId); paint(); }; });
     var ta = p.querySelector('#scy-notes');
+    // hauteur automatique : annotations en entier ; point hebdo jusqu'à 260 px puis défilement
+    var grow = function (el, max) { if (!el) return; el.style.height = 'auto'; var h = el.scrollHeight + 2; el.style.height = (max ? Math.min(h, max) : h) + 'px'; el.style.overflowY = max && h > max ? 'auto' : 'hidden'; };
+    var growAll = function () { grow(ta, 0); ['#scy-rev', '#scy-note'].forEach(function (q) { grow(p.querySelector(q), 260); }); };
+    p.addEventListener('input', function (e) { if (e.target === ta) grow(ta, 0); else if (e.target.id === 'scy-rev' || e.target.id === 'scy-note') grow(e.target, 260); });
+    growAll(); requestAnimationFrame(growAll); setTimeout(growAll, 400); setTimeout(growAll, 1500);
     ta.oninput = function () {
       var st = p.querySelector('#scy-notes-st'); st.textContent = 'Enregistrement…';
       clearTimeout(noteT);
