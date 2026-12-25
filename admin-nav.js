@@ -24,8 +24,8 @@
       { key: '#anv-recap-btn', label: 'Récap du jour' },
       { key: '#anv-rdv-btn', label: 'RDV & règlements' },
       { key: '#chg-admin-tab-btn', label: "Charge d'entraînement" },
-      { key: '#anv-suivicfg-btn', label: 'Configuration du suivi' },
-      { key: '#anv-athlete-btn', label: 'Créer un athlète' }] },
+      { key: '#anv-athlete-btn', label: 'Créer un athlète' },
+      { key: '#anv-suivicfg-btn', label: 'Configuration des suivis', cls: 'anv-cfg' }] },
     { id: 'tous', label: 'Tous les athlètes', items: [
       { key: 'dashboard', label: 'Dashboard' }] },
     { id: 'outils', label: 'Outils de programmation', items: [
@@ -64,6 +64,8 @@
 
   var CSS = [
     '#page-admin.anv>.admin-tabs{display:none!important}',
+    '.anv-it.anv-cfg{border:1.5px dashed var(--accent)!important;color:var(--accent)!important;font-weight:700}',
+    '.anv-it.anv-cfg.on,.anv-it.anv-cfg.active,.anv-it.anv-cfg[aria-current]{border-style:solid!important}',
     '.anv-bg{position:fixed;inset:0;z-index:9;pointer-events:none;overflow:hidden;display:none}',
     '.anv-bg.on{display:block}',
     '.anv-bg-img{position:absolute;inset:-40px;background-size:cover;background-position:center}',
@@ -245,7 +247,7 @@
       var subs = document.createElement('div'); subs.className = 'anv-subs'; subs.dataset.grp = x.g.id;
       x.items.forEach(function (it) {
         var b = document.createElement('button');
-        b.type = 'button'; b.className = 'anv-it'; b.textContent = it.label;
+        b.type = 'button'; b.className = 'anv-it' + (it.cls ? ' ' + it.cls : ''); b.textContent = it.label;
         b.dataset.key = it.key; if (it.cat) b.dataset.cat = it.cat;
         b.addEventListener('click', function () { go(it); });
         subs.appendChild(b);
@@ -308,7 +310,7 @@
         var list = document.createElement('div'); list.className = 'anv-items';
         x.items.forEach(function (it) {
           var b = document.createElement('button');
-          b.type = 'button'; b.className = 'anv-it'; b.textContent = it.label;
+          b.type = 'button'; b.className = 'anv-it' + (it.cls ? ' ' + it.cls : ''); b.textContent = it.label;
           b.dataset.key = it.key; if (it.cat) b.dataset.cat = it.cat;
           b.addEventListener('click', function () { go(it); });
           list.appendChild(b);

@@ -424,6 +424,14 @@
       if (r.error) return toast('❌ ' + r.error.message);
       await loadCycle(c.id, true); paint();
     };
+    p.querySelectorAll('[data-od]').forEach(function (b) {
+      b.onclick = async function () {
+        var v = b.dataset.od.split('|');
+        var r = await sb.from('athlete_payments').upsert({ athlete_id: v[0], month: v[1], paid_at: new Date().toISOString(), updated_by: uid() });
+        if (r.error) return toast('❌ ' + r.error.message);
+        D.overdue = D.overdue.filter(function (x) { return !(x.athlete_id === v[0] && x.month === v[1]); }); gPaint();
+      };
+    });
     p.querySelectorAll('[data-pay]').forEach(function (b) {
       b.onclick = async function () {
         var k = b.dataset.pay, cur = S.pay[k], v = cur && cur.paid_at ? null : new Date().toISOString();
@@ -443,7 +451,7 @@
      ===================================================================== */
   var BTN_ID = 'anv-rdv-btn', PANEL_ID = 'admin-anv-rdv';
   var G = { data: null };
-  var X = '#' + PANEL_ID;
+  var X = ':is(#' + PANEL_ID + ',#rv-cfg-opts)';
   var GCSS = [
     X + ' .rv{padding:0 20px 40px;max-width:1100px}',
     X + ' .rv-h{margin:6px 0 12px}',
@@ -467,6 +475,7 @@
     X + ' .rv-pay{display:flex;gap:6px;flex-wrap:wrap}',
     X + ' .rv-pay button{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--border2);background:var(--card);color:var(--text);font:600 13px "DM Sans",sans-serif;cursor:pointer}',
     X + ' .rv-pay button.ok{border-color:var(--accent);color:var(--muted)}',
+    X + ' .rv-pay button.late{border-color:var(--red);color:var(--red);background:color-mix(in srgb,var(--red) 10%,var(--card))}',
     X + ' .rv-empty{color:var(--muted);font-size:13px;padding:4px 2px}',
     X + ' .rv-cal{padding:12px}',
     X + ' .rv-cal p{margin:0 0 10px}',
@@ -494,12 +503,23 @@
     if (!ids.length) { G.data = { ev: [], pay: [], vid: [], names: names, ids: [] }; return gPaint(); }
     var r = await Promise.all([
       sb.from('followup_events').select('*').in('athlete_id', ids).is('done_at', null).lte('due_date', iso(lim)).order('due_date').order('due_time', { nullsFirst: true }),
-      sb.from('athlete_payments').select('*').in('athlete_id', ids).eq('month', mk),
+      sb.from('athlete_payments').select('*').in('athlete_id', ids).lte('month', mk),
       sb.from('session_videos').select('id,athlete_id,date,session_title,created_at,coach_seen_at,coach_reply').in('athlete_id', ids).is('coach_seen_at', null).is('coach_reply', null).order('created_at', { ascending: false }).limit(30), // vidéos pas encore ouvertes par le coach (ouverte n'importe où = retirée de la liste)
-      sb.from('personal_cycles').select('athlete_id').in('athlete_id', ids).lte('start_date', t).gte('end_date', t)
+      sb.from('personal_cycles').select('athlete_id,start_date,end_date').in('athlete_id', ids).lte('start_date', t)
     ]);
-    var active = {}; (r[3].data || []).forEach(function (c) { active[c.athlete_id] = 1; });
-    G.data = { ev: r[0].data || [], pay: r[1].data || [], vid: r[2].data || [], names: names, ids: ids.filter(function (i) { return active[i]; }), mk: mk };
+    var active = {}, cyM = {}; // cyM[athlete] = mois couverts par un cycle (jusqu'au mois en cours)
+    (r[3].data || []).forEach(function (c) {
+      if (c.end_date >= t) active[c.athlete_id] = 1;
+      var d = new Date(c.start_date + 'T12:00:00'), e = new Date((c.end_date < t ? c.end_date : t) + 'T12:00:00'); d.setDate(1);
+      while (d <= e) { var k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); (cyM[c.athlete_id] = cyM[c.athlete_id] || {})[k] = 1; d.setMonth(d.getMonth() + 1); }
+    });
+    var allPay = r[1].data || [], paidK = {}; allPay.forEach(function (x) { if (x.paid_at) paidK[x.athlete_id + ':' + x.month] = 1; });
+    // suivi des règlements compté à partir du 1er mois enregistré dans l'app (pas d'historique antérieur en rouge)
+    var from = allPay.reduce(function (m, x) { return !m || x.month < m ? x.month : m; }, null) || mk;
+    var overdue = []; // mois passés (avant le mois en cours) en cycle et non réglés
+    ids.forEach(function (i) { Object.keys(cyM[i] || {}).forEach(function (k) { if (k >= from && k < mk && !paidK[i + ':' + k]) overdue.push({ athlete_id: i, month: k }); }); });
+    overdue.sort(function (a, b) { return a.month < b.month ? -1 : a.month > b.month ? 1 : 0; });
+    G.data = { ev: r[0].data || [], pay: allPay.filter(function (x) { return x.month === mk; }), overdue: overdue.slice(-40), vid: r[2].data || [], names: names, ids: ids.filter(function (i) { return active[i]; }), mk: mk };
     gPaint();
   }
   function gPaint() {
@@ -523,12 +543,13 @@
     h += '<div class="rv-g">Retours vidéo à voir</div>' + (D.vid.length ? D.vid.map(function (v) {
       return '<div class="rv-it"><span class="ck" style="display:flex;align-items:center;justify-content:center;border-color:var(--accent);color:var(--accent)">▶</span><div class="tx"><b>' + esc(first(D.names[v.athlete_id])) + (v.session_title ? ' · ' + esc(v.session_title) : '') + '</b><small>' + fmt(v.date) + ' · nouvelle' + '</small></div><button type="button" class="nm" data-vid="' + v.id + '">Voir ›</button></div>';
     }).join('') : '<div class="rv-empty">Aucune vidéo en attente.</div>');
+    if (D.overdue && D.overdue.length) h += '<div class="rv-g red">Règlements en retard · ' + D.overdue.length + '</div><div class="rv-pay">' + D.overdue.map(function (x) {
+      return '<button type="button" class="late" data-od="' + x.athlete_id + '|' + x.month + '">' + esc(D.names[x.athlete_id] || '—') + ' · ' + esc(MOISL[+x.month.slice(5) - 1] || '') + ' ' + x.month.slice(2, 4) + '</button>';
+    }).join('') + '</div><p class="scy-hint" style="color:var(--muted);font-size:12px">Touche pour marquer ce mois réglé : il disparaît de la liste.</p>';
     h += '<div class="rv-g">Règlements · ' + esc(mm) + ' (athlètes en cycle)</div>' + (D.ids.length ? '<div class="rv-pay">' + D.ids.map(function (i) {
       return '<button type="button" data-pay="' + i + '" class="' + (paid[i] ? 'ok' : '') + '" aria-pressed="' + (paid[i] ? 'true' : 'false') + '">' + (paid[i] ? '✓ ' : '') + esc(D.names[i] || '—') + '</button>';
     }).join('') + '</div><p class="scy-hint" style="color:var(--muted);font-size:12px">Touche un nom pour marquer le mois réglé.</p>' : '<div class="rv-empty">Aucun athlète en cycle ce mois-ci.</div>');
-    h += optionsHtml();
     p.innerHTML = h + '</div>';
-    bindOptions(p);
     p.querySelectorAll('[data-done]').forEach(function (b) { b.onclick = async function () { await sb.from('followup_events').update({ done_at: new Date().toISOString() }).eq('id', b.dataset.done); D.ev = D.ev.filter(function (e) { return e.id !== b.dataset.done; }); gPaint(); }; });
     p.querySelectorAll('[data-ath]').forEach(function (b) { b.onclick = function () { openAth(b.dataset.ath); }; });
     p.querySelectorAll('[data-vid]').forEach(function (b) { b.onclick = function () {
@@ -598,6 +619,19 @@
       };
     });
   }
+  // « Mes options » + Agenda : en tête de l'onglet Configuration des suivis
+  async function ensureCfg() {
+    var cp = document.getElementById('admin-anv-suivicfg'); if (!cp || !isAdm()) return;
+    var o = await opt(uid()); if (!o.coach_id) return;
+    var box = document.getElementById('rv-cfg-opts');
+    if (!box) {
+      if (!document.getElementById('rv-css')) { var st = document.createElement('style'); st.id = 'rv-css'; st.textContent = GCSS; document.head.appendChild(st); }
+      box = document.createElement('div'); box.id = 'rv-cfg-opts'; box.style.marginBottom = '8px';
+      box.innerHTML = '<div class="rv" style="padding-bottom:10px"><div class="rv-h"><h2>Configuration des suivis</h2><small>Tes options de coach : récaps, rappels, retours vidéo, agenda</small></div>' + optionsHtml() + '</div>';
+      cp.insertBefore(box, cp.firstChild);
+      bindOptions(box);
+    }
+  }
   function openAth(id) {
     var pb = Array.prototype.find.call(document.querySelectorAll('.admin-tab-btn'), function (x) { return (x.getAttribute('onclick') || '').indexOf("adminTab('perso'") !== -1; });
     if (pb) pb.click();
@@ -636,7 +670,7 @@
 
   function init() {
     watch();
-    setInterval(function () { if (uid()) ensureTab(); }, 1500);
+    setInterval(function () { if (uid()) { ensureTab(); ensureCfg().catch(function () {}); } }, 1500);
     try {
       var q = new URLSearchParams(location.search);
       if (q.get('admin') === 'rdv') {
