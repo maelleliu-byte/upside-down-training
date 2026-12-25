@@ -516,7 +516,7 @@
     };
     var sec = function (title, arr, red) { return '<div class="rv-g' + (red ? ' red' : '') + '">' + title + '</div>' + (arr.length ? arr.map(item).join('') : '<div class="rv-empty">Rien de prévu.</div>'); };
     var mm = MOISL[+D.mk.slice(5) - 1] || '';
-    var h = '<div class="rv"><div class="rv-h"><h2>Rendez-vous</h2><small>Bilans, appels, retours vidéo et règlements de tes athlètes</small></div>' +
+    var h = '<div class="rv"><div class="rv-h"><h2>RDV & règlements</h2><small>Bilans, appels, retours vidéo et règlements de tes athlètes</small></div>' +
       '<div class="rv-kpi"><div><b class="' + (late.length ? 'red' : '') + '">' + late.length + '</b><span>En retard</span></div><div><b>' + todayE.length + '</b><span>Aujourd’hui</span></div><div><b>' + D.vid.length + '</b><span>Vidéos à voir</span></div><div><b class="' + (unpaid.length ? 'red' : '') + '">' + unpaid.length + '</b><span>À régler · ' + esc(mm) + '</span></div></div>';
     if (late.length) h += sec('En retard', late, true);
     h += sec('Aujourd’hui', todayE) + sec('14 prochains jours', next);
@@ -607,7 +607,7 @@
     if (!b) {
       if (!document.getElementById('rv-css')) { var s = document.createElement('style'); s.id = 'rv-css'; s.textContent = GCSS; document.head.appendChild(s); }
       b = document.createElement('button');
-      b.type = 'button'; b.className = 'admin-tab-btn'; b.id = BTN_ID; b.textContent = 'Rendez-vous';
+      b.type = 'button'; b.className = 'admin-tab-btn'; b.id = BTN_ID; b.textContent = 'RDV & règlements';
       b.addEventListener('click', function () {
         document.querySelectorAll('.admin-tab-btn').forEach(function (x) { x.classList.remove('active'); });
         document.querySelectorAll('#page-admin .admin-panel').forEach(function (x) { x.classList.remove('active'); });

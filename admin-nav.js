@@ -22,7 +22,7 @@
     { id: 'indiv', label: 'Suivi individuel', items: [
       { key: 'perso', label: 'Espaces perso' },
       { key: '#anv-recap-btn', label: 'Récap du jour' },
-      { key: '#anv-rdv-btn', label: 'Rendez-vous' },
+      { key: '#anv-rdv-btn', label: 'RDV & règlements' },
       { key: '#chg-admin-tab-btn', label: "Charge d'entraînement" },
       { key: '#anv-suivicfg-btn', label: 'Configuration du suivi' },
       { key: '#anv-athlete-btn', label: 'Créer un athlète' }] },
