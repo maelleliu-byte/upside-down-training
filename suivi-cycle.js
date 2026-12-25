@@ -270,6 +270,13 @@
     fillRecap(c).catch(function (e) { console.error('[recap]', e); });
   }
   /* ---------- récap du dimanche ---------- */
+  // règle : le point hebdo ne part que si le bilan ET le cap sont écrits
+  function recapState(rev, cap, pending) {
+    var r = !!String(rev || '').trim(), c = !!String(cap || '').trim();
+    if (r && c) return pending ? 'Complet : part dans les 15 prochaines minutes.' : 'Complet : part dimanche à 18 h.';
+    var miss = !r && !c ? 'le bilan et le cap' : !r ? 'le bilan de la semaine' : 'le cap sur la semaine à venir';
+    return 'Il manque ' + miss + ' : le point hebdo ne part pas sans les deux. ' + (pending ? 'Il partira dès qu’ils sont écrits (jusqu’à lundi 20 h).' : 'Rappels à 12 h et 18 h.');
+  }
   function recapWeek() {
     // semaine concernée : lundi → dimanche en cours ; le dimanche après 18 h, la suivante
     var n = new Date(), d = new Date(n); d.setHours(12, 0, 0, 0);
@@ -282,6 +289,14 @@
     var box = document.getElementById('scy-recap'); if (!box) return;
     var a = ath(); if (!a) return;
     var wk = recapWeek();
+    // un point hebdo en attente (dimanche après 18 h ou lundi avant 20 h, pas encore parti) reste modifiable
+    var nw = new Date(), wdn = dow(nw), pend = null;
+    if (wdn === 7 && nw.getHours() >= 18) { var m0 = new Date(nw); m0.setHours(12, 0, 0, 0); m0.setDate(m0.getDate() - 6); pend = iso(m0); }
+    if (wdn === 1 && nw.getHours() < 20) { var m1 = new Date(nw); m1.setHours(12, 0, 0, 0); m1.setDate(m1.getDate() - 7); pend = iso(m1); }
+    if (pend) {
+      var pr = (await sb.from('weekly_recaps').select('sent_at,skip').eq('athlete_id', a.id).eq('week_start', pend).maybeSingle()).data;
+      if (!pr || (!pr.sent_at && !pr.skip)) { var ps = new Date(pend + 'T12:00:00'); ps.setDate(ps.getDate() + 6); wk = { mon: pend, sun: iso(ps), pending: true }; }
+    }
     var r = await Promise.all([
       sb.rpc('coach_week_recap_preview', { p_ath: a.id, p_mon: wk.mon }),
       sb.from('weekly_recaps').select('*').eq('athlete_id', a.id).eq('week_start', wk.mon).maybeSingle(),
@@ -297,20 +312,20 @@
     if (goal) auto.push('Priorité rappelée : ' + goal.t);
     if (v.events && v.events[0]) auto.push(v.events[0].title + ' ' + fmt(v.events[0].date, v.events[0].time));
     var sent = !!row.sent_at;
-    box.innerHTML = '<h4>Point hebdo · ' + fmt(wk.sun) + ' 18 h</h4>' +
+    box.innerHTML = '<h4>Point hebdo · ' + fmt(wk.sun) + (wk.pending ? ' · en attente' : ' 18 h') + '</h4>' +
       '<div class="scy-auto"><span class="scy-tag">Calculé par l’app</span><ul>' + auto.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div>' +
       '<label class="scy-lbl" for="scy-rev">Bilan de la semaine <small>· ton mot, envoyé tel quel</small></label>' +
       '<textarea id="scy-rev" placeholder="Comment s’est passée sa semaine…"' + (sent ? ' disabled' : '') + '>' + esc(row.coach_note_review || '') + '</textarea>' +
       '<label class="scy-lbl" for="scy-note" style="margin-top:10px">Cap sur la semaine à venir <small>· ton mot, envoyé tel quel</small></label>' +
       '<textarea id="scy-note" placeholder="Ce qu’on travaille, les priorités…"' + (sent ? ' disabled' : '') + '>' + esc(row.coach_note || '') + '</textarea>' +
       '<label class="scy-skip"><input type="checkbox" id="scy-skip"' + (row.skip ? ' checked' : '') + (sent ? ' disabled' : '') + '> Ne pas envoyer cette semaine</label>' +
-      '<p class="scy-hint" id="scy-recap-st">' + (sent ? 'Envoyé ✓' : row.skip ? 'Pas d’envoi cette semaine.' : ((row.coach_note || row.coach_note_review) ? 'Prêt : part dimanche à 18 h avec ton mot.' : 'Sans mot, seul le bilan de l’app part dimanche à 18 h. Rappel à midi.')) +
+      '<p class="scy-hint" id="scy-recap-st">' + (sent ? 'Envoyé ✓' : row.skip ? 'Pas d’envoi cette semaine.' : recapState(row.coach_note_review, row.coach_note, wk.pending)) +
       (last && !sent ? ' · Dernier envoi : ' + fmt(last.week_start) : '') + '</p>';
     if (sent) return;
     var st = box.querySelector('#scy-recap-st'), ta = box.querySelector('#scy-note'), tr = box.querySelector('#scy-rev'), sk = box.querySelector('#scy-skip'), tm;
     var save = async function () {
       var up = await sb.from('weekly_recaps').upsert({ athlete_id: a.id, week_start: wk.mon, coach_note: ta.value.trim() || null, coach_note_review: tr.value.trim() || null, skip: sk.checked, updated_by: uid(), updated_at: new Date().toISOString() }, { onConflict: 'athlete_id,week_start' });
-      st.textContent = up.error ? 'Erreur : ' + up.error.message : sk.checked ? 'Pas d’envoi cette semaine.' : (ta.value.trim() || tr.value.trim()) ? 'Enregistré · part dimanche à 18 h avec ton mot.' : 'Sans mot, seul le bilan de l’app part dimanche à 18 h.';
+      st.textContent = up.error ? 'Erreur : ' + up.error.message : sk.checked ? 'Pas d’envoi cette semaine.' : 'Enregistré · ' + recapState(tr.value, ta.value, wk.pending);
     };
     ta.oninput = tr.oninput = function () { st.textContent = 'Enregistrement…'; clearTimeout(tm); tm = setTimeout(save, 700); };
     sk.onchange = save;

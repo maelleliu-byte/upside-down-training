@@ -69,4 +69,4 @@
   schedule = "0 * * * *"
 
 [functions."recap-hebdo"]
-  schedule = "0 * * * *"
+  schedule = "*/15 * * * *"
