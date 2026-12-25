@@ -514,8 +514,10 @@
       while (d <= e) { var k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); (cyM[c.athlete_id] = cyM[c.athlete_id] || {})[k] = 1; d.setMonth(d.getMonth() + 1); }
     });
     var allPay = r[1].data || [], paidK = {}; allPay.forEach(function (x) { if (x.paid_at) paidK[x.athlete_id + ':' + x.month] = 1; });
+    // suivi des règlements compté à partir du 1er mois enregistré dans l'app (pas d'historique antérieur en rouge)
+    var from = allPay.reduce(function (m, x) { return !m || x.month < m ? x.month : m; }, null) || mk;
     var overdue = []; // mois passés (avant le mois en cours) en cycle et non réglés
-    ids.forEach(function (i) { Object.keys(cyM[i] || {}).forEach(function (k) { if (k < mk && !paidK[i + ':' + k]) overdue.push({ athlete_id: i, month: k }); }); });
+    ids.forEach(function (i) { Object.keys(cyM[i] || {}).forEach(function (k) { if (k >= from && k < mk && !paidK[i + ':' + k]) overdue.push({ athlete_id: i, month: k }); }); });
     overdue.sort(function (a, b) { return a.month < b.month ? -1 : a.month > b.month ? 1 : 0; });
     G.data = { ev: r[0].data || [], pay: allPay.filter(function (x) { return x.month === mk; }), overdue: overdue.slice(-40), vid: r[2].data || [], names: names, ids: ids.filter(function (i) { return active[i]; }), mk: mk };
     gPaint();
