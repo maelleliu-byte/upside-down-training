@@ -7887,7 +7887,7 @@ async function claimFreeAccess(programmeId){
     block.id = 'admin-wellness-settings-block';
     block.style.cssText = 'margin-top:28px;padding-top:20px;border-top:1px solid var(--border)';
     block.innerHTML =
-      '<div style="font-family:\'Bebas Neue\',sans-serif;font-size:18px;letter-spacing:2px;margin-bottom:6px">🩺 SUIVI ATHLÈTE</div>'+
+      '<div style="font-family:\'Bebas Neue\',sans-serif;font-size:18px;letter-spacing:2px;margin-bottom:6px">SUIVI ATHLÈTE</div>'+
       '<div style="font-size:12px;color:var(--muted);margin-bottom:16px">'+
         'Les champs que tes athlètes notent de 1 à 5 dans leur espace perso. '+
         'Moins il y en a, plus ils remplissent.</div>'+
