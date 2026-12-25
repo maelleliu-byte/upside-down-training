@@ -120,7 +120,7 @@ exports.handler = async (event) => {
     const row = { athlete_id: a.id, week_start: mon, sent_at: new Date().toISOString(), sent_title: m.title, sent_body: m.body, sent_data: r, coach_note: note || null, coach_note_review: review || null };
     const up = await sb.from('weekly_recaps').upsert(row, { onConflict: 'athlete_id,week_start' }).select('id').single();
     const id = up.data && up.data.id;
-    await notify(sb, a.id, { kind: 'recap_week', title: m.title, body: pushBody, tag: `recap-week-${sunday}`, url: id ? `/?recap=${id}` : '/?notifs=1', actor: a.coach_id });
+    await notify(sb, a.id, { kind: 'recap_week', title: m.title, body: pushBody, tag: `recap-week-${sunday}`, url: id ? `/?recap=${id}` : '/?notifs=1', actor: a.coach_id === a.id ? null : a.coach_id }); // coach qui se suit lui-même : la notif doit partir
   }
   console.log('[recap-hebdo]', mode, sunday, report);
   return { statusCode: 200, body: JSON.stringify({ mode, sunday, report }, null, 1) };
