@@ -91,6 +91,7 @@
   /* ---------- styles (composants de l'app) ---------- */
   var CSS = [
     '.dsp-card{margin:0 20px 16px;background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden}',
+    '.dsp-card.dsp-flash{box-shadow:0 0 0 2px #2dd4bf;transition:box-shadow .3s}',
     '.dsp-head{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:12px 14px;background:none;border:none;color:var(--text);font:700 13px "DM Sans",sans-serif;cursor:pointer;text-align:left}',
     '.dsp-head .t{flex:1}.dsp-head .n{font-weight:600;font-size:12px;color:var(--muted)}',
     '.dsp-head .ch{font-size:12px;color:var(--muted);transition:transform .2s}',
@@ -482,12 +483,24 @@
     ov.querySelectorAll('.dsp-d[data-ds]').forEach(function (b) { b.onclick = function () { C.sel = C.sel === b.dataset.ds ? null : b.dataset.ds; renderC(); }; });
   }
 
+  // Rappel athlète (/?dispos=me) : ouvre le Profil sur « Mes disponibilités »
+  async function openMine() {
+    try { if (typeof goPage === 'function') await goPage('profil'); } catch (e) {}
+    var n = 0;
+    (function find() {
+      inject();
+      var c = document.getElementById('dsp-card');
+      if (c) { c.scrollIntoView({ behavior: 'smooth', block: 'start' }); c.classList.add('dsp-flash'); setTimeout(function () { c.classList.remove('dsp-flash'); }, 2200); return; }
+      if (++n < 20) setTimeout(find, 400);
+    })();
+  }
   // Ouverture depuis la notification (/?dispos=<athleteId>)
   window.openDisposFromLink = function (athleteId) {
     var tries = 0;
     (function wait() {
       var p = cp();
-      if (p && p.role === 'admin') { window.openDisposAthlete(athleteId); return; }
+      if (p && p.role === 'admin' && athleteId !== 'me') { window.openDisposAthlete(athleteId); return; }
+      if (p && (athleteId === 'me' || p.role !== 'admin')) { openMine(); return; }
       if (++tries < 40) setTimeout(wait, 500);
     })();
   };
