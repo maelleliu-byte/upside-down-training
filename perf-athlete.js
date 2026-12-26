@@ -30,23 +30,28 @@
     if (!prof && (force || endu)) {
       prof = document.createElement('button'); prof.type = 'button'; prof.id = 'pa-prof-btn'; prof.className = 'perso-suivi-btn';
       prof.title = 'Profils force (charge-vitesse) et endurance (lactate, RPE, PC / VC)'; prof.textContent = '⚡ Profils ▾';
-      prof.onclick = function (e) { e.stopPropagation(); menu(prof); };
     }
     var perf = document.getElementById('pa-perf-btn');
     if (!perf) {
       perf = document.createElement('button'); perf.type = 'button'; perf.id = 'pa-perf-btn'; perf.className = 'perso-suivi-btn';
       perf.title = 'Tous les PR et benchmarks de l’athlète'; perf.textContent = '📈 Performances';
-      perf.onclick = function () { openPerf(); };
     }
     var want = [sui, obj, prof, dsp, perf].filter(Boolean), cur = sui;
     want.slice(1).forEach(function (el) { if (cur.nextElementSibling !== el) cur.insertAdjacentElement('afterend', el); cur = el; });
   }
+  // clics délégués : le bouton peut être recréé par d'autres modules (icônes), un onclick posé dessus serait perdu
+  document.addEventListener('click', function (e) {
+    var pb = e.target.closest && e.target.closest('#pa-prof-btn');
+    if (pb) { e.preventDefault(); e.stopPropagation(); menu(pb); return; }
+    var fb = e.target.closest && e.target.closest('#pa-perf-btn');
+    if (fb) { e.preventDefault(); e.stopPropagation(); openPerf(); }
+  }, true);
   function menu(btn) {
     var old = document.getElementById('pa-menu'); if (old) { old.remove(); return; }
     var m = document.createElement('div'); m.id = 'pa-menu';
     m.innerHTML = '<button type="button" data-k="force">Profils force<small>Charge-vitesse, journal VBT</small></button><button type="button" data-k="endu">Profils endurance<small>Lactate, RPE, PC / VC, zones</small></button>';
     var r = btn.getBoundingClientRect();
-    m.style.top = (r.bottom + window.scrollY + 6) + 'px'; m.style.left = Math.max(8, r.left + window.scrollX) + 'px';
+    m.style.top = (r.bottom + 6) + 'px'; m.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 250)) + 'px';
     document.body.appendChild(m);
     m.addEventListener('click', function (e) {
       var b = e.target.closest('[data-k]'); if (!b) return; m.remove();
@@ -118,7 +123,7 @@
     if (document.getElementById('pa-css')) return;
     var s = document.createElement('style'); s.id = 'pa-css';
     s.textContent =
-      '#pa-menu{position:absolute;z-index:9500;background:var(--card);border:1px solid var(--border2);border-radius:12px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.45);display:flex;flex-direction:column;min-width:230px}' +
+      '#pa-menu{position:fixed;z-index:100000;background:var(--card);border:1px solid var(--border2);border-radius:12px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.45);display:flex;flex-direction:column;min-width:230px}' +
       '#pa-menu button{background:none;border:0;border-radius:8px;color:var(--text);text-align:left;padding:9px 10px;font:700 13px "DM Sans",sans-serif;cursor:pointer}#pa-menu button:hover{background:var(--dark)}' +
       '#pa-menu small{display:block;font-weight:500;font-size:11.5px;color:var(--muted);margin-top:2px}' +
       '#pa-ov{position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.7);display:flex;align-items:flex-start;justify-content:center;padding:4vh 10px}' +
