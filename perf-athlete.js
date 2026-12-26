@@ -126,7 +126,7 @@
       '#pa-menu{position:fixed;z-index:100000;background:var(--card);border:1px solid var(--border2);border-radius:12px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.45);display:flex;flex-direction:column;min-width:230px}' +
       '#pa-menu button{background:none;border:0;border-radius:8px;color:var(--text);text-align:left;padding:9px 10px;font:700 13px "DM Sans",sans-serif;cursor:pointer}#pa-menu button:hover{background:var(--dark)}' +
       '#pa-menu small{display:block;font-weight:500;font-size:11.5px;color:var(--muted);margin-top:2px}' +
-      '#pa-ov{position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.7);display:flex;align-items:flex-start;justify-content:center;padding:4vh 10px}' +
+      '#pa-ov{position:fixed;inset:0;z-index:99990;background:rgba(0,0,0,.7);display:flex;align-items:flex-start;justify-content:center;padding:4vh 10px}' +
       '#pa-ov .pa-sh{background:var(--card);border:1px solid var(--border2);border-radius:16px;width:100%;max-width:640px;max-height:92vh;display:flex;flex-direction:column;overflow:hidden}' +
       '.pa-top{display:flex;justify-content:space-between;align-items:center;padding:14px 16px 8px}.pa-top b{font:400 24px/1 "Bebas Neue",sans-serif;letter-spacing:1.5px;display:block}.pa-top span{font-size:12px;color:var(--muted)}' +
       '.pa-x{background:none;border:0;color:var(--muted);font-size:26px;cursor:pointer}' +
