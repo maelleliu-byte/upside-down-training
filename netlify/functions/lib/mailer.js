@@ -115,13 +115,18 @@ async function notifySignup(supabase, profile) {
   const { to, studioName } = await recipientsFor(supabase, profile.studio_id);
   const who = profile.full_name || profile.email;
   const isCoach = profile.role === 'admin' || profile.role === 'coach';
+  // Inscription faite hors de l'app (script) : pas de nom saisi
+  const suspect = !isCoach && !String(profile.full_name || '').trim();
 
   await send({
     to,
-    subject: isCoach
+    subject: suspect
+      ? `Inscription suspecte (sans nom, hors app) : ${who}`
+      : isCoach
       ? `Nouveau coach : ${who} (${studioName})`
       : `Nouvelle inscription : ${who} (${studioName})`,
-    html: template(who, isCoach ? 'Nouveau coach' : 'Nouvelle inscription', [
+    html: template(who, suspect ? 'Inscription suspecte' : isCoach ? 'Nouveau coach' : 'Nouvelle inscription', [
+      ...(suspect ? [['Alerte', 'Compte créé sans nom, sans passer par l’app (robot probable). Il ne voit aucune donnée des autres athlètes tant que tu ne le valides pas.']] : []),
       ['Nom', profile.full_name],
       ['Email', profile.email],
       ['Rôle', profile.role],

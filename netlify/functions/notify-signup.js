@@ -55,5 +55,20 @@ exports.handler = async (event) => {
 
   await notifySignup(supabase, profile);
 
+  // Alerte push aux admins Upside Down si l'inscription ne vient pas de l'app (pas de nom)
+  if (!String(profile.full_name || '').trim() && !['admin', 'coach'].includes(profile.role)) {
+    try {
+      const { notify } = require('./lib/notify');
+      const { data: adm } = await supabase.from('profiles').select('id').eq('role', 'admin').is('studio_id', null);
+      for (const a of adm || []) {
+        await notify(supabase, a.id, {
+          kind: 'coach_message', title: 'Inscription suspecte',
+          body: `${profile.email} : compte créé sans nom, hors de l'app. Il ne voit rien des autres athlètes.`,
+          tag: `signup-suspect-${profile.id}`, url: '/?notifs=1'
+        });
+      }
+    } catch (e) { console.error('[notify-signup] alerte', e.message); }
+  }
+
   return { statusCode: 200, body: 'OK' };
 };

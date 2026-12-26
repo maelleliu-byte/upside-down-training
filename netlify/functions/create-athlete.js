@@ -84,7 +84,8 @@ exports.handler = async (event) => {
       full_name: fullName,
       role: 'athlete',
       studio_id: callerStudioId,
-      gender
+      gender,
+      approved: true // créé par le coach : membre validé
     }, { onConflict: 'id' });
 
     if (upsertErr) {
