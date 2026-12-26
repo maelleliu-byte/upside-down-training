@@ -47,6 +47,7 @@
     if (fb) { e.preventDefault(); e.stopPropagation(); openPerf(); }
   }, true);
   function menu(btn) {
+    css(); // les styles du menu n'étaient chargés qu'à l'ouverture de Performances : menu invisible sans eux
     var old = document.getElementById('pa-menu'); if (old) { old.remove(); return; }
     var m = document.createElement('div'); m.id = 'pa-menu';
     m.innerHTML = '<button type="button" data-k="force">Profils force<small>Charge-vitesse, journal VBT</small></button><button type="button" data-k="endu">Profils endurance<small>Lactate, RPE, PC / VC, zones</small></button>';
