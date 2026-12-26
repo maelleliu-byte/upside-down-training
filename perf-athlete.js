@@ -121,8 +121,8 @@
   window.openPerformancesAthlete = openPerf;
 
   function css() {
-    if (document.getElementById('pa-css')) return;
-    var s = document.createElement('style'); s.id = 'pa-css';
+    if (document.getElementById('perfath-css')) return;
+    var s = document.createElement('style'); s.id = 'perfath-css';
     s.textContent =
       '#pa-menu{position:fixed;z-index:100000;background:var(--card);border:1px solid var(--border2);border-radius:12px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.45);display:flex;flex-direction:column;min-width:230px}' +
       '#pa-menu button{background:none;border:0;border-radius:8px;color:var(--text);text-align:left;padding:9px 10px;font:700 13px "DM Sans",sans-serif;cursor:pointer}#pa-menu button:hover{background:var(--dark)}' +
