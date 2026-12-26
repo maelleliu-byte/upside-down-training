@@ -40,7 +40,7 @@
     if (ov) ov.remove();
     ov = document.createElement('div');
     ov.id = 'mp-ov';
-    ov.innerHTML = '<div class="mp-bar"><button class="mp-back" type="button">‹ Profil</button><div class="mp-ti">' + esc(item.title) + '</div></div>' +
+    ov.innerHTML = '<div class="mp-bar"><button class="mp-back" type="button">Profil</button><div class="mp-ti">' + esc(item.title) + '</div></div>' +
       '<iframe src="' + esc(url) + '" title="' + esc(item.title) + '"></iframe>';
     ov.querySelector('.mp-back').addEventListener('click', function () { ov.remove(); });
     document.body.appendChild(ov);

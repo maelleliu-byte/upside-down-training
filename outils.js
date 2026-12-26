@@ -349,7 +349,7 @@
     });
     var top = _recapPerso
       ? '<div class="ot-bar">' +
-          '<button class="ot-back" id="ot-back-perso">‹ Espace perso</button>' +
+          '<button class="ot-back" id="ot-back-perso">Espace perso</button>' +
           '<div class="ot-bar-ti">' + (_recapPerso.kind === 'force' ? '🏋️ Profils force · ' : '🫀 Profils endurance · ') + _esc(_recapPerso.name) + '</div>' +
         '</div>'
       : '<div class="ot-head">' +
@@ -410,7 +410,7 @@
 
     panel.innerHTML =
       '<div class="ot-bar">' +
-        '<button class="ot-back" id="ot-back-btn">' + (t.fromPerso ? '‹ Espace perso' : t.fromRecap ? '‹ Profils' : '‹ Outils') + '</button>' +
+        '<button class="ot-back" id="ot-back-btn">' + (t.fromPerso ? 'Espace perso' : t.fromRecap ? 'Profils' : 'Outils') + '</button>' +
         '<div class="ot-bar-ti">' + _esc(t.emoji) + ' ' + _esc(t.title) + '</div>' +
         '<a class="ot-ext" href="' + _esc(t.url) + '" target="_blank" rel="noopener" ' +
            'title="Ouvrir dans un nouvel onglet">↗</a>' +
