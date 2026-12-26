@@ -44,8 +44,10 @@
     var pb = e.target.closest && e.target.closest('#pa-prof-btn');
     if (pb) { e.preventDefault(); e.stopPropagation(); menu(pb); return; }
     var fb = e.target.closest && e.target.closest('#pa-perf-btn');
-    if (fb) { e.preventDefault(); e.stopPropagation(); openPerf(); }
+    if (fb) { e.preventDefault(); e.stopPropagation(); closeMenu(); openPerf(); }
   }, true);
+  function closeMenu() { var m = document.getElementById('pa-menu'); if (m) m.remove(); }
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeMenu(); var o = document.getElementById('pa-ov'); if (o) o.remove(); } });
   function menu(btn) {
     css(); // les styles du menu n'étaient chargés qu'à l'ouverture de Performances : menu invisible sans eux
     var old = document.getElementById('pa-menu'); if (old) { old.remove(); return; }
@@ -124,7 +126,7 @@
     if (document.getElementById('perfath-css')) return;
     var s = document.createElement('style'); s.id = 'perfath-css';
     s.textContent =
-      '#pa-menu{position:fixed;z-index:100000;background:var(--card);border:1px solid var(--border2);border-radius:12px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.45);display:flex;flex-direction:column;min-width:230px}' +
+      '#pa-menu{position:fixed;z-index:99980;background:var(--card);border:1px solid var(--border2);border-radius:12px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.45);display:flex;flex-direction:column;min-width:230px}' +
       '#pa-menu button{background:none;border:0;border-radius:8px;color:var(--text);text-align:left;padding:9px 10px;font:700 13px "DM Sans",sans-serif;cursor:pointer}#pa-menu button:hover{background:var(--dark)}' +
       '#pa-menu small{display:block;font-weight:500;font-size:11.5px;color:var(--muted);margin-top:2px}' +
       '#pa-ov{position:fixed;inset:0;z-index:99990;background:rgba(0,0,0,.7);display:flex;align-items:flex-start;justify-content:center;padding:4vh 10px}' +
