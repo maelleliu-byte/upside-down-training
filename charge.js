@@ -1470,7 +1470,7 @@
       await addPeriods(athleteId,series);
       rpe=await fetchRpe(athleteId);br=await fetchBreakdown(athleteId);
     }catch(e){console.error('[charge] fiche',e);}
-    fiche.innerHTML=`<button class="chg-back" id="chg-back">${opts.fromPerso?'‹ Retour à l\'espace perso':'‹ Retour'}</button>
+    fiche.innerHTML=`<button class="chg-back" id="chg-back">${opts.fromPerso?'Espace perso':'Retour'}</button>
       <div style="font-size:15px;font-weight:700;margin:10px 0 2px">${escapeHtml(a.full_name||a.email||'Athlète')}</div>
       <div class="chg-card chg-fiche-card" id="chg-fiche-wod" style="padding-top:2px"></div>
       ${series.length?`<div class="chg-card chg-fiche-card">${suiviHTML(series,weeks,mods,{coach:true,rpe})}</div>`

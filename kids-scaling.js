@@ -825,7 +825,7 @@ function panneauReglages(){
   styleReglages();
   var i,c;
 
-  var h='<div class="ot-bar"><button class="ot-back" id="udtkc-back">‹ Outils</button>'+
+  var h='<div class="ot-bar"><button class="ot-back" id="udtkc-back">Outils</button>'+
         '<div class="ot-bar-ti">🧒 Scaling Kids &amp; Teens</div></div>';
 
   h+='<div class="udtkc-sec"><p class="udtkc-p">L\'âge ne change jamais le mouvement : le mouvement dépend du niveau '+

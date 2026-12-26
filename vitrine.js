@@ -284,7 +284,7 @@
     }
     function detailHTML(i) {
       var p = list[i], col = p.color || '#e8ff47';
-      return (o.noGrid ? '' : '<div style="max-width:720px;margin:0 auto;padding:0 16px 10px"><button class="v-back" data-grid="1">‹ Toutes les programmations</button></div>') +
+      return (o.noGrid ? '' : '<div style="max-width:720px;margin:0 auto;padding:0 16px 10px"><button class="v-back" data-grid="1">Programmations</button></div>') +
         '<div class="vt-tabs">' + list.map(function (x, k) {
           return '<button class="vt-tab' + (k === i ? ' on' : '') + '" data-i="' + k + '" style="--tc:' + (x.color || '#e8ff47') + '">' + esc(cfgOf(x.slug, x).titleText) + '</button>';
         }).join('') + '</div>' +
@@ -331,7 +331,7 @@
     try { if (typeof loadMyAccess === 'function') await loadMyAccess(); } catch (e) { }
     var list = vitrineProgs();
     var staff = isStaff();
-    page.innerHTML = '<div class="v-head"><button class="v-back" onclick="goPage(\'prog\')">‹ Retour</button>' +
+    page.innerHTML = '<div class="v-head"><button class="v-back" onclick="goPage(\'prog\')">Retour</button>' +
       '<h2>ACCÈS AUX PROGRAMMATIONS</h2><p>Choisis ta programmation. ' + TRIAL_DAYS + ' jours d\'essai gratuits sur les abonnements.</p></div>' +
       '<div id="v-browser"><div class="spinner"></div></div>';
     if (!list.length) { document.getElementById('v-browser').innerHTML = '<div style="padding:40px;text-align:center;color:var(--muted)">Aucune programmation disponible</div>'; return; }
