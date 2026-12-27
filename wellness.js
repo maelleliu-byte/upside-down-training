@@ -825,13 +825,15 @@ async function persoDrop(ev,toIso,targetSid){
   if(targetSid){const idx=target.findIndex(s=>s.id===targetSid);if(idx>=0)insertAt=idx;}
   target.splice(insertAt,0,{...moved,date:toIso});
   try{
-    await Promise.all(target.map((s,i)=>sb.from('personal_sessions').update({date:toIso,sort_order:i}).eq('id',s.id)));
+    const res=await Promise.all(target.map((s,i)=>sb.from('personal_sessions').update({date:toIso,sort_order:i}).eq('id',s.id)));
     if(fromIso!==toIso){
       const src=persoSessionsCache.filter(s=>s.date===fromIso&&s.id!==sid);
-      await Promise.all(src.map((s,i)=>sb.from('personal_sessions').update({sort_order:i}).eq('id',s.id)));
+      res.push(...await Promise.all(src.map((s,i)=>sb.from('personal_sessions').update({sort_order:i}).eq('id',s.id))));
     }
-  }catch(e){showToast('❌ '+(e.message||'Erreur'));return;}
-  if(typeof renderPersoFiche==='function')renderPersoFiche();
+    const err=res.find(r=>r&&r.error);
+    if(err)throw err.error;
+  }catch(e){showToast('❌ '+(e.message||'Erreur'));}
+  await renderPersoCalendar();
 }
 
 function persoMonthCellClick(iso){
