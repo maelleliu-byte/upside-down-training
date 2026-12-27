@@ -8601,7 +8601,7 @@ async function claimFreeAccess(programmeId){
 
       const [{data:cc},{data:prof}] = await Promise.all([
         sb.from('coach_contacts').select('whatsapp_phone').eq('user_id',coachId).maybeSingle(),
-        sb.from('profiles').select('full_name').eq('id',coachId).maybeSingle()
+        sb.from('member_cards').select('full_name').eq('id',coachId).maybeSingle()
       ]);
       if(cc && cc.whatsapp_phone){
         _wdCoach = {phone: cc.whatsapp_phone, name: (prof && prof.full_name) || 'ton coach'};
