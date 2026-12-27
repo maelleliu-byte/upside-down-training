@@ -726,25 +726,16 @@ async function loadProgrammes(){
     if(currentUser){
       // Trouve le programme via slug OU id (selon ce que renvoie l'URL Stripe)
       const programme=programmes.find(p=>(progSlug&&p.slug===progSlug)||(progId&&p.id===progId));
-      if(programme){
-        // Upsert client-side en fallback du webhook (au cas où il met du temps / échoue)
-        const {error:upsertErr}=await sb.from('programme_access').upsert({
-          athlete_id:currentUser.id,
-          programme_id:programme.id
-        },{onConflict:'athlete_id,programme_id'});
-        if(upsertErr)console.error('programme_access upsert failed:',upsertErr);
-      }
+      // L'accès est ouvert par le webhook Stripe uniquement : jamais depuis le navigateur.
       // Poll loadMyAccess() jusqu'à ce que l'accès apparaisse (webhook peut prendre 1-3s)
-      showToast('🎉 Abonnement activé !');
+      showToast('⏳ Paiement reçu, activation de ton accès…');
       let granted=false;
-      for(let i=0;i<6;i++){
+      for(let i=0;i<12;i++){
         await loadMyAccess();
         if(programme?(myAccessIds.has(programme.id)||myAccess.has(programme.slug)):myAccessIds.size>0){granted=true;break;}
         await new Promise(r=>setTimeout(r,1500));
       }
-      if(!granted){
-        showToast('⏳ Accès en cours d\'activation — réessaie dans quelques secondes');
-      }
+      showToast(granted?'🎉 Accès activé !':'⏳ Accès en cours d\'activation : rouvre l\'app dans quelques minutes');
     }
     window.history.replaceState({},'','/');
   }

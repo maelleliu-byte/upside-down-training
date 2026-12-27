@@ -4779,7 +4779,7 @@ async function claimFreeAccess(programmeId){
   const {error}=await sb.from('programme_access').upsert({
     athlete_id:currentUser.id,
     programme_id:programmeId
-  },{onConflict:'athlete_id,programme_id'});
+  },{onConflict:'athlete_id,programme_id',ignoreDuplicates:true});
   if(error){showToast('❌ '+error.message);return;}
   showToast('🎁 Accès activé !');
   await renderPlans();
