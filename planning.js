@@ -728,7 +728,7 @@ function getSelectedLevel(sessionId){
 }
 
 async function loadScores(sessionId,scoreType,sets){
-  const {data:_raw}=await sb.from('wod_scores').select('*,profiles(full_name)').in('session_id',await _lbSessionIds(sessionId));
+  const {data:_raw}=await sb.from('wod_scores').select('*,profiles:member_cards(full_name)').in('session_id',await _lbSessionIds(sessionId));
   const data=_raw?_dedupeByAthlete(_raw,sessionId):_raw;
   const el=document.getElementById(`scores-${sessionId}`);
   if(!el)return;
@@ -1273,8 +1273,8 @@ async function renderScoresModal(sessionId, scoreType, sets){
   el.innerHTML='<div class="spinner"></div>';
   const _ids=await _lbSessionIds(sessionId);
   const [scoresRes, notesRes, sessRes] = await Promise.all([
-    sb.from('wod_scores').select('*,profiles(full_name,gender,avatar_url)').in('session_id',_ids),
-    sb.from('session_notes').select('*,profiles(full_name)').eq('session_id',sessionId).order('created_at',{ascending:false}),
+    sb.from('wod_scores').select('*,profiles:member_cards(full_name,gender,avatar_url)').in('session_id',_ids),
+    sb.from('session_notes').select('*,profiles:member_cards(full_name)').eq('session_id',sessionId).order('created_at',{ascending:false}),
     sb.from('sessions').select('type').eq('id',sessionId).maybeSingle()
   ]);
   let _sType=(sessRes&&sessRes.data&&sessRes.data.type)||'';
@@ -1496,7 +1496,7 @@ if(!window.__scoreAuthListenerBound){
 // REACTIONS
 async function loadReactions(scoreId){
   if(!(await ensureAuth()))return;
-  const {data,count}=await sb.from('score_reactions').select('athlete_id,profiles(full_name,avatar_url)',{count:'exact'}).eq('score_id',scoreId);
+  const {data,count}=await sb.from('score_reactions').select('athlete_id,profiles:member_cards(full_name,avatar_url)',{count:'exact'}).eq('score_id',scoreId);
   const countEl=document.getElementById(`react-count-${scoreId}`);
   const btn=document.getElementById(`react-${scoreId}`);
   const likersEl=document.getElementById(`likers-${scoreId}`);
@@ -1670,7 +1670,7 @@ function toggleComments(scoreId){
 }
 async function loadComments(scoreId){
   if(!(await ensureAuth()))return;
-  const {data}=await sb.from('score_comments').select('*,profiles(full_name)').eq('score_id',scoreId).order('created_at');
+  const {data}=await sb.from('score_comments').select('*,profiles:member_cards(full_name)').eq('score_id',scoreId).order('created_at');
   const listEl=document.getElementById(`comments-list-${scoreId}`);
   const count=(data||[]).length;
   // Indicateur sur le bouton : nombre de commentaires (visible au premier coup d'œil)
@@ -2462,7 +2462,7 @@ async function saveBenchScore(){
   showToast('🏆 Score enregistré !');closeBenchModal();await loadMyBenchScores();
 }
 async function loadBenchLeaderboard(benchmarkId){
-  const {data}=await sb.from('benchmark_scores').select('*,profiles(full_name,avatar_url)').eq('benchmark_id',benchmarkId).order('level').order('score_value',{ascending:false});
+  const {data}=await sb.from('benchmark_scores').select('*,profiles:member_cards(full_name,avatar_url)').eq('benchmark_id',benchmarkId).order('level').order('score_value',{ascending:false});
   const el=document.getElementById('bmodal-leaderboard');
   if(!data||data.length===0){el.innerHTML='';return;}
   const levelOrder={rx:0,intermediate:1,scaled:2,foundation:3};

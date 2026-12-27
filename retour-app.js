@@ -37,7 +37,7 @@
   async function loadThreads(scoreIds) {
     if (!scoreIds.length || typeof sb === 'undefined') return;
     try {
-      var r = await sb.from('score_comments').select('id,score_id,athlete_id,content,created_at,profiles(full_name)').in('score_id', scoreIds).order('created_at');
+      var r = await sb.from('score_comments').select('id,score_id,athlete_id,content,created_at,profiles:member_cards(full_name)').in('score_id', scoreIds).order('created_at');
       scoreIds.forEach(function (id) { THREADS[id] = []; });
       (r.data || []).forEach(function (c) {
         (THREADS[c.score_id] = THREADS[c.score_id] || []).push({ id: c.id, athlete_id: c.athlete_id, content: c.content, created_at: c.created_at, name: c.profiles && c.profiles.full_name });
