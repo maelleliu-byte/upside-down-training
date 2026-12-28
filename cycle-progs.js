@@ -192,7 +192,19 @@
       '.cp-sea-leg{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px}',
       '.cp-sea-leg button{display:flex;align-items:center;gap:6px;background:none;border:0;padding:0;color:var(--text);font-family:inherit;font-size:11px;cursor:pointer}',
       '.cp-sea-leg i{width:10px;height:10px;border-radius:3px;display:inline-block}',
-      '.cp-sea-leg span{color:var(--muted)}'
+      '.cp-sea-leg span{color:var(--muted)}',
+      '.cp-fr-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px}',
+      '.cp-fr-bar .rg{font-family:"Bebas Neue",sans-serif;font-size:17px;letter-spacing:1.2px;flex:1;min-width:150px}',
+      '.cp-fb{min-width:36px;height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--border2);background:var(--card2);color:var(--muted);font:700 12px "DM Sans",sans-serif;cursor:pointer}',
+      '.cp-fb.strong{color:var(--text)}',
+      '.cp-zg{display:inline-flex;gap:2px;padding:2px;border-radius:12px;border:1px solid var(--border2);background:var(--card2)}',
+      '.cp-z{height:32px;padding:0 10px;border-radius:10px;border:0;background:transparent;color:var(--muted);font:700 12px "DM Sans",sans-serif;cursor:pointer}',
+      '.cp-z.on{background:var(--accent);color:var(--on-accent,#000)}',
+      '.cp-sea .mo .yr{color:var(--text)}',
+      '.cp-sea .mo.jan,.cp-sea .col.jan{border-left-color:var(--muted)}',
+      '.cp-sea .ev{position:relative;z-index:3;justify-self:start;display:flex;align-items:center;gap:5px;height:20px;margin-top:3px;padding:0 5px;border:1px solid var(--text);border-radius:5px;background:var(--card);color:var(--text);font:13px "Bebas Neue",sans-serif;letter-spacing:1px;white-space:nowrap;cursor:pointer}',
+      '.cp-sea .ev i{width:7px;height:7px;background:var(--accent);transform:rotate(45deg);flex:none}',
+      '.cp-sea .ev .d{color:var(--muted);font-size:11px}'
     ].join('');
     document.head.appendChild(st);
   }
@@ -372,28 +384,39 @@
   // lundi de la semaine d'une date
   function monday(d) { var m = new Date(d); m.setHours(12, 0, 0, 0); var w = m.getDay(); m.setDate(m.getDate() - (w === 0 ? 6 : w - 1)); return m; }
 
+  // ---------- frise glissante (mois ‹ ›, zoom 3 mois / 6 mois / 1 an) + événements ----------
+  var _seaOff = 0, _seaRef = null;
+  var _seaZoom = (function () { try { return +localStorage.getItem('udt_cp_zoom') || 6; } catch (e) { return 6; } })();
+  var _events = [], _evProg = null;
+  async function loadEvents(force) {
+    if (_tab === 'all' || _tab === 'none') { _events = []; _evProg = _tab; return; }
+    if (!force && _evProg === _tab) return;
+    var r = await sb.from('programme_events').select('id,programme_id,date,name,type,note').eq('programme_id', _tab).order('date');
+    _events = r.error ? [] : (r.data || []); _evProg = _tab;
+  }
+  var MOL = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+
   function renderSeason() {
     var box = $('cp-sea-host'); if (!box) return;
-    var Y = _seaYear;
-    // semaines de l'année : du lundi de la semaine du 1er janvier au dernier lundi de l'année
+    if (_evProg !== _tab) { loadEvents().then(renderSeason); }
+    var Z = _seaZoom, before = Z === 12 ? 3 : 1;
+    var ref = _seaRef || new Date();
+    var ws = new Date(ref.getFullYear(), ref.getMonth() - before + _seaOff, 1, 12);
+    var we = new Date(ws.getFullYear(), ws.getMonth() + Z, 1, 12);
+    var CW = Z === 3 ? 64 : Z === 6 ? 38 : 24;
     var weeks = [];
-    var d = monday(new Date(Y, 0, 1));
-    while (d.getFullYear() < Y || (d.getFullYear() === Y)) {
-      weeks.push(new Date(d));
-      d.setDate(d.getDate() + 7);
-      if (d.getFullYear() > Y) break;
-    }
+    var d = monday(ws);
+    while (d < we) { weeks.push(new Date(d)); d.setDate(d.getDate() + 7); }
     var W = weeks.length;
     var wIso = weeks.map(iso);
     var thisMon = iso(monday(new Date()));
     var nowIdx = wIso.indexOf(thisMon);
-    var mOf = weeks.map(function (w) { var t = new Date(w); t.setDate(t.getDate() + 3); return t.getFullYear() === Y ? t.getMonth() : (t.getFullYear() < Y ? 0 : 11); });
+    var mOf = weeks.map(function (w) { var t = new Date(w); t.setDate(t.getDate() + 3); return t.getFullYear() * 12 + t.getMonth(); });
 
     var list = tabCycles().filter(function (c) {
-      var s = startOf(c), e = endOf(c); if (!s) return false;
-      return s.getFullYear() <= Y && e.getFullYear() >= Y;
+      var s = startOf(c), e = endOf(c); if (!s || !e) return false;
+      return e >= weeks[0] && s < we;
     });
-    // couloirs : un cycle qui chevauche le précédent passe sur la ligne suivante
     var lanes = [];
     var placed = list.map(function (c) {
       var sI = Math.round((monday(startOf(c)) - weeks[0]) / 604800000);
@@ -401,12 +424,18 @@
       var a = Math.max(0, sI), b = Math.min(W - 1, sI + n - 1);
       var lane = lanes.findIndex(function (end) { return end < a; });
       if (lane < 0) { lane = lanes.length; lanes.push(b); } else lanes[lane] = b;
-      return { c: c, a: a, b: b, first: a - sI + 1, n: n, lane: lane };
+      return { c: c, a: a, b: b, n: n, lane: lane };
     }).filter(function (x) { return x.b >= x.a; });
     var L = Math.max(1, lanes.length);
 
+    // événements de la fenêtre, sur 2 rangs s'ils sont trop proches
+    var evs = (_events || []).filter(function (k) { var x = new Date(k.date + 'T12:00:00'); return x >= weeks[0] && x < we; })
+      .map(function (k) { return { k: k, w: Math.floor((new Date(k.date + 'T12:00:00') - weeks[0]) / 604800000) }; });
+    var lastW = -99, lastR = 1, gapW = Z === 3 ? 2 : Z === 6 ? 3 : 5;
+    evs.forEach(function (e) { e.r = (lastR === 0 && e.w - lastW < gapW) ? 1 : 0; lastW = e.w; lastR = e.r; });
+    var ER = evs.length ? (evs.some(function (e) { return e.r; }) ? 2 : 1) : 0;
+
     var cd = cur();
-    // case « + » en pointillés juste après le dernier cycle de la programmation
     var addSlot = null;
     if (_tab !== 'none') {
       var dated = tabCycles().filter(function (c) { return c.start_date; });
@@ -414,51 +443,96 @@
       var nxt = lastC ? endOf(lastC) : new Date();
       if (lastC) nxt.setDate(nxt.getDate() + 1);
       var aI = Math.round((monday(nxt) - weeks[0]) / 604800000);
-      if (lastC && aI < 0) aI = -1;
       if (aI >= 0 && aI < W) {
         var lane0 = lanes.findIndex(function (end) { return end < aI; });
         if (lane0 < 0) lane0 = 0;
         addSlot = { a: aI, b: Math.min(W - 1, aI + 3), lane: lane0 };
       }
     }
-    var h = '<div class="cp-sea" style="grid-template-columns:repeat(' + W + ',30px);grid-template-rows:auto repeat(' + L + ',auto)">';
-    // mois
-    var i = 0;
+    var h = '<div class="cp-sea" style="grid-template-columns:repeat(' + W + ',' + CW + 'px);grid-template-rows:auto repeat(' + L + ',auto)' + (ER ? ' repeat(' + ER + ',24px)' : '') + '">';
+    var i = 0, nowM = new Date().getFullYear() * 12 + new Date().getMonth();
     while (i < W) {
       var m = mOf[i], j = i; while (j + 1 < W && mOf[j + 1] === m) j++;
-      var isNowM = new Date().getFullYear() === Y && new Date().getMonth() === m;
-      h += '<div class="mo' + (isNowM ? ' now' : '') + (i === 0 ? ' m0' : '') + '" style="grid-column:' + (i + 1) + '/span ' + (j - i + 1) + ';grid-row:1">' + MONTHS[m] + '</div>';
+      var mm = m % 12, yy = Math.floor(m / 12);
+      var yl = (mm === 0 || i === 0) ? ' <span class="yr">' + String(yy).slice(2) + '</span>' : '';
+      h += '<div class="mo' + (m === nowM ? ' now' : '') + (mm === 0 ? ' jan' : '') + '" style="grid-column:' + (i + 1) + '/span ' + (j - i + 1) + ';grid-row:1">' + MONTHS[mm] + yl + '</div>';
       i = j + 1;
     }
-    // semaines (date du lundi) + colonnes de fond
     weeks.forEach(function (w, k) {
       var m1 = k === 0 || mOf[k] !== mOf[k - 1];
-      h += '<div class="col' + (m1 ? ' m1' : '') + (k === nowIdx ? ' now' : '') + '" title="Semaine du ' + fmt(w) + '" style="grid-column:' + (k + 1) + ';grid-row:2/span ' + L + '"></div>';
+      h += '<div class="col' + (m1 ? ' m1' : '') + (m1 && mOf[k] % 12 === 0 ? ' jan' : '') + (k === nowIdx ? ' now' : '') + '" title="Semaine du ' + fmt(w) + '" style="grid-column:' + (k + 1) + ';grid-row:2/span ' + (L + ER) + '"></div>';
     });
-    // cycles
     placed.forEach(function (p) {
       var col = colorOf(p.c);
-      var span = p.b - p.a + 1;
       h += '<div class="bar' + (cd && cd.id === p.c.id ? ' sel' : '') + '" data-id="' + p.c.id + '" title="' + esc(p.c.name) + ' · ' + fmt(startOf(p.c)) + ' → ' + fmt(endOf(p.c)) + ' · ' + p.n + ' sem." ' +
-        'style="grid-column:' + (p.a + 1) + '/span ' + span + ';grid-row:' + (p.lane + 2) + ';background:' + col + '">' +
+        'style="grid-column:' + (p.a + 1) + '/span ' + (p.b - p.a + 1) + ';grid-row:' + (p.lane + 2) + ';background:' + col + '">' +
         '<div class="n">' + esc(p.c.name || 'Cycle') + '</div></div>';
     });
     if (addSlot) h += '<div class="slot" id="cp-slot" title="Créer le cycle suivant" style="grid-column:' + (addSlot.a + 1) + '/span ' + (addSlot.b - addSlot.a + 1) + ';grid-row:' + (addSlot.lane + 2) + '">+</div>';
-    if (!placed.length && !addSlot) h += '<div style="grid-column:1/-1;grid-row:2;font-size:12px;color:var(--muted);padding:10px 4px">Aucun cycle sur ' + Y + '.</div>';
+    evs.forEach(function (e) {
+      var k = e.k, dt = new Date(k.date + 'T12:00:00');
+      h += '<button type="button" class="ev" data-ev="' + k.id + '" title="' + esc((k.type ? k.type + ' · ' : '') + k.name + ' · ' + fmt(dt) + (k.note ? ' · ' + k.note : '')) + '" style="grid-column:' + (e.w + 1) + ';grid-row:' + (L + 2 + e.r) + '">' +
+        '<i></i><span class="d">' + fmt(dt) + '</span>' + esc(k.name) + '</button>';
+    });
+    if (!placed.length && !addSlot && !evs.length) h += '<div style="grid-column:1/-1;grid-row:2;font-size:12px;color:var(--muted);padding:10px 4px">Aucun cycle sur cette période.</div>';
     h += '</div>';
 
-    var _totalW = placed.reduce(function (t, p) { return t + (p.b - p.a + 1); }, 0);
-    var _leg = placed.slice().sort(function (a, b) { return a.a - b.a; }).map(function (p) {
-      return '<button data-id="' + p.c.id + '"><i style="background:' + colorOf(p.c) + '"></i>' + esc(p.c.name) +
-        ' <span>' + fmt(startOf(p.c)) + ' → ' + fmt(endOf(p.c)) + '</span></button>';
+    var lastD = new Date(we.getTime() - 864e5);
+    var rng = MOL[ws.getMonth()] + (ws.getFullYear() !== lastD.getFullYear() ? ' ' + ws.getFullYear() : '') + ' → ' + MOL[lastD.getMonth()] + ' ' + lastD.getFullYear();
+    var zb = [[3, '3 mois'], [6, '6 mois'], [12, '1 an']].map(function (z) {
+      return '<button type="button" data-fz="' + z[0] + '" aria-pressed="' + (z[0] === Z) + '" class="cp-z' + (z[0] === Z ? ' on' : '') + '">' + z[1] + '</button>';
     }).join('');
-
-    box.innerHTML = '<div class="cp-sea-scroll" id="cp-sea-scroll">' + h + '</div>';
-    box.querySelectorAll('[data-id]').forEach(function (b) { b.addEventListener('click', function () { openCycle(b.dataset.id); }); });
+    var canEv = _tab !== 'all' && _tab !== 'none';
+    box.innerHTML =
+      '<div class="cp-fr-bar"><span class="rg">' + rng + '</span>' +
+        '<button type="button" class="cp-fb" data-fm="-1" aria-label="Frise : mois précédent">‹ mois</button>' +
+        '<button type="button" class="cp-fb" data-fm="0">Recentrer</button>' +
+        '<button type="button" class="cp-fb" data-fm="1" aria-label="Frise : mois suivant">mois ›</button>' +
+        (canEv ? '<button type="button" class="cp-fb strong" data-ev="">+ Événement</button>' : '') +
+        '<span class="cp-zg" role="group" aria-label="Période affichée">' + zb + '</span></div>' +
+      '<div class="cp-sea-scroll" id="cp-sea-scroll">' + h + '</div>';
+    box.querySelectorAll('.bar[data-id]').forEach(function (b) { b.addEventListener('click', function () { openCycle(b.dataset.id); }); });
     var slot = $('cp-slot'); if (slot) slot.addEventListener('click', addNext);
-
-    // centre sur le cycle ouvert (ou la semaine en cours)
+    box.querySelectorAll('[data-ev]').forEach(function (b) { b.addEventListener('click', function (e) { e.stopPropagation(); editEvent(b.dataset.ev || null); }); });
+    box.querySelectorAll('[data-fm]').forEach(function (b) { b.addEventListener('click', function () { var v = +b.dataset.fm; if (v === 0) { _seaOff = 0; _seaRef = null; } else _seaOff += v; renderSeason(); }); });
+    box.querySelectorAll('[data-fz]').forEach(function (b) { b.addEventListener('click', function () { _seaZoom = +b.dataset.fz; _seaOff = 0; try { localStorage.setItem('udt_cp_zoom', _seaZoom); } catch (e) {} renderSeason(); }); });
     centerFrise(0);
+  }
+
+  function editEvent(id) {
+    var k = id ? (_events || []).find(function (x) { return x.id === id; }) : null;
+    var ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;z-index:440;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px';
+    var inp = 'width:100%;box-sizing:border-box;background:var(--card);border:1px solid var(--border2);color:var(--text);border-radius:10px;padding:10px;font:14px "DM Sans",sans-serif';
+    var btn = 'min-height:42px;padding:0 14px;border-radius:10px;border:1px solid var(--border2);background:var(--card);color:var(--text);font:700 13px DM Sans,sans-serif;cursor:pointer';
+    ov.innerHTML = '<div role="dialog" aria-modal="true" aria-labelledby="cp-ev-t" style="width:100%;max-width:420px;background:var(--dark);border:1px solid var(--border2);border-radius:16px;padding:16px;color:var(--text);font:14px \'DM Sans\',sans-serif;display:flex;flex-direction:column;gap:10px">' +
+      '<div style="display:flex;align-items:center;gap:8px"><span aria-hidden="true" style="width:11px;height:11px;background:var(--accent);transform:rotate(45deg)"></span><h3 id="cp-ev-t" style="margin:0;flex:1;font:400 22px \'Bebas Neue\',sans-serif;letter-spacing:1.5px">' + (k ? 'Événement' : 'Nouvel événement') + ' · ' + esc(progName(_tab)) + '</h3></div>' +
+      '<label style="font-size:12px;color:var(--muted)">Type<input id="cp-ev-y" type="text" list="cp-ev-types" style="' + inp + '" placeholder="Compétition, test, Opens…" value="' + esc(k && k.type || '') + '"></label>' +
+      '<datalist id="cp-ev-types">' + ['Compétition CrossFit', 'Opens', 'HYROX', 'ATHX', 'Course à pied', 'Test', 'Semaine de test', 'Événement box', 'Fermeture box'].map(function (t) { return '<option value="' + t + '">'; }).join('') + '</datalist>' +
+      '<label style="font-size:12px;color:var(--muted)">Nom<input id="cp-ev-n" type="text" style="' + inp + '" placeholder="Opens 26.1, Compétition Ergos…" value="' + esc(k ? k.name : '') + '"></label>' +
+      '<label style="font-size:12px;color:var(--muted)">Date<input id="cp-ev-d" type="date" style="' + inp + '" value="' + (k ? k.date : iso(new Date())) + '"></label>' +
+      '<label style="font-size:12px;color:var(--muted)">Note<input id="cp-ev-o" type="text" style="' + inp + '" placeholder="Lieu, format…" value="' + esc(k && k.note || '') + '"></label>' +
+      '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px">' +
+        (k ? '<button type="button" id="cp-ev-del" style="' + btn + ';color:var(--red);margin-right:auto">Supprimer</button>' : '') +
+        '<button type="button" id="cp-ev-x" style="' + btn + '">Annuler</button>' +
+        '<button type="button" id="cp-ev-ok" style="' + btn + ';border:0;background:var(--accent);color:var(--on-accent,#000)">Enregistrer</button>' +
+      '</div></div>';
+    document.body.appendChild(ov);
+    function close() { ov.remove(); }
+    ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+    ov.querySelector('#cp-ev-x').onclick = close;
+    setTimeout(function () { ov.querySelector('#cp-ev-n').focus(); }, 50);
+    ov.querySelector('#cp-ev-ok').onclick = async function () {
+      var name = ov.querySelector('#cp-ev-n').value.trim(), date = ov.querySelector('#cp-ev-d').value;
+      var note = ov.querySelector('#cp-ev-o').value.trim() || null, type = ov.querySelector('#cp-ev-y').value.trim() || null;
+      if (!name || !date) { toast('Nom et date obligatoires'); return; }
+      var r = k ? await sb.from('programme_events').update({ name: name, date: date, note: note, type: type }).eq('id', k.id)
+                : await sb.from('programme_events').insert({ programme_id: _tab, name: name, date: date, note: note, type: type });
+      if (r.error) { toast('Erreur : ' + r.error.message); return; }
+      close(); await loadEvents(true); renderSeason();
+    };
+    var del = ov.querySelector('#cp-ev-del');
+    if (del) del.onclick = async function () { await sb.from('programme_events').delete().eq('id', k.id); close(); await loadEvents(true); renderSeason(); };
   }
 
   // centrage de la frise (réessaie tant que l'onglet est encore masqué)
@@ -555,7 +629,7 @@
         cd.programmeId = _progOf[id] || null;
         cd.color = null;
         var c = cycles().find(function (x) { return x.id === id; });
-        if (c && c.start_date) _seaYear = startOf(c).getFullYear();
+        if (c && c.start_date) { _seaRef = startOf(c); _seaOff = 0; }
       }
       render();
       return r;
