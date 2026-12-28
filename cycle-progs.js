@@ -407,6 +407,8 @@
     var weeks = [];
     var d = monday(ws);
     while (d < we) { weeks.push(new Date(d)); d.setDate(d.getDate() + 7); }
+    // la 1re semaine appartient au mois précédent (jeudi avant le 1er) : on l'enlève
+    if (weeks.length > 1) { var t0 = new Date(weeks[0]); t0.setDate(t0.getDate() + 3); if (t0.getMonth() !== ws.getMonth()) weeks.shift(); }
     var W = weeks.length;
     var wIso = weeks.map(iso);
     var thisMon = iso(monday(new Date()));
