@@ -193,6 +193,41 @@
       '.cp-sea-leg button{display:flex;align-items:center;gap:6px;background:none;border:0;padding:0;color:var(--text);font-family:inherit;font-size:11px;cursor:pointer}',
       '.cp-sea-leg i{width:10px;height:10px;border-radius:3px;display:inline-block}',
       '.cp-sea-leg span{color:var(--muted)}',
+      '.cp-panel{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}',
+      '.cp-band{background:var(--card);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:0 14px 14px 0;padding:10px 12px}',
+      '.cp-band-t{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}',
+      '.cp-band-t .n{font-family:"Bebas Neue",sans-serif;font-size:24px;letter-spacing:1.5px}',
+      '.cp-band-t .m{font-size:12px;color:var(--muted)}',
+      '.cp-band-t .k{margin-left:auto;font-size:11px;font-weight:700;border:1px solid;border-radius:7px;padding:2px 7px}',
+      '.cp-wks{display:flex;align-items:center;gap:6px;margin-top:8px}',
+      '.cp-wl{flex:1;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}',
+      '.cp-wk{flex:1 0 46px;height:34px;border-radius:9px;border:1px solid var(--border2);background:var(--card2);color:var(--muted);font:700 12px "DM Sans",sans-serif;cursor:pointer}',
+      '.cp-wk.now{border-color:var(--text);color:var(--text)}',
+      '.cp-wk.on{color:#111}',
+      '.cp-wa{width:34px;height:34px;border-radius:9px;border:1px solid var(--border2);background:var(--card2);color:var(--text);font-size:16px;cursor:pointer;flex:none}',
+      '.cp-band-s{font-size:11.5px;color:var(--muted);margin-top:6px}',
+      '.cp-card{background:var(--card);border:1px solid var(--border);border-radius:12px}',
+      '.cp-card>summary{list-style:none;cursor:pointer;padding:11px 12px;display:flex;align-items:center;gap:8px}',
+      '.cp-card>summary::-webkit-details-marker{display:none}',
+      '.cp-card>summary:after{content:"›";margin-left:auto;color:var(--muted);font-size:16px;transition:transform .15s}',
+      '.cp-card[open]>summary:after{transform:rotate(90deg)}',
+      '.cp-card .h{font-family:"Bebas Neue",sans-serif;font-size:17px;letter-spacing:1.2px;color:var(--text)}',
+      '.cp-card .x{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+      '.cp-card>.b{padding:0 12px 12px;display:flex;flex-direction:column;gap:8px}',
+      '.cp-goal{display:flex;gap:6px;align-items:center}',
+      '.cp-goal select{background:var(--card2);border:1px solid var(--border2);color:var(--accent);border-radius:8px;height:36px;padding:0 6px;font:700 13px "DM Sans",sans-serif}',
+      '.cp-goal input{flex:1;min-width:0;background:var(--card2);border:1px solid var(--border2);color:var(--text);border-radius:8px;height:36px;padding:0 10px;font:14px "DM Sans",sans-serif}',
+      '.cp-goal button{width:36px;height:36px;border-radius:8px;border:1px solid var(--border2);background:transparent;color:var(--muted);cursor:pointer}',
+      '.cp-lbl{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted)}',
+      '.cp-card textarea{width:100%;box-sizing:border-box;min-height:60px;resize:vertical;background:var(--card2);border:1px solid var(--border2);color:var(--text);border-radius:10px;padding:10px;font:14px/1.5 "DM Sans",sans-serif}',
+      '.cp-st{font-size:11px;color:var(--muted)}',
+      '.cp-hint{font-size:12px;color:var(--muted);margin:0}',
+      '.cp-evr{display:flex;align-items:center;gap:8px;flex-wrap:wrap;text-align:left;background:var(--card2);border:1px solid var(--border2);border-radius:10px;padding:8px 10px;color:var(--text);cursor:pointer;font:13px "DM Sans",sans-serif}',
+      '.cp-evr i{width:8px;height:8px;background:var(--accent);transform:rotate(45deg);flex:none}',
+      '.cp-evr .d{color:var(--muted);font-size:12px}',
+      '.cp-evr .t{font-family:"Bebas Neue",sans-serif;font-size:16px;letter-spacing:1px}',
+      '.cp-evr .y,.cp-evr .o{font-size:11.5px;color:var(--muted)}',
+      '.cp-card .cp-fb{align-self:flex-start}',
       '.cp-fr-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px}',
       '.cp-fr-bar .rg{font-family:"Bebas Neue",sans-serif;font-size:17px;letter-spacing:1.2px;flex:1;min-width:150px}',
       '.cp-fb{min-width:36px;height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--border2);background:var(--card2);color:var(--muted);font:700 12px "DM Sans",sans-serif;cursor:pointer}',
@@ -236,7 +271,7 @@
         // la sélection se fait sur la frise : le menu déroulant est masqué (gardé pour la suppression)
         row.style.display = 'none';
         var del = document.createElement('button');
-        del.type = 'button'; del.className = 'cp-del'; del.textContent = '🗑 Supprimer ce cycle';
+        del.type = 'button'; del.className = 'cp-del'; del.textContent = 'Supprimer ce cycle';
         del.addEventListener('click', function () {
           var cd = cur();
           if (!cd || !cd.id) { toast('⚠️ Aucun cycle enregistré à supprimer'); return; }
@@ -339,18 +374,7 @@
       var nowI = list.findIndex(function (c) { var s = startOf(c), e = endOf(c); return s && e && today >= iso(s) && today <= iso(e); });
       prevI = nextI = nowI >= 0 ? nowI : list.length - 1;
     }
-    box.innerHTML =
-      '<div class="cp-nav">' +
-        '<button class="cp-arrow" id="cp-prev" ' + (prevI < 0 ? 'disabled' : '') + ' aria-label="Cycle précédent">‹</button>' +
-        '<div class="cp-cur">' + curHtml + '</div>' +
-        '<button class="cp-arrow" id="cp-next" ' + (nextI < 0 || nextI >= list.length ? 'disabled' : '') + ' aria-label="Cycle suivant">›</button>' +
-        (canAdd ? '<button class="cp-arrow cp-plus" id="cp-add" aria-label="Cycle suivant" title="Créer le cycle suivant">+</button>' : '') +
-      '</div>' +
-      '<div id="cp-sea-host"></div>';
-
-    $('cp-prev').addEventListener('click', function () { if (prevI >= 0) openCycle(list[prevI].id); });
-    $('cp-next').addEventListener('click', function () { if (nextI >= 0 && nextI < list.length) openCycle(list[nextI].id); });
-    var add = $('cp-add'); if (add) add.addEventListener('click', addNext);
+    box.innerHTML = '<div id="cp-sea-host"></div>';
   }
 
   function renderAssign() {
@@ -490,18 +514,19 @@
         '<button type="button" class="cp-fb" data-fm="-1" aria-label="Frise : mois précédent">‹ mois</button>' +
         '<button type="button" class="cp-fb" data-fm="0">Recentrer</button>' +
         '<button type="button" class="cp-fb" data-fm="1" aria-label="Frise : mois suivant">mois ›</button>' +
-        (canEv ? '<button type="button" class="cp-fb strong" data-ev="">+ Événement</button>' : '') +
+        (canEv ? '<button type="button" class="cp-fb strong" id="cp-add-c">+ Cycle</button><button type="button" class="cp-fb strong" data-ev="">+ Événement</button>' : '') +
         '<span class="cp-zg" role="group" aria-label="Période affichée">' + zb + '</span></div>' +
       '<div class="cp-sea-scroll" id="cp-sea-scroll">' + h + '</div>';
     box.querySelectorAll('.bar[data-id]').forEach(function (b) { b.addEventListener('click', function () { openCycle(b.dataset.id); }); });
     var slot = $('cp-slot'); if (slot) slot.addEventListener('click', addNext);
+    var addc = $('cp-add-c'); if (addc) addc.addEventListener('click', addNext);
     box.querySelectorAll('[data-ev]').forEach(function (b) { b.addEventListener('click', function (e) { e.stopPropagation(); editEvent(b.dataset.ev || null); }); });
     box.querySelectorAll('[data-fm]').forEach(function (b) { b.addEventListener('click', function () { var v = +b.dataset.fm; if (v === 0) { _seaOff = 0; _seaRef = null; } else _seaOff += v; renderSeason(); }); });
     box.querySelectorAll('[data-fz]').forEach(function (b) { b.addEventListener('click', function () { _seaZoom = +b.dataset.fz; _seaOff = 0; try { localStorage.setItem('udt_cp_zoom', _seaZoom); } catch (e) {} renderSeason(); }); });
     centerFrise(0);
   }
 
-  function editEvent(id) {
+  function editEvent(id, defDate) {
     var k = id ? (_events || []).find(function (x) { return x.id === id; }) : null;
     var ov = document.createElement('div');
     ov.style.cssText = 'position:fixed;inset:0;z-index:440;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px';
@@ -512,7 +537,7 @@
       '<label style="font-size:12px;color:var(--muted)">Type<input id="cp-ev-y" type="text" list="cp-ev-types" style="' + inp + '" placeholder="Compétition, test, Opens…" value="' + esc(k && k.type || '') + '"></label>' +
       '<datalist id="cp-ev-types">' + ['Compétition CrossFit', 'Opens', 'HYROX', 'ATHX', 'Course à pied', 'Test', 'Semaine de test', 'Événement box', 'Fermeture box'].map(function (t) { return '<option value="' + t + '">'; }).join('') + '</datalist>' +
       '<label style="font-size:12px;color:var(--muted)">Nom<input id="cp-ev-n" type="text" style="' + inp + '" placeholder="Opens 26.1, Compétition Ergos…" value="' + esc(k ? k.name : '') + '"></label>' +
-      '<label style="font-size:12px;color:var(--muted)">Date<input id="cp-ev-d" type="date" style="' + inp + '" value="' + (k ? k.date : iso(new Date())) + '"></label>' +
+      '<label style="font-size:12px;color:var(--muted)">Date<input id="cp-ev-d" type="date" style="' + inp + '" value="' + (k ? k.date : (defDate || iso(new Date()))) + '"></label>' +
       '<label style="font-size:12px;color:var(--muted)">Note<input id="cp-ev-o" type="text" style="' + inp + '" placeholder="Lieu, format…" value="' + esc(k && k.note || '') + '"></label>' +
       '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px">' +
         (k ? '<button type="button" id="cp-ev-del" style="' + btn + ';color:var(--red);margin-right:auto">Supprimer</button>' : '') +
@@ -547,10 +572,158 @@
     sc.scrollLeft = Math.max(0, sc.scrollLeft + (r.left - rs.left) - sc.clientWidth / 2 + r.width / 2);
   }
 
+  // ---------- panneau du cycle (structure du suivi individuel) ----------
+  var _meta = { id: null, goals: [], notes: '', week_notes: {} }, _metaT = null;
+  window.__cpWeekSel = null;
+  async function loadMeta(id) {
+    _meta = { id: id || null, goals: [], notes: '', week_notes: {} };
+    if (!id) return;
+    var r = await sb.from('cycle_plans').select('goals,notes,week_notes').eq('id', id).single();
+    if (r.data && _meta.id === id) {
+      _meta.goals = Array.isArray(r.data.goals) ? r.data.goals : [];
+      _meta.notes = r.data.notes || '';
+      _meta.week_notes = r.data.week_notes || {};
+    }
+  }
+  // enregistre seulement objectifs + annotations (jamais la grille)
+  function saveMeta(stEl) {
+    clearTimeout(_metaT);
+    var cd = cur(); if (!cd || !cd.id || _meta.id !== cd.id) return;
+    var id = cd.id;
+    _metaT = setTimeout(async function () {
+      var r = await sb.from('cycle_plans').update({ goals: _meta.goals, notes: _meta.notes || null, week_notes: _meta.week_notes }).eq('id', id);
+      if (stEl) { stEl.textContent = r.error ? 'Erreur : ' + r.error.message : 'Enregistré'; }
+    }, 600);
+  }
+  function weekInfo() {
+    var cd = cur(); if (!cd) return null;
+    var W = parseInt(($('cycle-weeks') || {}).value) || cd.weeks || 4;
+    var sv = ($('cycle-start-date') || {}).value;
+    var s = sv ? new Date(sv + 'T12:00:00') : null;
+    var now = -1;
+    if (s) { var d = Math.floor((new Date() - s) / 604800000); if (d >= 0 && d < W) now = d; }
+    return { W: W, s: s, now: now };
+  }
+  function setWeek(k, scroll) {
+    var wi = weekInfo(); if (!wi) return;
+    window.__cpWeekSel = Math.max(0, Math.min(wi.W - 1, k));
+    if (typeof renderCycleGrid === 'function') renderCycleGrid();
+    renderPanel();
+  }
+  function mkCard(id, title, extra, open) {
+    var d = document.createElement('details'); d.className = 'cp-card'; d.id = id;
+    try { var o = localStorage.getItem('udt_' + id); d.open = o === null ? !!open : o === '1'; } catch (e) { d.open = !!open; }
+    d.innerHTML = '<summary><span class="h">' + title + '</span><span class="x" id="' + id + '-x">' + (extra || '') + '</span></summary><div class="b" id="' + id + '-b"></div>';
+    d.addEventListener('toggle', function () { try { localStorage.setItem('udt_' + id, d.open ? '1' : '0'); } catch (e) {} });
+    return d;
+  }
+  function ensurePanel() {
+    var box = $('cp-box'); if (!box) return null;
+    var pn = $('cp-panel');
+    if (!pn) {
+      pn = document.createElement('div'); pn.id = 'cp-panel'; pn.className = 'cp-panel';
+      pn.innerHTML = '<div class="cp-band" id="cp-band"></div>';
+      box.insertAdjacentElement('afterend', pn);
+      pn.appendChild(mkCard('cp-goals', 'Objectifs du cycle', '', true));
+      pn.appendChild(mkCard('cp-notes', 'Annotations', '', true));
+      pn.appendChild(mkCard('cp-evs', 'Événements du cycle', '', false));
+      // Réglages : l'ancien bloc + l'en-tête, le mode et la config des semaines
+      var set = $('cp-set');
+      if (set) {
+        set.classList.add('cp-card'); set.classList.remove('cp-set');
+        var sm = set.querySelector('summary'); if (sm) sm.innerHTML = '<span class="h">Réglages</span><span class="x">nom, dates, durée, couleur, vue, PDF, supprimer</span>';
+        var body = set.querySelector('.cp-set-body'); if (body) body.className = 'b';
+        var nameRow = $('cycle-name') && $('cycle-name').parentElement;
+        var modeRow = $('mode-btn-cycle') && $('mode-btn-cycle').parentElement;
+        if (body) {
+          if (nameRow) body.insertBefore(nameRow, body.firstChild);
+          var after = nameRow ? nameRow.nextSibling : body.firstChild;
+          [modeRow, $('cycle-config-cycle'), $('cycle-config-session')].forEach(function (n) { if (n) body.insertBefore(n, after); });
+        }
+        var asg = $('cp-assign'); if (asg) asg.style.display = 'none';
+        ['cycle-name', 'cycle-weeks', 'cycle-start-date'].forEach(function (i) { var el = $(i); if (el) el.addEventListener(i === 'cycle-name' ? 'input' : 'change', function () { renderPanel(); }); });
+        pn.appendChild(set);
+      }
+    }
+    return pn;
+  }
+  function renderPanel() {
+    var pn = ensurePanel(); if (!pn) return;
+    var cd = cur();
+    if (_tab === 'all' || !cd) { pn.style.display = 'none'; return; }
+    pn.style.display = '';
+    var wi = weekInfo();
+    if (window.__cpWeekSel === null || window.__cpWeekSel >= wi.W) window.__cpWeekSel = wi.now >= 0 ? wi.now : 0;
+    var k = window.__cpWeekSel;
+    var col = cd.color || (cd.id ? colorOf(cycles().find(function (x) { return x.id === cd.id; })) : PALETTE[0]);
+    var name = ($('cycle-name') || {}).value || cd.name || 'Nouveau cycle';
+    var e = wi.s ? new Date(wi.s) : null; if (e) e.setDate(e.getDate() + wi.W * 7 - 1);
+    var ws = wi.s ? new Date(wi.s) : null; if (ws) ws.setDate(ws.getDate() + k * 7);
+    var we = ws ? new Date(ws) : null; if (we) we.setDate(we.getDate() + 6);
+    var pills = '';
+    for (var i = 0; i < wi.W; i++) pills += '<button type="button" class="cp-wk' + (i === k ? ' on' : '') + (i === wi.now ? ' now' : '') + '" data-wk="' + i + '" aria-pressed="' + (i === k) + '" style="' + (i === k ? 'background:' + col + ';border-color:' + col : '') + '">S' + (i + 1) + '</button>';
+    $('cp-band').style.borderLeftColor = col;
+    $('cp-band').innerHTML =
+      '<div class="cp-band-t"><span class="n" style="color:' + col + '">' + esc(name) + '</span>' +
+        '<span class="m">' + (wi.s ? fmt(wi.s) + ' → ' + fmt(e) : 'sans date') + ' · ' + wi.W + ' sem.</span>' +
+        (wi.now >= 0 ? '<span class="k" style="color:' + col + ';border-color:' + col + '66">semaine ' + (wi.now + 1) + '/' + wi.W + '</span>' : '') + '</div>' +
+      '<div class="cp-wks"><button type="button" class="cp-wa" data-wd="-1" aria-label="Semaine précédente">‹</button><div class="cp-wl">' + pills + '</div><button type="button" class="cp-wa" data-wd="1" aria-label="Semaine suivante">›</button></div>' +
+      '<div class="cp-band-s">Semaine ' + (k + 1) + (ws ? ' · ' + fmt(ws) + ' → ' + fmt(we) : '') + '</div>';
+    $('cp-band').querySelectorAll('[data-wk]').forEach(function (b) { b.addEventListener('click', function () { setWeek(+b.dataset.wk); }); });
+    $('cp-band').querySelectorAll('[data-wd]').forEach(function (b) { b.addEventListener('click', function () { setWeek(k + (+b.dataset.wd)); }); });
+    try { var on = $('cp-band').querySelector('.cp-wk.on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e2) {}
+
+    var saved = !!cd.id && _meta.id === cd.id;
+    var noSave = saved ? '' : '<p class="cp-hint">Enregistre d’abord le cycle (nom + date) pour ajouter objectifs et annotations.</p>';
+    // objectifs P1 / P2 / P3
+    var gb = $('cp-goals-b');
+    if (gb && !gb.contains(document.activeElement)) {
+      var gs = _meta.goals;
+      $('cp-goals-x').textContent = gs.length ? '· ' + gs.length : '';
+      gb.innerHTML = noSave + gs.map(function (g, i) {
+        return '<div class="cp-goal"><select data-gp="' + i + '" aria-label="Priorité">' + [1, 2, 3].map(function (n) { return '<option value="' + n + '"' + ((g.p || 1) === n ? ' selected' : '') + '>P' + n + '</option>'; }).join('') + '</select>' +
+          '<input type="text" data-gt="' + i + '" value="' + esc(g.t || '') + '" placeholder="Objectif" aria-label="Objectif ' + (i + 1) + '">' +
+          '<button type="button" data-gd="' + i + '" aria-label="Supprimer l’objectif">✕</button></div>';
+      }).join('') + (saved ? '<button type="button" class="cp-fb strong" id="cp-goal-add">+ Objectif</button><span class="cp-st" id="cp-goal-st"></span>' : '');
+      var gst = $('cp-goal-st');
+      gb.querySelectorAll('[data-gp]').forEach(function (x) { x.addEventListener('change', function () { _meta.goals[+x.dataset.gp].p = +x.value; _meta.goals.sort(function (a, b) { return (a.p || 1) - (b.p || 1); }); saveMeta(gst); renderPanel(); }); });
+      gb.querySelectorAll('[data-gt]').forEach(function (x) { x.addEventListener('input', function () { _meta.goals[+x.dataset.gt].t = x.value; saveMeta(gst); }); });
+      gb.querySelectorAll('[data-gd]').forEach(function (x) { x.addEventListener('click', function () { _meta.goals.splice(+x.dataset.gd, 1); saveMeta(gst); renderPanel(); }); });
+      var ga = $('cp-goal-add'); if (ga) ga.addEventListener('click', function () { var p = Math.min(3, _meta.goals.length + 1); _meta.goals.push({ p: p, t: '' }); renderPanel(); var ins = gb.querySelectorAll('[data-gt]'); if (ins.length) ins[ins.length - 1].focus(); });
+    }
+    // annotations : une note pour le cycle + une note par semaine
+    var nb = $('cp-notes-b');
+    if (nb && !nb.contains(document.activeElement)) {
+      $('cp-notes-x').textContent = '· semaine ' + (k + 1);
+      nb.innerHTML = noSave + (saved ?
+        '<label class="cp-lbl" for="cp-n-c">Cycle</label><textarea id="cp-n-c" placeholder="Intention du cycle, contexte, points de vigilance…">' + esc(_meta.notes || '') + '</textarea>' +
+        '<label class="cp-lbl" for="cp-n-w">Semaine ' + (k + 1) + (ws ? ' · ' + fmt(ws) + ' → ' + fmt(we) : '') + '</label><textarea id="cp-n-w" placeholder="Ce qui se passe cette semaine, ajustements…">' + esc(_meta.week_notes[String(k)] || '') + '</textarea>' +
+        '<span class="cp-st" id="cp-n-st"></span>' : '');
+      var nst = $('cp-n-st');
+      var nc = $('cp-n-c'), nw = $('cp-n-w');
+      [nc, nw].forEach(function (t) { if (!t) return; var g = function () { t.style.height = 'auto'; t.style.height = Math.max(60, t.scrollHeight + 2) + 'px'; }; g(); t.addEventListener('input', g); });
+      if (nc) nc.addEventListener('input', function () { _meta.notes = nc.value; saveMeta(nst); });
+      if (nw) nw.addEventListener('input', function () { var v = nw.value; if (v.trim()) _meta.week_notes[String(k)] = v; else delete _meta.week_notes[String(k)]; saveMeta(nst); });
+    }
+    // événements tombant dans le cycle
+    var eb = $('cp-evs-b');
+    if (eb) {
+      var canEv = _tab !== 'none';
+      var evs = (_events || []).filter(function (x) { if (!wi.s) return false; var d = new Date(x.date + 'T12:00:00'); return d >= wi.s && d <= e; });
+      $('cp-evs-x').textContent = evs.length ? '· ' + evs.length : '';
+      eb.innerHTML = (evs.length ? evs.map(function (x) {
+        return '<button type="button" class="cp-evr" data-evi="' + x.id + '"><i></i><span class="d">' + fmt(new Date(x.date + 'T12:00:00')) + '</span><span class="t">' + esc(x.name) + '</span>' + (x.type ? '<span class="y">' + esc(x.type) + '</span>' : '') + (x.note ? '<span class="o">' + esc(x.note) + '</span>' : '') + '</button>';
+      }).join('') : '<p class="cp-hint">Aucun événement pendant ce cycle.</p>') +
+        (canEv ? '<button type="button" class="cp-fb strong" id="cp-ev-add2">+ Événement</button>' : '');
+      eb.querySelectorAll('[data-evi]').forEach(function (b) { b.addEventListener('click', function () { editEvent(b.dataset.evi); }); });
+      var ea = $('cp-ev-add2'); if (ea) ea.addEventListener('click', function () { editEvent(null, ws ? iso(ws) : null); });
+    }
+  }
+
   function render() {
     if (!ensureDom()) return;
     injectCss();
-    renderTabs(); renderBox(); renderAssign(); renderColors(); renderSeason();
+    renderTabs(); renderBox(); renderAssign(); renderColors(); renderSeason(); renderPanel();
   }
 
   // ---------- actions ----------
@@ -633,6 +806,9 @@
         var c = cycles().find(function (x) { return x.id === id; });
         if (c && c.start_date) { _seaRef = startOf(c); _seaOff = 0; }
       }
+      window.__cpWeekSel = null;
+      await loadMeta(id);
+      if (typeof renderCycleGrid === 'function') { window.__cpWeekSel = null; renderPanel(); renderCycleGrid(); }
       render();
       return r;
     };
@@ -642,6 +818,7 @@
       var r = oNew.apply(this, arguments);
       var cd = cur();
       if (cd) cd.programmeId = (_tab !== 'all' && _tab !== 'none') ? _tab : null;
+      window.__cpWeekSel = null; _meta = { id: null, goals: [], notes: '', week_notes: {} };
       render();
       return r;
     };
