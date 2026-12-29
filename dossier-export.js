@@ -7,6 +7,7 @@
        zones:[{z,lo,hi}×5 en % de PC/VC], orient:{title, why, prio[]} }
    • Seuils lactate / RPE (lactate.html) : data = { type:"seuils", lac, athlete, mv, k, date, s1, s2, fcMax,
        b:[6 bornes W], fcAt:function(w), pts:[{w, la, fc, rj, rc, rr, rpe}], plat, limiter, ratio, orient:{title, why, prio[]} }
+   • Charge-vitesse (lv-test.html) : data = { type:"lv", athlete, mv, date, A: udtLV.analyse(…) } → 7 fiches (constat, courbe, 5 zones, orientation, séances)
    Lecture seule : ce module ne lit ni n'écrit aucune donnée, il met en page ce qu'on lui donne. */
 (function () {
   "use strict";
@@ -550,7 +551,76 @@
     return M;
   }
 
+  /* ---------- profil charge-vitesse ---------- */
+  function lvCourbe(A) {
+    var W = 960, Hh = 560, x0 = 86, x1 = W - 40, y0 = 40, y1 = Hh - 76, xm = Math.max(A.rm, A.pts[A.pts.length - 1].x, A.e1[1]) * 1.06;
+    var ymax = Math.max(1.4, Math.ceil(A.pts[0].y * 10 + 1) / 10);
+    var X = function (v) { return x0 + v / xm * (x1 - x0); }, Y = function (v) { return y1 - v / ymax * (y1 - y0); };
+    var T = function (x, y, t, a) { return '<text x="' + n1(x) + '" y="' + n1(y) + '" font-family="' + F_SG + '" ' + a + ">" + t + "</text>"; };
+    var o = ['<svg width="' + W + '" height="' + Hh + '" viewBox="0 0 ' + W + " " + Hh + '" xmlns="http://www.w3.org/2000/svg">'];
+    [[0, .5], [.5, .75], [.75, 1], [1, 1.3], [1.3, ymax]].forEach(function (b, i) {
+      var z = A.zones[i], hi = Math.min(b[1], ymax); if (hi <= b[0]) return;
+      o.push('<rect x="' + x0 + '" y="' + n1(Y(hi)) + '" width="' + (x1 - x0) + '" height="' + n1(Y(b[0]) - Y(hi)) + '" fill="' + z.c + '" fill-opacity=".13"/>');
+      if (hi - b[0] > .12) o.push(T(x0 + 14, Y(hi) + 24, z.n.toUpperCase(), 'font-weight="700" font-size="15" letter-spacing="1.5" fill="' + z.c + '"'));
+    });
+    [0, .5, .75, 1, 1.3].forEach(function (v) { o.push(T(x0 - 12, Y(v) + 6, fr(v, v === 0 ? 0 : v === 1 || v === .5 || v === 1.3 ? 1 : 2), 'text-anchor="end" font-size="18" fill="' + SAGE + '"')); });
+    o.push(T(x0 - 12, y0 - 14, "m/s", 'text-anchor="end" font-weight="700" font-size="16" fill="' + SAGE + '"'));
+    var st = xm > 200 ? 40 : 20; for (var k = st; k < xm; k += st) o.push(T(X(k), y1 + 32, k, 'text-anchor="middle" font-size="18" fill="' + SAGE + '"'));
+    o.push(T(x1, y1 + 60, "charge (kg)", 'text-anchor="end" font-size="16" fill="' + SAGE + '"'));
+    o.push('<line x1="' + n1(X(A.rm)) + '" x2="' + n1(X(A.rm)) + '" y1="' + y0 + '" y2="' + y1 + '" stroke="' + CREAM + '" stroke-opacity=".5" stroke-width="2" stroke-dasharray="4 7"/>');
+    o.push(T(X(A.rm) - 10, y1 - 14, "RM " + kgs(A.rm), 'text-anchor="end" font-weight="700" font-size="17" fill="' + CREAM + '"'));
+    o.push('<polyline points="' + A.mono.map(function (p) { return n1(X(p.x)) + "," + n1(Y(p.y)); }).join(" ") + '" fill="none" stroke="' + CREAM + '" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>');
+    A.pts.forEach(function (p, i) {
+      o.push('<circle cx="' + n1(X(p.x)) + '" cy="' + n1(Y(p.y)) + '" r="9" fill="' + ACC + '" stroke="#161616" stroke-width="3"/>');
+      if (i === 0 || i === A.pts.length - 1 || i % 2 === 0) o.push(T(X(p.x) - 14, Y(p.y) + 28, fr(p.y, 2), 'text-anchor="end" font-weight="700" font-size="20" fill="' + CREAM + '"'));
+    });
+    o.push('<line x1="' + x0 + '" x2="' + x1 + '" y1="' + y1 + '" y2="' + y1 + '" stroke="' + CREAM + '" stroke-width="2"/>');
+    return o.join("") + "</svg>";
+  }
+  function kgs(v) { return (Math.round(v * 2) / 2).toString().replace(".", ",") + " kg"; }
+  function lvLabel(t, top) { return '<div class="uc" style="top:' + top + 'px;font-weight:700;font-size:22px;letter-spacing:.18em;color:' + ACC + '">' + t + "</div>"; }
+  function pagesLV(d) {
+    var A = d.A, last = A.pts[A.pts.length - 1], top = 200, y = 0;
+    var bar = '<div class="lvb">' + A.zones.slice().reverse().map(function (z) { return '<i style="background:' + z.c + '"></i>'; }).join("") + '</div><div class="lvl"><span>LÉGER · RAPIDE</span><span>LOURD · LENT</span></div>';
+    var cover = '<div class="uc uey" style="top:' + (top - 56) + 'px">TON PROFILAGE</div>' +
+      '<div class="uc" style="top:' + top + 'px"><div class="uti" data-fit="960" style="font-size:132px;line-height:1.08">CHARGE<br>VITESSE</div></div>' +
+      '<div class="uc" style="top:504px"><div class="uti" data-fit="940" style="font-size:62px;color:' + ACC + '">' + esc((d.athlete || "TON PROFIL").toUpperCase()) + "</div></div>" +
+      '<div class="uc" style="top:590px;font-weight:700;font-size:26px;color:' + SAGE + '">' + esc(d.mv + (d.date ? " · test du " + dateFR(d.date) : "")) + "</div>" +
+      '<div class="uc" style="top:646px"><div class="ubar"></div></div>' +
+      cards([[A.e1Txt, A.heavy ? "1RM estimé sur tes paliers lourds" : "1RM estimé", ACC], [kgs(A.rm), "RM de référence", CREAM]], 692, 150) +
+      cards([[A.peak.w + " W", "pic de puissance · " + kgs(A.peak.x) + " (" + A.peak.pc + " %)", CREAM], [kgs(last.x), "barre la plus lourde · " + fr(last.y, 2) + " m/s", CREAM]], 860, 150) +
+      '<div class="uc" style="top:1062px"><div class="uti" data-fit="900" style="font-size:54px">' + esc(A.big) + "</div></div>" +
+      '<div style="position:absolute;left:180px;right:180px;top:1166px">' + bar + "</div>";
+    var constat = head("", A.big, 110, 112) + '<div class="uc uey" style="top:' + (/[ÀÉÈÊ]/.test(A.big) ? 88 : 110) + 'px">LE CONSTAT</div>' +
+      '<div class="uc" style="top:330px;font-weight:700;font-size:34px;line-height:1.35">' + esc(A.verdict) + "</div>" +
+      '<div class="ucard" style="position:absolute;left:60px;top:470px;width:960px;padding:10px 34px">' +
+      A.constat.map(function (c, i) { return '<div class="qpr qpr2"><b>' + (i + 1) + "</b><span>" + esc(c[0]) + "<small>" + esc(c[1]) + "</small></span></div>"; }).join("") + "</div>" +
+      '<div style="position:absolute;left:60px;right:60px;top:1040px"><div class="ucard" style="padding:26px 34px"><div style="font-weight:700;font-size:21px;letter-spacing:.2em;color:' + ACC + '">CE QUE ÇA VEUT DIRE</div>' +
+      '<div style="font-weight:700;font-size:26px;line-height:1.42;margin-top:10px">' + esc(A.why) + "</div></div></div>";
+    var courbe = head("TON TEST · " + A.pts.length + " PALIERS AU CAPTEUR", "TA COURBE", 110, 110) +
+      '<div class="ucard" style="position:absolute;left:60px;top:320px;width:960px;height:560px;overflow:hidden">' + lvCourbe(A) + "</div>" +
+      cards([[fr(A.v30, 2) + " m/s", "à 30 % du RM", CREAM], [A.peak.w + " W", "pic mesuré à " + kgs(A.peak.x), ACC], [fr(last.y, 2) + " m/s", "à " + kgs(last.x) + " (" + Math.round(last.x / A.rm * 100) + " %)", CREAM]], 906, 140) +
+      '<div class="uc" style="top:1086px;font-size:26px;line-height:1.45">Plus la charge monte, plus la barre ralentit.<br><span class="uacc">La forme de ta courbe montre quelle qualité travailler.</span></div>' +
+      '<div class="uc" style="top:1210px;font-size:19px;color:' + SAGE + ';line-height:1.4">Meilleure vitesse moyenne de chaque palier. Puissance = charge sur la barre × 9,81 × vitesse.</div>';
+    var zones = head("LE CONTINUUM DE FORCE", "TES 5 ZONES", 110, 112) +
+      '<div class="ucard" style="position:absolute;left:60px;top:330px;width:960px;padding:14px 30px">' +
+      A.zones.map(function (z) { return '<div class="qzr" style="height:134px"><i style="background:' + z.c + ';height:82px"></i><div class="qzn" style="font-size:33px;color:' + z.c + '">' + z.n + '<small style="font-size:21px">' + z.vr + '</small></div><div class="qzw" style="font-size:44px;color:' + CREAM + '">' + esc(z.load) + '<small style="font-size:20px">' + esc(z.pc) + "</small></div></div>"; }).join("") + "</div>" +
+      '<div style="position:absolute;left:60px;right:60px;top:1080px">' + bar.replace('class="lvb"', 'class="lvb"') + "</div>" +
+      '<div class="uc" style="top:1180px;font-size:22px;line-height:1.45;color:' + SAGE + '">Les vitesses ne changent pas, les charges oui : elles se recalculent à chaque test.<br><span class="uacc">Le jour J, c\'est la vitesse qui décide de la charge.</span></div>';
+    var orient = head("TES PRIORITÉS", "ORIENTATION", 110, 112) +
+      '<div class="uc" style="top:330px;font-weight:700;font-size:34px">' + esc(A.tag) + "</div>" + lvLabel("CE QU'ON TRAVAILLE", 404) +
+      '<div class="ucard" style="position:absolute;left:60px;top:450px;width:960px;padding:6px 32px">' + A.prio.map(function (p, i) { return '<div class="qpr"><b>' + (i + 1) + '</b><span style="font-size:28px">' + esc(p) + "</span></div>"; }).join("") + "</div>" +
+      lvLabel("EN PRATIQUE", 872) +
+      '<div class="ucard" style="position:absolute;left:60px;top:918px;width:960px;padding:32px 36px 20px">' + A.prat.map(function (p) { return '<div class="qad" style="font-size:27px;margin-bottom:18px"><i style="background:' + ACC + '"></i>' + esc(p) + "</div>"; }).join("") + "</div>";
+    var seances = head("TES SÉANCES REPÈRES", "PAR ZONE", 110, 112) +
+      '<div class="ucard" style="position:absolute;left:60px;top:326px;width:960px;padding:10px 30px">' +
+      A.seances.map(function (s) { return '<div class="lvs"><i style="background:' + s.z.c + '"></i><div><div class="lvt"><b style="color:' + s.z.c + '">' + s.z.n + '</b><em class="' + (s.prio === "Priorité" ? "on" : "") + '">' + s.prio + '</em></div><div class="lvm">' + esc(s.fmt) + " · " + esc(s.titre) + '</div><div class="lvd">' + esc(s.txt) + " · " + esc(s.cible) + "</div></div></div>"; }).join("") + "</div>";
+    var M = { date: d.date, unitWord: "charges", orient: { title: A.tag.replace(" : ", ", ") }, retest: "Même test, mêmes conditions, pour comparer les deux courbes" };
+    return [["profil", "Couverture", cover], ["profil", "Le constat", constat], ["profil", "Ta courbe", courbe], ["profil", "Tes 5 zones", zones], ["profil", "Orientation", orient], ["profil", "Séances repères", seances], ["profil", "Et maintenant ?", pSuite(M)]];
+  }
+
   function pages(d) {
+    if (d.type === "lv") return { M: {}, list: pagesLV(d) };
     var M = d.type === "seuils" ? modelSeuils(d) : modelPC(d);
     M.objectif = d.objectif || "";
     var list = [["profil", "Couverture", pCover(M)], ["profil", "Tes 7 zones", pZones(M)], ["profil", "Ta courbe", pCourbe(M)],
@@ -598,6 +668,13 @@
     ".udp .qst{flex:1;padding:18px 10px 16px;text-align:center}.udp .qsv{font-family:" + F_ANTON + ";font-size:56px;line-height:1.05;transform:skewX(-11deg)}" +
     ".udp .qsl{font-size:20px;color:" + SAGE + ";margin-top:4px}" +
     ".udp .qad{display:flex;align-items:center;gap:18px;font-weight:700;font-size:25px;line-height:1.3;margin:0 0 12px;text-align:left}.udp .qad i{width:12px;height:12px;border-radius:50%;flex:none}" +
+    ".udp .lvb{display:flex;gap:6px}.udp .lvb i{flex:1;height:14px;border-radius:7px}" +
+    ".udp .lvl{display:flex;justify-content:space-between;font-weight:700;font-size:16px;letter-spacing:.18em;color:" + SAGE + ";margin-top:12px}" +
+    ".udp .lvs{display:flex;gap:22px;align-items:center;min-height:178px;border-bottom:1px solid rgba(246,244,232,.1)}.udp .lvs:last-child{border-bottom:none}" +
+    ".udp .lvs>i{width:8px;height:120px;border-radius:4px;flex:none}.udp .lvs>div{flex:1;min-width:0}" +
+    ".udp .lvt{display:flex;justify-content:space-between;align-items:center}.udp .lvt b{font-family:" + F_ANTON + ";font-weight:400;font-size:34px;text-transform:uppercase;transform:skewX(-10deg)}" +
+    ".udp .lvt em{font-style:normal;font-weight:700;font-size:17px;letter-spacing:.1em;text-transform:uppercase;padding:6px 14px;border-radius:8px;border:1px solid rgba(246,244,232,.2);color:" + SAGE + "}.udp .lvt em.on{background:" + ACC + ";border-color:" + ACC + ";color:#fff}" +
+    ".udp .lvm{font-weight:700;font-size:25px;margin-top:8px}.udp .lvd{font-size:22px;color:" + SAGE + ";margin-top:4px}" +
     /* panneau d'aperçu */
     ".udpx{position:fixed;inset:0;z-index:9999;background:#0e0e0e;overflow:auto;-webkit-overflow-scrolling:touch;font-family:" + F_SG + ";color:" + CREAM + "}" +
     ".udpx-bar{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 14px;background:rgba(14,14,14,.96);border-bottom:1px solid rgba(246,244,232,.1)}" +
@@ -648,7 +725,7 @@
   /* ---------- aperçu + exports ---------- */
   function open(d) {
     injectCSS();
-    var P = pages(d), base = "profil-" + (d.type === "seuils" ? (d.lac ? "lactate" : "rpe") : (d.run ? "vc" : "pc")) + (d.athlete ? "-" + slug(d.athlete) : "");
+    var P = pages(d), lv = d.type === "lv", base = "profil-" + (lv ? "charge-vitesse-" + slug(d.mv) : d.type === "seuils" ? (d.lac ? "lactate" : "rpe") : (d.run ? "vc" : "pc")) + (d.athlete ? "-" + slug(d.athlete) : "");
     var old = document.querySelector(".udpx"); if (old) old.remove();
     var ov = document.createElement("div"); ov.className = "udpx"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-label", "Profil complet");
     var W = Math.min(window.innerWidth - 32, 360), sc = W / 1080;
@@ -658,13 +735,13 @@
     };
     var prof = [], sea = [];
     P.list.forEach(function (p, i) { (p[0] === "seance" ? sea : prof).push(item(p, i)); });
-    ov.innerHTML = '<div class="udpx-bar"><b>Profil complet' + (d.athlete ? " · " + esc(d.athlete) : "") + '</b>' +
-      '<button class="pri" data-x="pdf" disabled>Profil complet (PDF)</button><button data-x="seances" disabled>Les 7 séances clés</button>' +
-      '<label class="udpx-obj">Objectif <select data-x="obj"><option value="">Non défini (les deux)</option><option value="court">Court ou à relances</option><option value="long">Long</option></select></label>' +
+    ov.innerHTML = '<div class="udpx-bar"><b>Profil complet' + (lv ? " · " + esc(d.mv) : "") + (d.athlete ? " · " + esc(d.athlete) : "") + '</b>' +
+      '<button class="pri" data-x="pdf" disabled>Profil complet (PDF)</button>' + (lv ? "" : '<button data-x="seances" disabled>Les 7 séances clés</button>' +
+      '<label class="udpx-obj">Objectif <select data-x="obj"><option value="">Non défini (les deux)</option><option value="court">Court ou à relances</option><option value="long">Long</option></select></label>') +
       '<button class="udpx-x" data-x="close" aria-label="Fermer">✕</button></div>' +
       '<div class="udpx-msg">Préparation des fiches…</div>' +
       '<div class="udpx-h">Profil, zones et orientation</div><div class="udpx-list">' + prof.join("") + "</div>" +
-      '<div class="udpx-h">Séances clés</div><div class="udpx-list">' + sea.join("") + "</div>";
+      (sea.length ? '<div class="udpx-h">Séances clés</div><div class="udpx-list">' + sea.join("") + "</div>" : "");
     document.body.appendChild(ov);
     var prevOverflow = document.body.style.overflow; document.body.style.overflow = "hidden";
     var msg = ov.querySelector(".udpx-msg"), shots = [];
@@ -684,8 +761,8 @@
       }
       return next();
     }).then(function () {
-      msg.textContent = "Prêt. « Partager » envoie la fiche (WhatsApp, e-mail…) ou la télécharge. « Les 7 séances clés » les envoie toutes d'un coup.";
-      ov.querySelector('[data-x="pdf"]').disabled = false; ov.querySelector('[data-x="seances"]').disabled = false;
+      msg.textContent = "Prêt. « Partager » envoie la fiche (WhatsApp, e-mail…) ou la télécharge." + (lv ? "" : " « Les 7 séances clés » les envoie toutes d'un coup.");
+      ov.querySelector('[data-x="pdf"]').disabled = false; var bs = ov.querySelector('[data-x="seances"]'); if (bs) bs.disabled = false;
       loadScript(LIB_PDF).catch(function () {});
     }).catch(function (e) { msg.textContent = "Impossible de préparer les fiches : " + (e && e.message || e); });
 
@@ -723,5 +800,5 @@
     return ov;
   }
 
-  window.udtDossier = { open: open, pages: function (d) { injectCSS(); return pages(d).list; }, version: "2026-11-29a" };
+  window.udtDossier = { open: open, pages: function (d) { injectCSS(); return pages(d).list; }, version: "2026-12-30a" };
 })();
