@@ -205,7 +205,10 @@
       '.cp-wk.now{border-color:var(--text);color:var(--text)}',
       '.cp-wk.on{color:#111}',
       '.cp-wa{width:34px;height:34px;border-radius:9px;border:1px solid var(--border2);background:var(--card2);color:var(--text);font-size:16px;cursor:pointer;flex:none}',
-      '.cp-band-s{font-size:11.5px;color:var(--muted);margin-top:6px}',
+      '.cp-band-s{font-size:14px;color:var(--text);margin-top:8px}',
+      '.cp-band-s b{font-family:"Bebas Neue",sans-serif;font-weight:400;font-size:19px;letter-spacing:1.2px;color:#2dd4bf;margin-right:6px}',
+      '.cp-band-s .d{color:#2dd4bf;font-weight:700}',
+      '.cp-wk.all{flex:1 0 70px}',
       '.cp-card{background:var(--card);border:1px solid var(--border);border-radius:12px}',
       '.cp-card>summary{list-style:none;cursor:pointer;padding:11px 12px;display:flex;align-items:center;gap:8px}',
       '.cp-card>summary::-webkit-details-marker{display:none}',
@@ -606,15 +609,14 @@
   }
   function setWeek(k, scroll) {
     var wi = weekInfo(); if (!wi) return;
-    window.__cpWeekSel = Math.max(0, Math.min(wi.W - 1, k));
+    window.__cpWeekSel = k === -1 ? -1 : Math.max(0, Math.min(wi.W - 1, k));
     if (typeof renderCycleGrid === 'function') renderCycleGrid();
     renderPanel();
   }
   function mkCard(id, title, extra, open) {
     var d = document.createElement('details'); d.className = 'cp-card'; d.id = id;
-    try { var o = localStorage.getItem('udt_' + id); d.open = o === null ? !!open : o === '1'; } catch (e) { d.open = !!open; }
+    d.open = false; // toujours fermées à l'ouverture
     d.innerHTML = '<summary><span class="h">' + title + '</span><span class="x" id="' + id + '-x">' + (extra || '') + '</span></summary><div class="b" id="' + id + '-b"></div>';
-    d.addEventListener('toggle', function () { try { localStorage.setItem('udt_' + id, d.open ? '1' : '0'); } catch (e) {} });
     return d;
   }
   function ensurePanel() {
@@ -642,23 +644,26 @@
         }
         var asg = $('cp-assign'); if (asg) asg.style.display = 'none';
         ['cycle-name', 'cycle-weeks', 'cycle-start-date'].forEach(function (i) { var el = $(i); if (el) el.addEventListener(i === 'cycle-name' ? 'input' : 'change', function () { renderPanel(); }); });
+        set.open = false;
         pn.appendChild(set);
       }
     }
     return pn;
   }
-  function renderPanel() {
+  function typingIn(el) { var a = document.activeElement; return !!(el && a && el.contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName)); }
+  function renderPanel(force) {
     var pn = ensurePanel(); if (!pn) return;
     var cd = cur();
     if (_tab === 'all' || !cd) { pn.style.display = 'none'; return; }
     pn.style.display = '';
     var wi = weekInfo();
     if (window.__cpWeekSel === null || window.__cpWeekSel >= wi.W) window.__cpWeekSel = wi.now >= 0 ? wi.now : 0;
+    var all = window.__cpWeekSel === -1;
     var k = window.__cpWeekSel;
     var col = cd.color || (cd.id ? colorOf(cycles().find(function (x) { return x.id === cd.id; })) : PALETTE[0]);
     var name = ($('cycle-name') || {}).value || cd.name || 'Nouveau cycle';
     var e = wi.s ? new Date(wi.s) : null; if (e) e.setDate(e.getDate() + wi.W * 7 - 1);
-    var ws = wi.s ? new Date(wi.s) : null; if (ws) ws.setDate(ws.getDate() + k * 7);
+    var ws = wi.s && !all ? new Date(wi.s) : null; if (ws) ws.setDate(ws.getDate() + k * 7);
     var we = ws ? new Date(ws) : null; if (we) we.setDate(we.getDate() + 6);
     var pills = '';
     for (var i = 0; i < wi.W; i++) pills += '<button type="button" class="cp-wk' + (i === k ? ' on' : '') + (i === wi.now ? ' now' : '') + '" data-wk="' + i + '" aria-pressed="' + (i === k) + '" style="' + (i === k ? 'background:' + col + ';border-color:' + col : '') + '">S' + (i + 1) + '</button>';
@@ -667,17 +672,17 @@
       '<div class="cp-band-t"><span class="n" style="color:' + col + '">' + esc(name) + '</span>' +
         '<span class="m">' + (wi.s ? fmt(wi.s) + ' → ' + fmt(e) : 'sans date') + ' · ' + wi.W + ' sem.</span>' +
         (wi.now >= 0 ? '<span class="k" style="color:' + col + ';border-color:' + col + '66">semaine ' + (wi.now + 1) + '/' + wi.W + '</span>' : '') + '</div>' +
-      '<div class="cp-wks"><button type="button" class="cp-wa" data-wd="-1" aria-label="Semaine précédente">‹</button><div class="cp-wl">' + pills + '</div><button type="button" class="cp-wa" data-wd="1" aria-label="Semaine suivante">›</button></div>' +
-      '<div class="cp-band-s">Semaine ' + (k + 1) + (ws ? ' · ' + fmt(ws) + ' → ' + fmt(we) : '') + '</div>';
+      '<div class="cp-wks"><button type="button" class="cp-wa" data-wd="-1" aria-label="Semaine précédente">‹</button><div class="cp-wl">' + pills + '<button type="button" class="cp-wk all' + (all ? ' on' : '') + '" data-wk="-1" aria-pressed="' + all + '" style="' + (all ? 'background:' + col + ';border-color:' + col : '') + '">Toutes</button></div><button type="button" class="cp-wa" data-wd="1" aria-label="Semaine suivante">›</button></div>' +
+      '<div class="cp-band-s">' + (all ? '<b>Toutes les semaines</b> <span class="d">' + (wi.s ? fmt(wi.s) + ' → ' + fmt(e) : '') + '</span>' : '<b>Semaine ' + (k + 1) + '</b>' + (ws ? ' <span class="d">' + fmt(ws) + ' → ' + fmt(we) + '</span>' : '')) + '</div>';
     $('cp-band').querySelectorAll('[data-wk]').forEach(function (b) { b.addEventListener('click', function () { setWeek(+b.dataset.wk); }); });
-    $('cp-band').querySelectorAll('[data-wd]').forEach(function (b) { b.addEventListener('click', function () { setWeek(k + (+b.dataset.wd)); }); });
+    $('cp-band').querySelectorAll('[data-wd]').forEach(function (b) { b.addEventListener('click', function () { setWeek(all ? (+b.dataset.wd > 0 ? 0 : wi.W - 1) : k + (+b.dataset.wd)); }); });
     try { var on = $('cp-band').querySelector('.cp-wk.on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e2) {}
 
     var saved = !!cd.id && _meta.id === cd.id;
     var noSave = saved ? '' : '<p class="cp-hint">Enregistre d’abord le cycle (nom + date) pour ajouter objectifs et annotations.</p>';
     // objectifs P1 / P2 / P3
     var gb = $('cp-goals-b');
-    if (gb && !gb.contains(document.activeElement)) {
+    if (gb && (force || !typingIn(gb))) {
       var gs = _meta.goals;
       $('cp-goals-x').textContent = gs.length ? '· ' + gs.length : '';
       gb.innerHTML = noSave + gs.map(function (g, i) {
@@ -686,18 +691,18 @@
           '<button type="button" data-gd="' + i + '" aria-label="Supprimer l’objectif">✕</button></div>';
       }).join('') + (saved ? '<button type="button" class="cp-fb strong" id="cp-goal-add">+ Objectif</button><span class="cp-st" id="cp-goal-st"></span>' : '');
       var gst = $('cp-goal-st');
-      gb.querySelectorAll('[data-gp]').forEach(function (x) { x.addEventListener('change', function () { _meta.goals[+x.dataset.gp].p = +x.value; _meta.goals.sort(function (a, b) { return (a.p || 1) - (b.p || 1); }); saveMeta(gst); renderPanel(); }); });
+      gb.querySelectorAll('[data-gp]').forEach(function (x) { x.addEventListener('change', function () { _meta.goals[+x.dataset.gp].p = +x.value; _meta.goals.sort(function (a, b) { return (a.p || 1) - (b.p || 1); }); saveMeta(gst); renderPanel(true); }); });
       gb.querySelectorAll('[data-gt]').forEach(function (x) { x.addEventListener('input', function () { _meta.goals[+x.dataset.gt].t = x.value; saveMeta(gst); }); });
-      gb.querySelectorAll('[data-gd]').forEach(function (x) { x.addEventListener('click', function () { _meta.goals.splice(+x.dataset.gd, 1); saveMeta(gst); renderPanel(); }); });
-      var ga = $('cp-goal-add'); if (ga) ga.addEventListener('click', function () { var p = Math.min(3, _meta.goals.length + 1); _meta.goals.push({ p: p, t: '' }); renderPanel(); var ins = gb.querySelectorAll('[data-gt]'); if (ins.length) ins[ins.length - 1].focus(); });
+      gb.querySelectorAll('[data-gd]').forEach(function (x) { x.addEventListener('click', function () { _meta.goals.splice(+x.dataset.gd, 1); saveMeta(gst); renderPanel(true); }); });
+      var ga = $('cp-goal-add'); if (ga) ga.addEventListener('click', function () { var p = Math.min(3, _meta.goals.length + 1); _meta.goals.push({ p: p, t: '' }); saveMeta(gst); renderPanel(true); var ins = gb.querySelectorAll('[data-gt]'); if (ins.length) ins[ins.length - 1].focus(); });
     }
     // annotations : une note pour le cycle + une note par semaine
     var nb = $('cp-notes-b');
-    if (nb && !nb.contains(document.activeElement)) {
-      $('cp-notes-x').textContent = '· semaine ' + (k + 1);
+    if (nb && (force || !typingIn(nb))) {
+      $('cp-notes-x').textContent = all ? '' : '· semaine ' + (k + 1);
       nb.innerHTML = noSave + (saved ?
         '<label class="cp-lbl" for="cp-n-c">Cycle</label><textarea id="cp-n-c" placeholder="Intention du cycle, contexte, points de vigilance…">' + esc(_meta.notes || '') + '</textarea>' +
-        '<label class="cp-lbl" for="cp-n-w">Semaine ' + (k + 1) + (ws ? ' · ' + fmt(ws) + ' → ' + fmt(we) : '') + '</label><textarea id="cp-n-w" placeholder="Ce qui se passe cette semaine, ajustements…">' + esc(_meta.week_notes[String(k)] || '') + '</textarea>' +
+        (all ? '<p class="cp-hint">Choisis une semaine (S1, S2…) pour écrire sa note.</p>' : '<label class="cp-lbl" for="cp-n-w">Semaine ' + (k + 1) + (ws ? ' · ' + fmt(ws) + ' → ' + fmt(we) : '') + '</label><textarea id="cp-n-w" placeholder="Ce qui se passe cette semaine, ajustements…">' + esc(_meta.week_notes[String(k)] || '') + '</textarea>') +
         '<span class="cp-st" id="cp-n-st"></span>' : '');
       var nst = $('cp-n-st');
       var nc = $('cp-n-c'), nw = $('cp-n-w');
