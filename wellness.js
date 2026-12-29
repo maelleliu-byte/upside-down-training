@@ -3246,7 +3246,10 @@ function renderCycleGridNew(){
     </tr></tbody></table>
   </div>`;
 
+  // la grille suit la semaine choisie dans le bandeau du cycle (pastilles S1, S2…)
+  const _wkSel = (typeof window.__cpWeekSel==='number' && window.__cpWeekSel>=0 && window.__cpWeekSel<weeks) ? window.__cpWeekSel : null;
   for(let wk=0; wk<weeks; wk++){
+    if(_wkSel!==null && wk!==_wkSel) continue;
     const wStart = new Date(startDate); wStart.setDate(startDate.getDate()+wk*7);
     const wEnd   = new Date(wStart);   wEnd.setDate(wStart.getDate()+6);
     const wLabel = `${wStart.getDate()}/${wStart.getMonth()+1} → ${wEnd.getDate()}/${wEnd.getMonth()+1}`;
