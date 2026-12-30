@@ -92,40 +92,57 @@
     });
     var zfm = zones[0], zfv = zones[1], zpm = zones[2], zvf = zones[3], zvm = zones[4];
 
-    var v70 = vAt(rm * 0.7), heavyV = Z;
-    var constat = [];
-    constat.push([!dyn ? "Barre lente en léger" : v30 >= (lim[0] + lim[1]) / 2 ? "Barre rapide en léger" : "Vitesse correcte en léger", fr(v30) + " m/s à 30 % du RM" + (v70 != null ? " et " + fr(v70) + " m/s à 70 %" : "") + " (repère à 30 % : " + fr(lim[0]) + " à " + fr(lim[1]) + " m/s)."]);
-    if (ratio != null) constat.push(wall
-      ? ["Rupture nette en lourd", "De " + kg(A.x) + " à " + kg(Z.x) + " kg, tu perds " + fr(drop) + " m/s : ta vitesse chute environ " + fr(ratio, 0) + " fois plus vite qu'en léger."]
-      : ["Perte régulière en lourd", "De " + kg(A.x) + " à " + kg(Z.x) + " kg, tu perds " + fr(drop) + " m/s, sans point de rupture."]);
-    constat.push(["Ton max du jour", (hv ? "Tes paliers lourds donnent " : "Ta droite donne ") + eTxt + ", pour un RM de " + kg(rm) + " kg. Dernière barre : " + kg(heavyV.x) + " kg à " + fr(heavyV.y) + " m/s (" + pct(heavyV.x) + " %)."]);
-    if (e[0] > rm * 1.02) constat[constat.length - 1][1] += " Ton RM est sans doute dépassé.";
+    // point de rupture : premier palier lourd à partir duquel chaque palier suivant plonge (≥ 1,8 fois la pente en léger)
+    var brk = null;
+    if (wall) {
+      for (var q = n - 2; q >= 1 && mono[q].x >= rm * 0.7; q--) {
+        if ((mono[q + 1].y - mono[q].y) / (mono[q + 1].x - mono[q].x) > 1.8 * li.b) break;
+        brk = mono[q];
+      }
+      brk = brk || mono[n - 3];
+      brk = { x: brk.x, y: brk.y, pc: pct(brk.x), loss: Math.round((brk.y - last.y) / brk.y * 100), before: Math.round((v30 - brk.y) / v30 * 100) };
+    }
+    var v70 = vAt(rm * 0.7), bp = brk ? brk.pc : 85, pw = function (p) { return 9.81 * p.x * p.y; };
+    var gap = Math.round((lim[0] - v30) / lim[0] * 100), pLast = Math.round((1 - pw(Z) / peak.w) * 100);
+    var cVit = !dyn ? ["Déficit de vitesse à 30 % du RM", fr(v30) + " m/s, soit " + Math.max(1, gap) + " % sous le bas du repère (" + fr(lim[0]) + " à " + fr(lim[1]) + " m/s)" + (v70 != null ? ". À 70 % : " + fr(v70) + " m/s." : ".")]
+      : wall ? ["Rapide jusqu'à " + bp + " % du RM", fr(v30) + " m/s à 30 %" + (v70 != null && bp > 75 ? ", " + fr(v70) + " m/s à 70 %" : "") + " et encore " + fr(brk.y) + " m/s à " + bp + " % (" + kg(brk.x) + " kg)."]
+        : [v30 >= (lim[0] + lim[1]) / 2 ? "Barre rapide en léger" : "Vitesse correcte en léger", fr(v30) + " m/s à 30 % du RM" + (v70 != null ? " et " + fr(v70) + " m/s à 70 %" : "") + " (repère à 30 % : " + fr(lim[0]) + " à " + fr(lim[1]) + " m/s)."];
+    var cRupt = wall && ["Rupture nette à " + bp + " % du RM", "De " + bp + " à " + pct(Z.x) + " % (" + kg(brk.x) + " à " + kg(Z.x) + " kg), tu perds " + brk.loss + " % de ta vitesse. De 30 à " + bp + " %, tu en perds " + brk.before + " %."];
+    var cReg = ["Perte régulière en lourd", "De " + kg(A.x) + " à " + kg(Z.x) + " kg, tu perds " + fr(drop) + " m/s, sans point de rupture."];
+    var cPow = ["Puissance : pic à " + pct(peak.x) + " % du RM", Math.round(peak.w) + " W à " + kg(peak.x) + " kg." + (pLast >= 10 ? " À " + pct(Z.x) + " %, tu ne produis plus que " + Math.round(pw(Z)) + " W, soit " + pLast + " % de moins." : "")];
+    var cMax = ["Ton max du jour", (hv ? "Tes paliers lourds donnent " : "Ta droite donne ") + eTxt + ", pour un RM de " + kg(rm) + " kg. Dernière barre : " + kg(Z.x) + " kg à " + fr(Z.y) + " m/s (" + pct(Z.x) + " %)." + (hv && e[0] > rm * 1.02 ? " Ton RM est sans doute dépassé." : "")];
+    var cInc = ["Force maximale non évaluée", "Le test s'arrête à " + pct(Z.x) + " % du RM : il faut monter à 90 % ou plus pour la situer."];
+    var constat = !hv ? [cVit, cPow, cInc] : { vitesse: [cVit, cRupt, cPow], base: [cVit, cRupt, cPow], regulier: [cVit, cReg, cMax], force: [cVit, cReg, cPow] }[type];
 
     var O = {
       vitesse: { tag: "Profil vitesse, limité par la force max", big: "PROFIL VITESSE",
-        verdict: "Tu es rapide sur presque toute la courbe, mais ta vitesse s'effondre près du max.",
-        why: "Tu sais produire de la force vite. Ce qui te manque, c'est d'en produire beaucoup quand la barre ralentit : c'est ta force maximale qui limite ton RM.",
+        verdict: "Tu es rapide sur toute la courbe. Cependant, ta vitesse s'effondre dès " + bp + " % de ton RM.",
+        why: "Tu as un développement très important de la vitesse sur le spectre force-vitesse. Il te manque de l'exposition aux barres lourdes : c'est ta force maximale, au-dessus de " + bp + " %, qui limite la progression de ton RM.",
+        lire: ["La rupture de pente à " + bp + " % montre la qualité à travailler :", "ta force maximale."],
         prio: ["Force maximale en priorité : singles, doubles et clusters à partir de " + kg(zfm.from) + " kg", "Force-vitesse chaque semaine : 3 à 5 reps " + rng(zfv.from, zfv.to), "Vitesse en entretien : sauts ou haltérophilie, une fois par semaine"],
         pr: ["Priorité", "Priorité", "Secondaire", "Entretien", "Entretien"],
         prat: ["2 expositions lourdes par semaine", "Pauses et départs arrêtés (" + V.fmax + ") pour pousser sans élan", "Masse en complément : " + V.masse] },
-      force: { tag: "Profil force : solide en lourd, peu dynamique", big: "PROFIL FORCE",
-        verdict: "Tu tiens bien les charges lourdes, mais ta barre manque de vitesse en léger.",
-        why: "Tu sais pousser à vitesse basse, mais tu n'accélères pas assez les charges légères : c'est le côté vitesse de ta courbe qui a le plus de marge.",
-        prio: ["Vitesse-force et vitesse max : 2 séances par semaine, intention maximale", "Puissance : 2 à 3 reps " + rng(zpm.from, zpm.to), "Garder 1 séance de force maximale par semaine"],
+      force: { tag: "Profil force, limité par la vitesse", big: "PROFIL FORCE",
+        verdict: hv ? "Tu es solide sur les barres lourdes. Cependant, ta vitesse est en retrait dès les charges légères." : "Ta vitesse de barre est en retrait dès les charges légères.",
+        why: (hv ? "Ta force maximale est bien exprimée au regard de ta vitesse. " : "") + "Il te manque de l'exposition aux charges légères et explosives : c'est ta capacité à accélérer la barre qui limite ta production de puissance.",
+        lire: ["Ta courbe démarre bas sur les charges légères :", "la qualité à travailler est la vitesse."],
+        prio: ["Vitesse-force et vitesse maximale : 2 séances par semaine, intention maximale", "Puissance : 2 à 3 reps " + rng(zpm.from, zpm.to), "Force maximale en entretien : 1 séance par semaine"],
         pr: ["Entretien", "Secondaire", "Priorité", "Priorité", "Priorité"],
-        prat: ["Sauts et lancers en début de séance, frais", "Élastiques ou chaînes pour accélérer jusqu'en haut", "Arrêter la série quand la vitesse baisse de 10 %"] },
-      regulier: { tag: "Profil régulier : monter toute la courbe", big: "PROFIL RÉGULIER",
-        verdict: "Ta vitesse baisse régulièrement : pas de rupture, pas de point faible isolé.",
-        why: "Quand la courbe est régulière, on ne corrige pas un trou : on la fait monter en entier, avec plus de masse musculaire puis plus de force.",
-        prio: ["Construire de la masse : 6 à 10 reps, " + V.masse, "Force-vitesse : 3 à 5 reps " + rng(zfv.from, zfv.to), "Force maximale : 1 à 3 reps à partir de " + kg(zfm.from) + " kg"],
+        prat: ["Sauts et lancers en début de séance, sans fatigue", "Élastiques ou chaînes pour accélérer sur toute l'amplitude", "Arrêt de la série dès 10 % de perte de vitesse"] },
+      regulier: { tag: "Travailler l'ensemble du continuum de force", big: "PROFIL RÉGULIER",
+        verdict: hv ? "Ta vitesse de barre baisse régulièrement : pas de rupture, pas de point faible isolé." : "Ta vitesse de barre baisse régulièrement sur les charges testées.",
+        why: "Ta courbe est équilibrée : aucune qualité n'est en retrait. Pour progresser, on la fait monter en entier, avec plus de masse musculaire, puis plus de force.",
+        lire: ["La forme de ta courbe est équilibrée :", "tu dois travailler sur l'ensemble du spectre."],
+        prio: ["Construire de la masse : travail accessoire, développement des muscles principaux et isolation", "Travail de force-vitesse", "Travail de force maximale"],
         pr: ["Priorité", "Priorité", "Secondaire", "Entretien", "Entretien"],
         prat: ["Un bloc volume, puis un bloc force", "Un rappel plus léger du mouvement dans la semaine", "Une dose de vitesse pour garder la qualité de barre"] },
-      base: { tag: "Base de force à construire", big: "BASE À CONSTRUIRE",
-        verdict: "Ta barre est lente en léger et ta vitesse chute en lourd : on construit d'abord la base.",
-        why: "Ni la vitesse ni la force max ne ressortent encore. On pose le volume, la technique et l'intention avant de spécialiser.",
-        prio: ["Volume propre : 5 à 8 reps, technique identique à chaque rep", "Force-vitesse : 3 à 5 reps " + rng(zfv.from, zfv.to), "Sauts à faible volume pour apprendre à accélérer"],
+      base: { tag: "Construire la base de force et de vitesse", big: "BASE À CONSTRUIRE",
+        verdict: "Ta vitesse est en retrait dès les charges légères, puis elle s'effondre à " + bp + " % de ton RM.",
+        why: "Les deux extrémités de ton spectre force-vitesse sont à développer. On construit d'abord une base solide (volume, technique, intention de vitesse) avant de spécialiser le travail.",
+        lire: ["Départ bas et rupture de pente à " + bp + " % :", "on développe l'ensemble du spectre."],
+        prio: ["Volume technique : 5 à 8 reps, exécution identique à chaque rep", "Force-vitesse : 3 à 5 reps " + rng(zfv.from, zfv.to), "Sauts à faible volume pour développer l'accélération"],
         pr: ["Secondaire", "Priorité", "Priorité", "Secondaire", "Entretien"],
-        prat: ["Intention de vitesse maximale sur chaque rep", "Masse en complément : " + V.masse, "Re-tester avant de spécialiser"] }
+        prat: ["Intention de vitesse maximale sur chaque rep", "Masse en complément : " + V.masse, "Nouveau test avant de spécialiser"] }
     }[type];
 
     var nm = String(src.name || "").toUpperCase();
@@ -137,7 +154,10 @@
       { z: zvm, titre: V.vmax, fmt: "4 SETS REST 2:00", txt: "3 à 5 reps, poids du corps ou très léger", cible: "> 1,30 m/s, repos complet" }
     ].map(function (s, i) { s.prio = O.pr[i]; return s; });
 
-    return { type: type, tag: O.tag, big: O.big, title: O.tag, verdict: O.verdict, why: O.why, prio: O.prio, prat: O.prat, constat: constat, zones: zones, seances: seances,
+    // espaces insécables : pas d'unité seule en début de ligne
+    var nb = function (t) { return Array.isArray(t) ? t.map(nb) : String(t).replace(/ (kg|%|m\/s|W|RM|:)(?=[\s.,;:)]|$)/g, "\u00a0$1").replace(/ – /g, "\u00a0–\u00a0"); };
+    ["verdict", "why", "prio", "prat", "lire"].forEach(function (k) { O[k] = nb(O[k]); }); constat = nb(constat);
+    return { type: type, tag: O.tag, big: O.big, title: O.tag, verdict: O.verdict, why: O.why, prio: O.prio, prat: O.prat, lire: O.lire, brk: brk, constat: constat, zones: zones, seances: seances,
       e1: e, e1Txt: eTxt, heavy: !!hv, peak: { w: Math.round(peak.w), x: peak.x, y: peak.y, pc: pct(peak.x) }, pts: pts, mono: mono, rm: rm, mvt: src.mvt, v30: v30, ratio: ratio,
       note: "Repères indicatifs. Charges tirées des vitesses mesurées à chaque palier." + (hv ? " 1RM estimé sur les 3 à 5 paliers les plus lourds : quand la courbe plonge en fin de test, la droite complète le surestime." : "") };
   }
