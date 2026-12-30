@@ -605,6 +605,43 @@
   }
   function kgs(v) { return (Math.round(v * 2) / 2).toString().replace(".", ",") + " kg"; }
   function lvLabel(t, top) { return '<div class="uc" style="top:' + top + 'px;font-weight:700;font-size:22px;letter-spacing:.18em;color:' + ACC + '">' + t + "</div>"; }
+  /* séance clé de force : vitesse type de chaque rep, série par série, dans la zone visée */
+  function chartLV(s, W, Hh) {
+    var x0 = 84, x1 = W - 34, y0 = 74, y1 = Hh - 62, z = s.z, lo = z.id === "fm" ? 0 : +z.vr.replace(/[^0-9,–]/g, "").split("–")[0].replace(",", "."), hi = { fm: .5, fv: .75, pm: 1, vf: 1.3, vm: 1.8 }[z.id];
+    var ymax = s.saut ? 1.8 : Math.max(hi * (z.id === "vm" ? 1 : 1.18), .6), Y = function (v) { return y1 - v / ymax * (y1 - y0); }, BLUE = "#3B8FEA";
+    var T = function (x, y, t, a) { return '<text x="' + n1(x) + '" y="' + n1(y) + '" font-family="' + F_SG + '" ' + a + ">" + t + "</text>"; };
+    var o = ['<svg width="' + W + '" height="' + Hh + '" viewBox="0 0 ' + W + " " + Hh + '" xmlns="http://www.w3.org/2000/svg">'];
+    o.push(T(x0, 38, "VITESSE TYPE DE CHAQUE REP (m/s)", 'font-weight="700" font-size="17" letter-spacing="2" fill="' + SAGE + '"'));
+    o.push('<rect x="' + x0 + '" y="' + n1(Y(Math.min(hi, ymax))) + '" width="' + (x1 - x0) + '" height="' + n1(Y(lo) - Y(Math.min(hi, ymax))) + '" fill="' + z.c + '" fill-opacity=".14"/>');
+    [lo, hi].forEach(function (v) { if (v > 0 && v < ymax && v !== 1.8) o.push('<line x1="' + x0 + '" x2="' + x1 + '" y1="' + n1(Y(v)) + '" y2="' + n1(Y(v)) + '" stroke="' + z.c + '" stroke-width="2" stroke-dasharray="6 7"/>' + T(x0 - 12, Y(v) + 6, fr(v, 2), 'text-anchor="end" font-weight="700" font-size="18" fill="' + z.c + '"')); });
+    o.push(T(x0 - 12, y1 + 6, "0", 'text-anchor="end" font-size="18" fill="' + SAGE + '"'));
+    var nb = s.v.length + (s.saut || 0), gw = (x1 - x0) / s.sets, bw = Math.min(46, (gw - 26) / nb - 5);
+    for (var k = 0; k < s.sets; k++) {
+      var gx = x0 + gw * k + (gw - nb * (bw + 5) + 5) / 2;
+      for (var i = 0; i < nb; i++) {
+        var j = i >= s.v.length, v = j ? 1.5 : s.v[i], bx = gx + i * (bw + 5);
+        o.push('<rect x="' + n1(bx) + '" y="' + n1(Y(v)) + '" width="' + n1(bw) + '" height="' + n1(y1 - Y(v)) + '" rx="5" fill="' + (j ? BLUE : z.c) + '" fill-opacity="' + (j ? .75 : 1 - i * .14) + '"/>');
+      }
+      o.push(T(x0 + gw * (k + .5), y1 + 34, "SET " + (k + 1), 'text-anchor="middle" font-weight="700" font-size="17" fill="' + SAGE + '"'));
+    }
+    if (s.saut) o.push(T(x1, 38, "geste explosif", 'text-anchor="end" font-weight="700" font-size="17" fill="' + BLUE + '"'));
+    o.push('<line x1="' + x0 + '" x2="' + x1 + '" y1="' + y1 + '" y2="' + y1 + '" stroke="' + CREAM + '" stroke-width="2"/>');
+    return o.join("") + "</svg>";
+  }
+  function pSeanceLV(s, A) {
+    var zc = s.z.c;
+    var cont = '<div style="position:absolute;left:290px;width:500px;top:112px;display:flex;gap:6px">' + A.zones.slice().reverse().map(function (z) { return '<i style="flex:1;height:14px;border-radius:7px;background:' + z.c + ";opacity:" + (z.id === s.z.id ? 1 : .22) + '"></i>'; }).join("") + "</div>";
+    var stats = s.stats.map(function (st, i) { return '<div class="ucard qst"><div class="qsv" style="color:' + (i === 1 ? zc : CREAM) + ";font-size:" + (st[0].length <= 7 ? 54 : st[0].length <= 11 ? 42 : 36) + 'px;white-space:nowrap">' + esc(st[0]) + '</div><div class="qsl">' + esc(st[1]) + "</div></div>"; }).join("");
+    return cont + '<div class="uc uey" style="top:158px;font-size:22px">' + esc((s.z.n + " · " + s.prio).toUpperCase()) + "</div>" +
+      '<div class="uc" style="top:200px"><div class="uti" data-fit="940" style="font-size:112px">' + esc(s.titre) + "</div></div>" +
+      '<div class="uc" style="top:332px"><div class="ubar"></div></div>' +
+      '<div class="uc" style="top:358px;font-weight:700;font-size:38px;white-space:nowrap" data-fitw="960">' + esc(s.fmt) + '<span style="color:' + zc + '"> · ' + esc(s.reps) + "</span></div>" +
+      '<div class="ucard" style="position:absolute;left:60px;top:430px;width:960px;height:454px;overflow:hidden">' + chartLV(s, 960, 454) + "</div>" +
+      '<div style="position:absolute;left:60px;right:60px;top:904px;display:flex;gap:20px">' + stats + "</div>" +
+      '<div class="uc" style="top:1046px;font-weight:700;font-size:21px;letter-spacing:.22em;color:' + ACC + '">ADAPTATIONS VISÉES</div>' +
+      '<div style="position:absolute;left:110px;right:80px;top:1086px">' + s.adapt.map(function (a) { return '<div class="qad"><i style="background:' + zc + '"></i>' + esc(a) + "</div>"; }).join("") + "</div>" +
+      '<div class="uc uacc" style="top:1244px;font-size:21px;line-height:1.38">' + esc(s.releve) + "</div>";
+  }
   function pagesLV(d) {
     var A = d.A, last = A.pts[A.pts.length - 1], top = 200, y = 0;
     var bar = '<div class="lvb">' + A.zones.slice().reverse().map(function (z) { return '<i style="background:' + z.c + '"></i>'; }).join("") + '</div><div class="lvl"><span>LÉGER · RAPIDE</span><span>LOURD · LENT</span></div>';
@@ -641,7 +678,8 @@
       '<div class="ucard" style="position:absolute;left:60px;top:326px;width:960px;padding:10px 30px">' +
       A.seances.map(function (s) { return '<div class="lvs"><i style="background:' + s.z.c + '"></i><div><div class="lvt"><b style="color:' + s.z.c + '">' + s.z.n + '</b><em class="' + (s.prio === "Priorité" ? "on" : "") + '">' + s.prio + '</em></div><div class="lvm">' + esc(s.fmt) + " · " + esc(s.titre) + '</div><div class="lvd">' + esc(s.txt) + " · " + esc(s.cible) + "</div></div></div>"; }).join("") + "</div>";
     var M = { date: d.date, unitWord: "charges", orient: { title: A.tag.replace(" : ", ", ") }, retest: "Même test, mêmes conditions, pour comparer les deux courbes" };
-    return [["profil", "Couverture", cover], ["profil", "Le constat", constat], ["profil", "Ta courbe", courbe], ["profil", "Tes 5 zones", zones], ["profil", "Orientation", orient], ["profil", "Séances repères", seances], ["profil", "Et maintenant ?", pSuite(M)]];
+    return [["profil", "Couverture", cover], ["profil", "Le constat", constat], ["profil", "Ta courbe", courbe], ["profil", "Tes 5 zones", zones], ["profil", "Orientation", orient], ["profil", "Séances repères", seances]]
+      .concat(A.cles.map(function (s) { return ["seance", s.titre, pSeanceLV(s, A)]; }), [["profil", "Et maintenant ?", pSuite(M)]]);
   }
 
   function pages(d) {
@@ -718,10 +756,13 @@
     ".udpx-pv{position:relative;overflow:hidden;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.5)}" +
     ".udpx-pv>div{position:absolute;left:0;top:0;transform-origin:0 0}" +
     ".udpx-row{display:flex;gap:8px;align-items:center}.udpx-row span{flex:1;font-size:13px;color:" + SAGE + "}" +
-    /* vue d'ensemble sur un seul écran (grand écran, profil charge-vitesse) */
+    /* vue d'ensemble sur un seul écran (grand écran) */
     ".udpx-bar .udpx-msg{flex:1 1 100%;padding:0}.udpx:not(.one) [data-x=vue]{display:none}" +
+    ".udpx:not(.one) .udpx-bar{position:relative}.udpx:not(.one) .udpx-bar b{padding-right:50px}.udpx:not(.one) .udpx-x{position:fixed;z-index:3;background:#1c1c1c}.udpx:not(.one) .udpx-list{padding-top:16px}" +
+    ".udpx-tabs{display:flex;gap:4px;padding:4px;border-radius:12px;background:#1c1c1c}.udpx .udpx-tabs button{border:0;padding:8px 14px;color:" + SAGE + "}.udpx .udpx-tabs button[aria-selected=true]{background:" + ACC + ";color:#fff}" +
+    ".udpx .udpx-list.off{position:absolute;left:-20000px;top:0}" + // hors écran et non masquée : les fiches restent exportables
     ".udpx.one{overflow:hidden;display:flex;flex-direction:column}.udpx.one .udpx-bar{position:static;padding:10px 64px 10px 16px;flex:none}.udpx.one .udpx-bar b{flex:0 1 auto;margin-right:10px}" +
-    ".udpx.one .udpx-msg{padding:0;flex:1 1 160px;min-width:0}.udpx.one .udpx-h{display:none}.udpx.one .udpx-list{flex:1;min-height:0;padding:0;gap:12px 16px;align-content:center}" +
+    ".udpx.one .udpx-msg{padding:0;flex:1 1 160px;min-width:0}.udpx.one .udpx-list{flex:1;min-height:0;padding:0;gap:12px 16px;align-content:center}" +
     ".udpx.one .udpx-it{gap:6px}.udpx.one .udpx-row{height:30px}.udpx.one .udpx-row span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.udpx.one .udpx-row button{padding:5px 10px;font-size:12px}" +
     ".udpx.one .udpx-pv{cursor:zoom-in}.udpx-pv:focus-visible{outline:3px solid " + ACC + ";outline-offset:2px}" +
     ".udpx-zoom{position:fixed;inset:0;z-index:5;background:rgba(8,8,8,.94);display:flex;align-items:center;justify-content:center;gap:20px;cursor:zoom-out}.udpx-zoom .udpx-pv{cursor:default;flex:none}.udpx-zoom button{font-size:22px;background:#1c1c1c}";
@@ -770,16 +811,16 @@
     var prof = [], sea = [];
     P.list.forEach(function (p, i) { (p[0] === "seance" ? sea : prof).push(item(p, i)); });
     ov.innerHTML = '<div class="udpx-bar"><b>Profil complet' + (lv ? " · " + esc(d.mv) : "") + (d.athlete ? " · " + esc(d.athlete) : "") + '</b>' +
-      '<button class="pri" data-x="pdf" disabled>Profil complet (PDF)</button>' + (lv ? '<button data-x="vue" disabled>Vue d\'ensemble (image)</button>' : '<button data-x="seances" disabled>Les 7 séances clés</button>' +
+      '<div class="udpx-tabs" role="tablist"><button role="tab" data-x="tab" data-t="0" aria-selected="true">Profil, zones, orientation</button><button role="tab" data-x="tab" data-t="1" aria-selected="false">Séances clés</button></div>' +
+      '<button class="pri" data-x="pdf" disabled>Profil complet (PDF)</button>' + '<button data-x="seances" disabled>Partager les séances clés</button><button data-x="vue" disabled>Vue d\'ensemble (image)</button>' + (lv ? "" :
       '<label class="udpx-obj">Objectif <select data-x="obj"><option value="">Non défini (les deux)</option><option value="court">Court ou à relances</option><option value="long">Long</option></select></label>') +
-      '' + (lv ? '<div class="udpx-msg">Préparation des fiches…</div>' : "") + '<button class="udpx-x" data-x="close" aria-label="Fermer">✕</button></div>' +
-      (lv ? "" : '<div class="udpx-msg">Préparation des fiches…</div>') +
-      '<div class="udpx-h">Profil, zones et orientation</div><div class="udpx-list">' + prof.join("") + "</div>" +
-      (sea.length ? '<div class="udpx-h">Séances clés</div><div class="udpx-list">' + sea.join("") + "</div>" : "");
+      '' + '<div class="udpx-msg">Préparation des fiches…</div>' + '<button class="udpx-x" data-x="close" aria-label="Fermer">✕</button></div>' +
+      '<div class="udpx-list">' + prof.join("") + '</div><div class="udpx-list off">' + sea.join("") + "</div>";
     document.body.appendChild(ov);
     // grand écran : toutes les fiches visibles sans défiler ; dans l'app, l'outil prend toute la fenêtre le temps de l'aperçu
-    var undoFrame = null, one = false, zoomEl = null, nCards = P.list.length;
-    if (lv) try {
+    var undoFrame = null, one = false, zoomEl = null, nCards = Math.max(prof.length, sea.length), tab = 0;
+    function ids() { return P.list.map(function (p, i) { return (p[0] === "seance") === (tab === 1) ? i : -1; }).filter(function (i) { return i >= 0; }); }
+    try {
       var fr = window.frameElement, tw = window.parent;
       if (fr && tw.innerWidth >= 900) {
         var pg = fr.closest(".page"), css0 = fr.style.cssText, z0 = pg ? pg.style.zIndex : "";
@@ -789,7 +830,6 @@
       }
     } catch (e) {}
     function layout() {
-      if (!lv) return;
       one = window.innerWidth >= 900 && window.innerHeight >= 480;
       ov.classList.toggle("one", one);
       var w = Math.min(window.innerWidth - 32, 360);
@@ -798,7 +838,7 @@
         for (var c = 1; c <= nCards; c++) { var rows = Math.ceil(nCards / c), v = Math.min((A - 16 * (c - 1)) / c, ((H - 12 * (rows - 1)) / rows - 36) / 1.25); if (v > w + 1) { w = v; best = c; } }
         w = Math.floor(Math.min(w, 480));
       }
-      var li = ov.querySelector(".udpx-list"); li.style.width = one ? best * w + 16 * (best - 1) + 2 + "px" : ""; li.style.margin = one ? "0 auto" : "";
+      ov.querySelectorAll(".udpx-list").forEach(function (li) { li.style.width = one ? best * w + 16 * (best - 1) + 2 + "px" : ""; li.style.margin = one ? "0 auto" : ""; });
       ov.querySelectorAll(".udpx-list .udpx-it").forEach(function (it) {
         var pv = it.querySelector(".udpx-pv"); it.style.width = pv.style.width = w + "px"; pv.style.height = Math.round(w * 1.25) + "px"; pv.firstChild.style.transform = "scale(" + w / 1080 + ")";
         if (one) { pv.tabIndex = 0; pv.setAttribute("role", "button"); pv.setAttribute("aria-label", "Agrandir la fiche"); } else { pv.removeAttribute("tabindex"); pv.removeAttribute("role"); }
@@ -806,17 +846,17 @@
     }
     function unzoom() { if (zoomEl) { zoomEl.remove(); zoomEl = null; } }
     function zoom(i) {
-      unzoom(); i = (i + nCards) % nCards;
+      unzoom(); var L = ids(), at = L.indexOf(i), step = function (n) { return L[(at + n + L.length) % L.length]; }; if (at < 0) return;
       var h = window.innerHeight - 40, w = Math.min(h / 1.25, window.innerWidth - 180);
-      zoomEl = document.createElement("div"); zoomEl.className = "udpx-zoom"; zoomEl.dataset.i = i;
+      zoomEl = document.createElement("div"); zoomEl.className = "udpx-zoom"; zoomEl.dataset.i = i; zoomEl.dataset.p = step(-1); zoomEl.dataset.n = step(1);
       zoomEl.innerHTML = '<button data-z="-1" aria-label="Fiche précédente">‹</button><div class="udpx-pv" style="width:' + w + "px;height:" + w * 1.25 + 'px"><div style="transform:scale(' + w / 1080 + ')"></div></div><button data-z="1" aria-label="Fiche suivante">›</button>';
       var c = ov.querySelector('.udp[data-i="' + i + '"]').cloneNode(true); c.removeAttribute("data-i"); zoomEl.querySelector(".udpx-pv>div").appendChild(c);
-      zoomEl.addEventListener("click", function (ev) { ev.stopPropagation(); var b = ev.target.closest("[data-z]"); if (b) return zoom(i + +b.dataset.z); if (!ev.target.closest(".udpx-pv")) unzoom(); });
+      zoomEl.addEventListener("click", function (ev) { ev.stopPropagation(); var b = ev.target.closest("[data-z]"); if (b) return zoom(step(+b.dataset.z)); if (!ev.target.closest(".udpx-pv")) unzoom(); });
       ov.appendChild(zoomEl);
     }
     // toutes les fiches réunies sur une seule image (4 + 3)
     function overview() {
-      return Promise.all(shots.map(function (u) { return new Promise(function (res, rej) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = rej; im.src = u; }); })).then(function (ims) {
+      return Promise.all(ids().map(function (k) { return shots[k]; }).map(function (u) { return new Promise(function (res, rej) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = rej; im.src = u; }); })).then(function (ims) {
         var cw = 810, ch = Math.round(cw * 1.25), g = 40, per = 4, rows = Math.ceil(ims.length / per), cv = document.createElement("canvas");
         cv.width = per * cw + (per + 1) * g; cv.height = rows * ch + (rows + 1) * g;
         var x = cv.getContext("2d"); x.fillStyle = "#0e0e0e"; x.fillRect(0, 0, cv.width, cv.height);
@@ -843,7 +883,7 @@
       }
       return next();
     }).then(function () {
-      msg.textContent = one ? "Clique sur une fiche pour l'agrandir." : "Prêt. « Partager » envoie la fiche (WhatsApp, e-mail…) ou la télécharge." + (lv ? "" : " « Les 7 séances clés » les envoie toutes d'un coup.");
+      msg.textContent = one ? "Clique sur une fiche pour l'agrandir." : "Prêt. « Partager » envoie la fiche (WhatsApp, e-mail…) ou la télécharge." + " « Partager les séances clés » les envoie toutes d'un coup.";
       var bv = ov.querySelector('[data-x="vue"]'); if (bv) bv.disabled = false;
       ov.querySelector('[data-x="pdf"]').disabled = false; var bs = ov.querySelector('[data-x="seances"]'); if (bs) bs.disabled = false;
       loadScript(LIB_PDF).catch(function () {});
@@ -868,10 +908,17 @@
       var b = ev.target.closest("button[data-x]"); if (!b || b.disabled) return;
       var x = b.dataset.x;
       if (x === "close") return close();
+      if (x === "tab") {
+        tab = +b.dataset.t;
+        ov.querySelectorAll(".udpx-tabs button").forEach(function (t) { t.setAttribute("aria-selected", t === b); });
+        ov.querySelectorAll(".udpx-list").forEach(function (l, k) { l.classList.toggle("off", k !== tab); });
+        if (!one) ov.scrollTop = 0;
+        return;
+      }
       if (x === "img") return share([fileOf(+b.dataset.i)]);
       if (x === "vue") {
         b.disabled = true;
-        return overview().then(function (u) { return share([new File([dataURLtoBlob(u)], base + "-vue-ensemble.jpg", { type: "image/jpeg" })]); })
+        return overview().then(function (u) { return share([new File([dataURLtoBlob(u)], base + (tab ? "-seances-cles" : "-vue-ensemble") + ".jpg", { type: "image/jpeg" })]); })
           .catch(function () { msg.textContent = "Image impossible à créer."; }).then(function () { b.disabled = false; });
       }
       if (x === "seances") return share(P.list.map(function (p, i) { return p[0] === "seance" ? fileOf(i) : null; }).filter(Boolean));
@@ -887,11 +934,11 @@
     });
     document.addEventListener("keydown", function k(e) {
       if (!document.body.contains(ov)) return document.removeEventListener("keydown", k);
-      if (zoomEl) { if (e.key === "Escape") return unzoom(); if (e.key === "ArrowRight" || e.key === "ArrowLeft") return zoom(+zoomEl.dataset.i + (e.key === "ArrowRight" ? 1 : -1)); }
+      if (zoomEl) { if (e.key === "Escape") return unzoom(); if (e.key === "ArrowRight" || e.key === "ArrowLeft") return zoom(+(e.key === "ArrowRight" ? zoomEl.dataset.n : zoomEl.dataset.p)); }
       if (one && !zoomEl && (e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches(".udpx-list .udpx-pv")) { e.preventDefault(); return zoom(+e.target.querySelector(".udp").dataset.i); }
       if (e.key === "Escape") { close(); document.removeEventListener("keydown", k); } });
     return ov;
   }
 
-  window.udtDossier = { open: open, pages: function (d) { injectCSS(); return pages(d).list; }, version: "2026-12-30d" };
+  window.udtDossier = { open: open, pages: function (d) { injectCSS(); return pages(d).list; }, version: "2026-12-30e" };
 })();
