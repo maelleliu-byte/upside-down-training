@@ -146,33 +146,34 @@
     }[type];
 
     var nm = String(src.name || "").toUpperCase();
+    var saut = /^(bench|ohp)$/.test(k) ? "THROWS" : "JUMPS", choix = { bench: "plyo push up ou medball chest throw", ohp: "medball overhead throw ou push press à vide" }[k] || "CMJ, high box jump, long jump ou approach jump";
     var seances = [
-      { z: zfm, titre: V.fmax + " / " + nm, fmt: "5 SETS REST 3:00", txt: "1 à 2 reps à partir de " + kg(zfm.from) + " kg", cible: "< 0,50 m/s" },
-      { z: zfv, titre: V.pause, fmt: "5 SETS REST 2:30", txt: "3 reps " + rng(zfv.from, zfv.to), cible: "0,50 – 0,75 m/s · perte max 20 %" },
-      { z: zpm, titre: nm, fmt: "6 SETS REST 2:00", txt: "2 à 3 reps " + rng(zpm.from, zpm.to), cible: "0,75 – 1,00 m/s · perte max 10 %" },
-      { z: zvf, titre: V.vf, fmt: "8 SETS EVERY 1:15", txt: "2 reps " + rng(zvf.from, zvf.to) + " (résistance comprise)", cible: "1,00 – 1,30 m/s" },
-      { z: zvm, titre: V.vmax, fmt: "4 SETS REST 2:00", txt: "3 à 5 reps, poids du corps ou très léger", cible: "> 1,30 m/s, repos complet" }
+      { z: zfm, titre: nm, fmt: "2 à 6 SETS REST 3:00 à 4:00", txt: "1 à 3 reps à partir de " + kg(zfm.from) + " kg", cible: "< 0,50 m/s" },
+      { z: zfv, titre: V.pause, fmt: "3 à 5 SETS REST 2:00 à 3:00", txt: "3 à 5 reps " + rng(zfv.from, zfv.to), cible: "0,50 – 0,75 m/s · perte max 20 %" },
+      { z: zpm, titre: nm, fmt: "4 à 6 SETS REST 2:00", txt: "2 à 3 reps " + rng(zpm.from, zpm.to), cible: "0,75 – 1,00 m/s · perte max 10 %" },
+      { z: zvf, titre: V.vf, fmt: "6 à 10 SETS EVERY 1:15", txt: "2 reps " + rng(zvf.from, zvf.to) + " (résistance comprise)", cible: "1,00 – 1,30 m/s" },
+      { z: zvm, titre: saut, fmt: "4 à 6 SETS REST 2:00", txt: "1 à 3 reps, poids du corps ou très léger", cible: "> 1,30 m/s, repos complet" }
     ].map(function (s, i) { s.prio = O.pr[i]; return s; });
 
     // séances clés : une fiche par séance (profil complet), charges tirées des zones de l'athlète
-    // sets : nombre de séries · v : vitesses types des reps d'une série · saut : reps de saut enchaînées
-    var jump = { bsq: "BOX JUMP", fsq: "BOX JUMP", bench: "PLYO PUSH UP", ohp: "MEDBALL THROW", dl: "BROAD JUMP" }[k] || "BOX JUMP";
+    // sets : [min, max] · v : vitesses types des reps d'une série · min : reps au minimum (les suivantes sont optionnelles) · mid : repère intermédiaire · saut : reps explosives enchaînées
+    var jump = { bench: "PLYO PUSH UP", ohp: "MEDBALL THROW" }[k] || "BROAD JUMP";
     var span = function (z) { return z.from > 1 ? kg(z.from) + " – " + kg(z.to) + " kg" : "≤ " + kg(z.to) + " kg"; };
     var cles = [
-      { z: zfm, titre: V.fmax, fmt: "5 SETS REST 3:00", reps: "1 à 2 reps", sets: 5, v: [0.46, 0.41], stats: [["≥ " + kg(zfm.from) + " kg", "charge"], ["< 0,50", "vitesse cible (m/s)"], ["RPE 8", "sans aller à l'échec"]],
-        adapt: ["Force maximale sur départ arrêté, sans élan", "Recrutement des unités motrices les plus puissantes", "Tolérance aux charges proches du max"], releve: "Monte la charge tant que la barre reste propre. Une rep qui bloque : on s'arrête là." },
-      { z: zfm, titre: nm + " CLUSTER", fmt: "5 SETS REST 3:00", reps: "1.1.1 · 15\" entre rep", sets: 5, v: [0.47, 0.46, 0.44], stats: [["≥ " + kg(zfm.from) + " kg", "charge"], ["< 0,50", "vitesse cible (m/s)"], ["15\"", "repos entre chaque rep"]],
-        adapt: ["Plus de reps lourdes de qualité dans la séance", "Vitesse de barre maintenue malgré la charge", "Volume de force maximale avec moins de fatigue"], releve: "Barre reposée entre chaque rep. Chaque rep est exécutée comme un single." },
-      { z: zfv, titre: V.pause, fmt: "5 SETS REST 2:30", reps: "3 reps", sets: 5, v: [0.66, 0.62, 0.56], stats: [[span(zfv), "charge"], ["0,50 – 0,75", "vitesse cible (m/s)"], ["20 %", "perte de vitesse max"]],
+      { z: zfm, titre: nm, fmt: "2 à 6 SETS REST 3:00 à 4:00", reps: "1 à 3 reps", sets: [2, 6], v: [0.44, 0.34, 0.31], min: 1, mid: 0.35, stats: [["≥ " + kg(zfm.from) + " kg", "charge"], ["< 0,50", "vitesse cible (m/s)"], ["RPE 8 – 9", "sans aller à l'échec"]],
+        adapt: ["Développement de la force maximale", "Recrutement des unités motrices les plus puissantes", "Tolérance aux charges proches du max"], releve: "Monte la charge tant que la barre reste propre. Une rep qui bloque : on s'arrête là." },
+      { z: zfm, titre: nm + " CLUSTER", tag: "cluster", fmt: "3 à 6 SETS REST 3:00", reps: "1.1.1 · 15\" entre rep", sets: [3, 6], v: [0.45, 0.42, 0.38], mid: 0.35, stats: [["≥ " + kg(zfm.from) + " kg", "charge"], ["< 0,50", "vitesse cible (m/s)"], ["15\"", "repos entre chaque rep"]],
+        adapt: ["Plus de reps lourdes, avec maintien de la qualité", "Vitesse de barre maintenue malgré la charge", "Volume de force maximale avec moins de fatigue"], releve: "Barre reposée entre chaque rep. Chaque rep est exécutée comme un single." },
+      { z: zfv, titre: V.pause, tag: "pause", fmt: "3 à 5 SETS REST 2:00 à 3:00", reps: "3 à 5 reps", sets: [3, 5], v: [0.68, 0.65, 0.62, 0.59, 0.55], min: 3, stats: [[span(zfv), "charge"], ["0,50 – 0,75", "vitesse cible (m/s)"], ["20 %", "perte de vitesse max"]],
         adapt: ["Force dans les positions les plus exigeantes", "Accélération après la pause, sans rebond", "Lien entre force maximale et puissance"], releve: "Pause marquée, puis intention maximale. Série arrêtée à 20 % de perte de vitesse." },
-      { z: zfv, titre: "CONTRASTE", ey: V.fmax + " + " + jump, fmt: "6 SETS REST 2:30", reps: "1.1 " + V.fmax + " + 3 " + jump, sets: 6, v: [0.60, 0.57], saut: 3, stats: [[span(zfv), "charge"], ["0,50 – 0,75", "vitesse cible (m/s)"], ["10 %", "perte de vitesse max"]],
-        adapt: ["Transfert de la force vers l'explosivité", "Vitesse de production de force", "Qualité du geste explosif après une charge lourde"], releve: "Le geste explosif s'enchaîne juste après la barre, avec 10\" entre chaque rep." },
-      { z: zpm, titre: nm, fmt: "6 SETS REST 2:00", reps: "2 à 3 reps", sets: 6, v: [0.92, 0.89, 0.84], stats: [[span(zpm), "charge"], ["0,75 – 1,00", "vitesse cible (m/s)"], ["10 %", "perte de vitesse max"]],
-        adapt: ["Puissance maximale, autour du pic mesuré (" + kg(peak.x) + " kg)", "Accélération de la barre sur toute l'amplitude", "Répétition d'efforts puissants avec peu de fatigue"], releve: "Intention de vitesse maximale sur chaque rep. On garde la charge si la vitesse tient." },
-      { z: zvf, titre: V.vf, fmt: "8 SETS EVERY 1:15", reps: "2 reps", sets: 8, v: [1.20, 1.15], stats: [[span(zvf), "charge, résistance comprise"], ["1,00 – 1,30", "vitesse cible (m/s)"], ["10 %", "perte de vitesse max"]],
+      { z: zfv, titre: "CONTRASTE", tag: "contraste", fmt: "3 à 6 SETS REST 2:30 à 3:00", reps: "2 " + nm + " + 3 " + jump, sets: [3, 6], v: [0.65, 0.59], saut: 3, stats: [[span(zfv), "charge"], ["0,50 – 0,75", "vitesse cible (m/s)"], ["10 %", "perte de vitesse max"]],
+        adapt: ["Transfert de la force vers l'explosivité", "Vitesse de production de force", "Qualité du geste explosif après une charge lourde"], releve: "Le " + jump.toLowerCase() + " s'enchaîne juste après la barre, avec une intention maximale." },
+      { z: zpm, titre: nm, fmt: "4 à 6 SETS REST 2:00", reps: "2 à 3 reps", sets: [4, 6], v: [0.95, 0.90, 0.85], min: 2, stats: [[span(zpm), "charge"], ["0,75 – 1,00", "vitesse cible (m/s)"], ["10 %", "perte de vitesse max"]],
+        adapt: ["Puissance maximale, autour du pic mesuré (" + kg(peak.x) + " kg)", "Accélération de la barre sur toute l'amplitude", "Répétition d'efforts puissants avec peu de fatigue"], releve: "Concentre-toi rep par rep : intention de vitesse maximale sur chacune." },
+      { z: zvf, titre: V.vf, fmt: "6 à 10 SETS EVERY 1:15", reps: "2 reps", sets: [6, 10], v: [1.23, 1.13], stats: [[span(zvf), "charge, résistance comprise"], ["1,00 – 1,30", "vitesse cible (m/s)"], ["10 %", "perte de vitesse max"]],
         adapt: ["Vitesse de production de force", "Accélération jusqu'en fin de mouvement", "Coordination rapide, sans fatigue excessive"], releve: "Accélère jusqu'en haut. Si la barre ralentit, on allège." },
-      { z: zvm, titre: V.vmax.split(" ou ")[0].replace(/^lancer de MEDBALL.*/i, "MEDBALL THROW"), fmt: "4 SETS REST 2:00", reps: "3 à 5 reps", sets: 4, v: [1.52, 1.52, 1.48], stats: [["Très léger", "poids du corps ou à vide"], ["> 1,30", "vitesse cible (m/s)"], ["Complet", "repos entre les séries"]],
-        adapt: ["Vitesse maximale d'exécution", "Explosivité et élasticité musculaire", "Fraîcheur nerveuse, à placer en début de séance"], releve: "Toujours sans fatigue. On s'arrête dès que le geste perd en vitesse." }
+      { z: zvm, titre: saut, fmt: "4 à 6 SETS REST 2:00", reps: "1 à 3 reps", sets: [4, 6], v: [1.62, 1.58, 1.53], min: 1, stats: [["Très léger", "poids du corps ou à vide"], ["> 1,30", "vitesse cible (m/s)"], ["Complet", "repos entre les séries"]],
+        adapt: ["Vitesse maximale d'exécution", "Explosivité et élasticité musculaire", "Fraîcheur nerveuse, à placer en début de séance"], releve: "Au choix : " + choix + ". Toujours sans fatigue." }
     ];
     cles.forEach(function (s) { s.prio = O.pr[zones.indexOf(s.z)]; });
     // espaces insécables : pas d'unité seule en début de ligne
