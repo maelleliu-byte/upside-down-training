@@ -17,7 +17,7 @@
   // ---------- catalogue des outils ----------
 
   // À changer à chaque mise à jour de vbt.html : force le rechargement (cache navigateur)
-  var VBT_VERSION = '2026-12-13i';
+  var VBT_VERSION = '2026-12-30a';
   // Idem pour ef.html (profil endurance fondamentale)
   var EF_VERSION = '2026-12-13i';
   // Idem pour pc.html (profil puissance / vitesse critique)
@@ -273,13 +273,15 @@
         var mv = [];
         (s.blocks || []).forEach(function (b) { var n = names[b.mv] || b.mv; if (n && mv.indexOf(n) < 0) mv.push(n); });
         var lab = s.title || mv.join(' · ') || 'Séance';
-        return '<button class="ot-rc-val" data-open="vbt"><span class="ot-rc-tag rpe">VBT</span> <b>' + _esc(lab) + '</b>' +
+        // séance de profilage : ouvre le test charge-vitesse (constat, orientation, PDF), pas le journal
+        var pm = s.profil && (s.blocks || []).map(function (b) { return b.mv; }).find(function (k) { return last[k]; });
+        return '<button class="ot-rc-val" ' + (pm ? 'data-open="lvtest" data-mv="' + _esc(pm) + '"' : 'data-open="vbt"') + '><span class="ot-rc-tag rpe">VBT</span> <b>' + _esc(lab) + '</b>' +
           ' <span class="ot-rc-d">' + _dFR(s.date) + '</span></button>';
       }).join('');
       h += '<div class="ot-rc-row"><span class="ot-rc-mn">Journal VBT <span class="ot-rc-bpm">· ' + done.length + ' séance' + (done.length > 1 ? 's' : '') + '</span></span>' +
         '<span class="ot-rc-vals">' + top3 + '</span></div>';
     }
-    body.innerHTML = h + '<div class="ot-rc-hint">Touche un résultat pour ouvrir le profil ou le journal.</div>';
+    body.innerHTML = h + '<div class="ot-rc-hint">Touche une ligne « Charge-vitesse » pour ouvrir le profil complet (constat, orientation, PDF).</div>';
     body.querySelectorAll('.ot-rc-val').forEach(function (b) {
       b.addEventListener('click', function () {
         _openEndu(b.dataset.open, b.dataset.mv ? { mv: b.dataset.mv, tab: 'profil' } : null);

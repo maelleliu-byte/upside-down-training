@@ -713,6 +713,21 @@ function lvCalc(f,m,e1,halt){
 }
 function pct(L,c){return c&&c.rm?L/c.rm*100:null}
 
+/* Test standardisé du mouvement affiché : accès direct au profil complet (constat, orientation, PDF) */
+const LVMV=["bsq","fsq","bench","dl","ohp"];
+function lvLink(mv){
+  const id=store.viewId||store.uid;if(!store.sb||!id)return "";
+  if(store.lvFor!==id){
+    store.lvFor=id;store.lv={};
+    store.sb.from("lv_tests").select("movement,test_date").eq("athlete_id",id).order("test_date").then(({data})=>{
+      if(store.lvFor!==id)return;
+      (data||[]).forEach(t=>{store.lv[t.movement]=t.test_date});
+      if(Object.keys(store.lv).length){if(editing())needRender=true;else render()}
+    },()=>{});
+  }
+  const L=LVMV.filter(k=>store.lv&&store.lv[k]).sort((a,b)=>(b===mv)-(a===mv));
+  return L.length?`<div class="card stack" style="margin-top:12px"><div class="hint">Test standardisé : profil complet avec constat, orientation et PDF.</div>${L.map(k=>`<a class="btn full${k===mv?" primary":""}" style="text-decoration:none${k===mv?"":";color:var(--text)"}" href="/lv-test.html?v=20261230c&tab=profil&mv=${k}${store.viewId?"&athlete="+encodeURIComponent(id):""}">Profil complet · ${esc(move(k).name)}</a>`).join("")}</div>`:"";
+}
 function viewProfile(){
   const m=move(state.profileMove),halt=m.type==="haltero";
   const pacc=halt?"":state.profileAcc;const pts=allPoints(m.id,state.period,pacc);
@@ -740,6 +755,7 @@ function viewProfile(){
     ${halt?"":`<div><label class="f" for="pacc">Résistance</label><select id="pacc" data-pf="acc">${ACC.map(a=>`<option value="${a.k}" ${pacc===a.k?"selected":""}>${a.name}</option>`).join("")}</select></div>`}
     <div class="seg" role="group" aria-label="Période">${per.map(([d,l])=>`<button data-act="period" data-d="${d}" aria-pressed="${state.period===d}">${l}</button>`).join("")}</div>
   </div>
+  ${lvLink(m.id)}
   <div class="card" style="margin-top:12px">
     ${pts.length?chartLVP(pts,okC?c:null,halt?null:m.mvt,e1):'<div class="hint" style="padding:30px 4px;text-align:center">Pas encore de données pour ce mouvement sur la période.</div>'}
     ${pts.length?`<div class="legend"><span><i style="background:var(--accent)"></i>Vitesse (14 derniers jours)</span><span><i style="background:var(--muted)"></i>Vitesse (plus ancien)</span><span><i style="background:transparent;border:2px solid #e8573f"></i>Puissance ${pw}</span>${okC?`<span><i style="background:var(--text);border-radius:0;height:2px;vertical-align:3px"></i>Droite charge-vitesse</span><span><i style="background:#e8573f;border-radius:0;height:2px;vertical-align:3px"></i>Parabole de puissance</span>`:""}${!halt&&m.mvt?`<span><i style="background:var(--bad)"></i>MVT ${fmt(m.mvt)} m/s</span>`:""}</div>`:""}
