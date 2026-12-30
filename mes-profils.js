@@ -1,6 +1,6 @@
 /* =========================================================================
    MES PROFILS — onglet Profil de l'athlète
-   Liste les profilages réalisés (PC / VC, lactate, RPE) : un appui ouvre
+   Liste les profilages réalisés (PC / VC, lactate, RPE, charge-vitesse) : un appui ouvre
    l'outil en lecture seule (?ro=1) sur les zones, avec la fiche des zones
    et le profil complet PDF (orientations de l'entraînement).
    ========================================================================= */
@@ -9,6 +9,7 @@
   window.__mesProfilsBound = true;
 
   var MODS = { bike: 'Bike Erg', row: 'Row', ski: 'Ski Erg', assault: 'Assault Bike', echo: 'Echo Bike', velo: 'Vélo', run: 'Course à pied' };
+  var LVM = { bsq: 'Back Squat', fsq: 'Front Squat', bench: 'Bench Press', dl: 'Deadlift', ohp: 'Shoulder Press' };
   var CSS =
     '#pf-fold-tests .mp-row{width:100%;display:flex;align-items:center;gap:10px;padding:11px 12px;margin-top:8px;background:var(--card2);' +
     'border:1px solid var(--border);border-radius:10px;color:var(--text);font:inherit;text-align:left;cursor:pointer}' +
@@ -34,8 +35,9 @@
   }
 
   function open(item) {
-    var base = item.kind === 'pc' ? toolUrl('pc', '/pc.html') : toolUrl(item.kind === 'rpe' ? 'rpe' : 'lactate', item.kind === 'rpe' ? '/lactate.html?mode=rpe' : '/lactate.html');
-    var url = base + (base.indexOf('?') > -1 ? '&' : '?') + 'ro=1&tab=zones&mod=' + encodeURIComponent(item.mod);
+    var lv = item.kind === 'lv';
+    var base = lv ? toolUrl('lvtest', '/lv-test.html') : item.kind === 'pc' ? toolUrl('pc', '/pc.html') : toolUrl(item.kind === 'rpe' ? 'rpe' : 'lactate', item.kind === 'rpe' ? '/lactate.html?mode=rpe' : '/lactate.html');
+    var url = base + (base.indexOf('?') > -1 ? '&' : '?') + 'ro=1&tab=' + (lv ? 'profil&mv=' : 'zones&mod=') + encodeURIComponent(item.mod);
     var ov = document.getElementById('mp-ov');
     if (ov) ov.remove();
     ov = document.createElement('div');
@@ -56,7 +58,8 @@
       var r = await Promise.all([
         c.from('cp_tests').select('modality,date3,date12,created_at,cp,adj3,adj12').eq('athlete_id', id),
         c.from('endurance_tests').select('kind,modality,test_date,created_at,s1,s2').eq('athlete_id', id),
-        c.from('athlete_prs').select('value,recorded_at,format,movements(name)').eq('athlete_id', id).eq('is_coach_estimate', true)
+        c.from('athlete_prs').select('value,recorded_at,format,movements(name)').eq('athlete_id', id).eq('is_coach_estimate', true),
+        c.from('lv_tests').select('movement,test_date,created_at,rm').eq('athlete_id', id)
       ]);
       // valeur de travail fixée par le coach (PC / VC), datée du test ou après : elle prime
       var MV2K = { 'Run': 'run', 'Row': 'row', 'Ski Erg': 'ski', 'Bike Erg': 'bike', 'Assault Bike': 'assault', 'Echo Bike': 'echo' }, est = {};
@@ -85,6 +88,13 @@
           items.push({ kind: k, mod: t.modality, d: String(t.test_date || '').slice(0, 10), tag: k === 'rpe' ? 'RPE' : 'LACTATE',
             title: 'Profilage ' + (k === 'rpe' ? 'RPE' : 'lactate') + ' · ' + (MODS[t.modality] || t.modality),
             val: 'S1 ' + t.s1 + ' W' + (t.s2 != null ? ' · S2 ' + t.s2 + ' W' : '') });
+        });
+      ((r[3] && r[3].data) || []).slice()
+        .sort(function (a, b) { return String(b.test_date).localeCompare(String(a.test_date)) || String(b.created_at).localeCompare(String(a.created_at)); })
+        .forEach(function (t) {
+          if (!LVM[t.movement] || seen['lv' + t.movement]) return; seen['lv' + t.movement] = 1;
+          items.push({ kind: 'lv', mod: t.movement, d: String(t.test_date || '').slice(0, 10), tag: 'C/V',
+            title: 'Charge-vitesse · ' + LVM[t.movement], val: 'RM ' + String(+t.rm).replace('.', ',') + ' kg' });
         });
       items.sort(function (a, b) { return String(b.d).localeCompare(String(a.d)); });
       _items = items; _for = id;
