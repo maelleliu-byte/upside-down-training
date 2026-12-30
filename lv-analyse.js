@@ -7,7 +7,7 @@
   "use strict";
   var DYN = { bsq: [1.10, 1.30], fsq: [1.05, 1.25], bench: [1.10, 1.30], ohp: [1.10, 1.30], dl: [0.95, 1.15] };
   var VAR = {
-    bsq: { pause: "PAUSE BACK SQUAT", fmax: "PIN SQUAT", vmax: "JUMP SQUAT ou BOX JUMP", vf: "BANDED BACK SQUAT", masse: "unilatéral, quadriceps, ischios" },
+    bsq: { pause: "PAUSE BACK SQUAT", fmax: "PIN BACK SQUAT", vmax: "JUMP SQUAT ou BOX JUMP", vf: "BANDED BACK SQUAT", masse: "unilatéral, quadriceps, ischios" },
     fsq: { pause: "PAUSE FRONT SQUAT", fmax: "PIN FRONT SQUAT", vmax: "JUMP SQUAT ou BOX JUMP", vf: "BANDED FRONT SQUAT", masse: "quadriceps, haut du dos, gainage" },
     bench: { pause: "PAUSE BENCH PRESS", fmax: "PIN PRESS", vmax: "PLYO PUSH UP ou lancer de MEDBALL", vf: "BANDED BENCH PRESS", masse: "pectoraux, triceps, haut du dos" },
     ohp: { pause: "PAUSE SHOULDER PRESS", fmax: "PIN SHOULDER PRESS", vmax: "lancer de MEDBALL overhead", vf: "PUSH PRESS", masse: "épaules, triceps, haut du dos" },
@@ -146,18 +146,42 @@
     }[type];
 
     var nm = String(src.name || "").toUpperCase();
+    var saut = /^(bench|ohp)$/.test(k) ? "THROWS" : "JUMPS", choix = { bench: "plyo push up ou medball chest throw", ohp: "medball overhead throw ou push press à vide" }[k] || "CMJ, high box jump, long jump ou approach jump";
+    // puissance max : départ arrêté sur pins (le deadlift part déjà arrêté) ; charges calculées sur le mouvement testé, donc à ajuster à la vitesse
+    var pin = k === "dl" ? nm : V.fmax, pinCh = k === "dl" ? "charge" : "repère, à ajuster à la vitesse";
     var seances = [
-      { z: zfm, titre: V.fmax + " / " + nm, fmt: "5 SETS REST 3:00", txt: "1 à 2 reps à partir de " + kg(zfm.from) + " kg", cible: "< 0,50 m/s" },
-      { z: zfv, titre: V.pause, fmt: "5 SETS REST 2:30", txt: "3 reps " + rng(zfv.from, zfv.to), cible: "0,50 – 0,75 m/s · perte max 20 %" },
-      { z: zpm, titre: nm, fmt: "6 SETS REST 2:00", txt: "2 à 3 reps " + rng(zpm.from, zpm.to), cible: "0,75 – 1,00 m/s · perte max 10 %" },
-      { z: zvf, titre: V.vf, fmt: "8 SETS EVERY 1:15", txt: "2 reps " + rng(zvf.from, zvf.to) + " (résistance comprise)", cible: "1,00 – 1,30 m/s" },
-      { z: zvm, titre: V.vmax, fmt: "4 SETS REST 2:00", txt: "3 à 5 reps, poids du corps ou très léger", cible: "> 1,30 m/s, repos complet" }
+      { z: zfm, titre: nm, fmt: "2 à 6 SETS REST 3:00 à 4:00", txt: "1 à 3 reps à partir de " + kg(zfm.from) + " kg", cible: "< 0,50 m/s" },
+      { z: zfv, titre: V.pause, fmt: "3 à 5 SETS REST 2:00 à 3:00", txt: "3 à 5 reps " + rng(zfv.from, zfv.to), cible: "0,50 – 0,75 m/s · perte max 20 %" },
+      { z: zpm, titre: pin, fmt: "4 à 6 SETS REST 2:00", txt: "2 à 3 reps " + rng(zpm.from, zpm.to), cible: "0,75 – 1,00 m/s · perte max 10 %" },
+      { z: zvf, titre: V.vf, fmt: "6 à 10 SETS EVERY 1:15", txt: "2 reps " + rng(zvf.from, zvf.to) + " (résistance comprise)", cible: "1,00 – 1,30 m/s" },
+      { z: zvm, titre: saut, fmt: "4 à 6 SETS REST 2:00", txt: "1 à 3 reps, poids du corps ou très léger", cible: "> 1,30 m/s, repos complet" }
     ].map(function (s, i) { s.prio = O.pr[i]; return s; });
 
+    // séances clés : une fiche par séance (profil complet), charges tirées des zones de l'athlète
+    // sets : [min, max] · v : vitesses types des reps d'une série · min : reps au minimum (les suivantes sont optionnelles) · mid : repère intermédiaire · saut : reps explosives enchaînées
+    var jump = { bench: "PLYO PUSH UP", ohp: "MEDBALL THROW" }[k] || "BROAD JUMP";
+    var span = function (z) { return z.from > 1 ? kg(z.from) + " – " + kg(z.to) + " kg" : "≤ " + kg(z.to) + " kg"; };
+    var cles = [
+      { z: zfm, titre: nm, fmt: "2 à 6 SETS REST 3:00 à 4:00", reps: "1 à 3 reps", sets: [2, 6], v: [0.44, 0.34, 0.31], min: 1, mid: 0.35, stats: [["≥ " + kg(zfm.from) + " kg", "charge"], ["< 0,50", "vitesse cible (m/s)"], ["RPE 8 – 9", "sans aller à l'échec"]],
+        adapt: ["Développement de la force maximale", "Recrutement des unités motrices les plus puissantes", "Tolérance aux charges proches du max"], releve: "Monte la charge tant que la barre reste propre. Une rep qui bloque : on s'arrête là." },
+      { z: zfm, titre: nm + " CLUSTER", tag: "cluster", fmt: "3 à 6 SETS REST 3:00", reps: "1.1.1 · 15\" entre rep", sets: [3, 6], v: [0.45, 0.42, 0.38], mid: 0.35, stats: [["≥ " + kg(zfm.from) + " kg", "charge"], ["< 0,50", "vitesse cible (m/s)"], ["15\"", "repos entre chaque rep"]],
+        adapt: ["Plus de reps lourdes, avec maintien de la qualité", "Vitesse de barre maintenue malgré la charge", "Volume de force maximale avec moins de fatigue"], releve: "Barre reposée entre chaque rep. Chaque rep est exécutée comme un single." },
+      { z: zfv, titre: V.pause, tag: "pause", fmt: "3 à 5 SETS REST 2:00 à 3:00", reps: "3 à 5 reps", sets: [3, 5], v: [0.68, 0.65, 0.62, 0.59, 0.55], min: 3, stats: [[span(zfv), "charge"], ["0,50 – 0,75", "vitesse cible (m/s)"], ["20 %", "perte de vitesse max"]],
+        adapt: ["Force dans les positions les plus exigeantes", "Accélération après la pause, sans rebond", "Lien entre force maximale et puissance"], releve: "Pause marquée, puis intention maximale. Série arrêtée à 20 % de perte de vitesse." },
+      { z: zfv, titre: "CONTRASTE", tag: "contraste", fmt: "3 à 6 SETS REST 2:30 à 3:00", reps: "2 " + nm + " + 3 " + jump, sets: [3, 6], v: [0.65, 0.59], saut: 3, stats: [[span(zfv), "charge"], ["0,50 – 0,75", "vitesse cible (m/s)"], ["10 %", "perte de vitesse max"]],
+        adapt: ["Transfert de la force vers l'explosivité", "Vitesse de production de force", "Qualité du geste explosif après une charge lourde"], releve: "Le " + jump.toLowerCase() + " s'enchaîne juste après la barre, avec une intention maximale." },
+      { z: zpm, titre: pin, fmt: "4 à 6 SETS REST 2:00", reps: "2 à 3 reps", sets: [4, 6], v: [0.95, 0.90, 0.85], min: 2, stats: [[span(zpm), pinCh], ["0,75 – 1,00", "vitesse cible (m/s)"], ["10 %", "perte de vitesse max"]],
+        adapt: ["Puissance maximale, autour du pic mesuré (" + kg(peak.x) + " kg)", "Accélération de la barre sur toute l'amplitude", "Répétition d'efforts puissants avec peu de fatigue"], releve: "Concentre-toi rep par rep : intention de vitesse maximale sur chacune." },
+      { z: zvf, titre: V.vf, fmt: "6 à 10 SETS EVERY 1:15", reps: "2 reps", sets: [6, 10], v: [1.23, 1.13], stats: [[span(zvf), "charge, résistance comprise"], ["1,00 – 1,30", "vitesse cible (m/s)"], ["10 %", "perte de vitesse max"]],
+        adapt: ["Vitesse de production de force", "Accélération jusqu'en fin de mouvement", "Coordination rapide, sans fatigue excessive"], releve: "Accélère jusqu'en haut. Si la barre ralentit, on allège." },
+      { z: zvm, titre: saut, fmt: "4 à 6 SETS REST 2:00", reps: "1 à 3 reps", sets: [4, 6], v: [1.62, 1.58, 1.53], min: 1, stats: [["Très léger", "poids du corps ou à vide"], ["> 1,30", "vitesse cible (m/s)"], ["Complet", "repos entre les séries"]],
+        adapt: ["Vitesse maximale d'exécution", "Explosivité et élasticité musculaire", "Fraîcheur nerveuse, à placer en début de séance"], releve: "Au choix : " + choix + ". Toujours sans fatigue." }
+    ];
+    cles.forEach(function (s) { s.prio = O.pr[zones.indexOf(s.z)]; });
     // espaces insécables : pas d'unité seule en début de ligne
     var nb = function (t) { return Array.isArray(t) ? t.map(nb) : String(t).replace(/ (kg|%|m\/s|W|RM|:)(?=[\s.,;:)]|$)/g, "\u00a0$1").replace(/ – /g, "\u00a0–\u00a0"); };
     ["verdict", "why", "prio", "prat", "lire"].forEach(function (k) { O[k] = nb(O[k]); }); constat = nb(constat);
-    return { type: type, tag: O.tag, big: O.big, title: O.tag, verdict: O.verdict, why: O.why, prio: O.prio, prat: O.prat, lire: O.lire, brk: brk, constat: constat, zones: zones, seances: seances,
+    return { type: type, tag: O.tag, big: O.big, title: O.tag, verdict: O.verdict, why: O.why, prio: O.prio, prat: O.prat, lire: O.lire, brk: brk, constat: constat, zones: zones, seances: seances, cles: cles,
       e1: e, e1Txt: eTxt, heavy: !!hv, peak: { w: Math.round(peak.w), x: peak.x, y: peak.y, pc: pct(peak.x) }, pts: pts, mono: mono, rm: rm, mvt: src.mvt, v30: v30, ratio: ratio,
       note: "Repères indicatifs. Charges tirées des vitesses mesurées à chaque palier." + (hv ? " 1RM estimé sur les 3 à 5 paliers les plus lourds : quand la courbe plonge en fin de test, la droite complète le surestime." : "") };
   }

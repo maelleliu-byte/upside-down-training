@@ -77,7 +77,7 @@ Règle d'Alexis : **tout contenu créé dans l'app doit être harmonisé.** Peu 
   Le modèle impose le thème `gris` (fond gris + halo, cartes sombres, titre Anton, seuil 1 en teal, logo crème).
   Un module qui envoie un thème inconnu, pas de logo ou une couleur hors palette est corrigé automatiquement
   et une alerte « non harmonisé » s'affiche : il faut alors corriger le module à la source.
-- **Profil complet charge-vitesse** (7 fiches : couverture, constat, courbe, 5 zones, orientation, séances repères, la suite) : `udtDossier.open({type:"lv", …})`, bouton « Profil complet » dans `lv-test.html`. Constat, zones et orientation viennent de `lv-analyse.js` (source unique).
+- **Profil complet charge-vitesse** (14 fiches : couverture, constat, courbe, 5 zones, orientation, séances repères, la suite + 7 séances clés par zone, `A.cles` dans `lv-analyse.js`) : `udtDossier.open({type:"lv", …})`, bouton « Profil complet » dans `lv-test.html`. Constat, zones et orientation viennent de `lv-analyse.js` (source unique).
 - **Palette des zones dans les fiches** (`udtZonesExport.palette`) : bleu `#3B8FEA`, vert `#22B35E`, jaune `#E8C21C`,
   orange `#F58A1F`, rouge `#E5483B`, violet `#9B6CF0`. Charge-vitesse : du plus léger/rapide au plus lourd
   (vitesse max bleu → vitesse-force vert → puissance max jaune → force-vitesse orange → force max rouge).
