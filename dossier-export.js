@@ -570,9 +570,9 @@
     o.push(T(x1, y1 + 60, "charge (kg)", 'text-anchor="end" font-size="16" fill="' + SAGE + '"'));
     o.push('<line x1="' + n1(X(A.rm)) + '" x2="' + n1(X(A.rm)) + '" y1="' + y0 + '" y2="' + y1 + '" stroke="' + CREAM + '" stroke-opacity=".5" stroke-width="2" stroke-dasharray="4 7"/>');
     o.push(T(X(A.rm) - 10, y0 + 22, "RM " + kgs(A.rm), 'text-anchor="end" font-weight="700" font-size="17" fill="' + CREAM + '"'));
-    // courbe de puissance : vitesse lissée (degré 2) × charge ; ronds = puissances mesurées ; repère = pic mesuré
+    // courbe de puissance, du premier au dernier palier mesuré : vitesse lissée (degré 2) × charge ; ronds = puissances mesurées ; repère = pic mesuré
     var YEL = "#E8C21C", wm = Math.ceil(A.peak.w * 1.22 / 100) * 100, YW = function (w) { return y1 - w / wm * (y1 - y0); }, c = quad(A.pts), xl = A.pts[A.pts.length - 1].x, pp = [];
-    for (var s = 0; s <= 60; s++) { var xs = xl * s / 60; pp.push(n1(X(xs)) + "," + n1(YW(Math.max(0, 9.81 * xs * (c[0] + c[1] * xs + c[2] * xs * xs))))); }
+    for (var s = 0; s <= 60; s++) { var xs = A.pts[0].x + (xl - A.pts[0].x) * s / 60; pp.push(n1(X(xs)) + "," + n1(YW(Math.max(0, 9.81 * xs * (c[0] + c[1] * xs + c[2] * xs * xs))))); }
     o.push('<polyline points="' + pp.join(" ") + '" fill="none" stroke="' + YEL + '" stroke-width="4" stroke-linecap="round"/>');
     A.pts.forEach(function (p) { o.push('<circle cx="' + n1(X(p.x)) + '" cy="' + n1(YW(9.81 * p.x * p.y)) + '" r="5.5" fill="#161616" stroke="' + YEL + '" stroke-width="2.5"/>'); });
     var px = X(A.peak.x), py = YW(A.peak.w);
@@ -827,5 +827,5 @@
     return ov;
   }
 
-  window.udtDossier = { open: open, pages: function (d) { injectCSS(); return pages(d).list; }, version: "2026-12-30b" };
+  window.udtDossier = { open: open, pages: function (d) { injectCSS(); return pages(d).list; }, version: "2026-12-30c" };
 })();
