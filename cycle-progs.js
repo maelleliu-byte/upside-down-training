@@ -660,7 +660,7 @@
     if (_tab === 'all' || !cd) { pn.style.display = 'none'; return; }
     pn.style.display = '';
     var wi = weekInfo();
-    if (window.__cpWeekSel === null || window.__cpWeekSel >= wi.W) window.__cpWeekSel = wi.now >= 0 ? wi.now : 0;
+    if (window.__cpWeekSel === null || window.__cpWeekSel >= wi.W) window.__cpWeekSel = -1; // « Toutes » par défaut
     var all = window.__cpWeekSel === -1;
     var k = window.__cpWeekSel;
     var col = cd.color || (cd.id ? colorOf(cycles().find(function (x) { return x.id === cd.id; })) : PALETTE[0]);
