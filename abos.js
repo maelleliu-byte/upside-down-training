@@ -50,7 +50,7 @@ async function renderPlans(){
 }
 
 // Nouvelle fonction qui prend l'ID du programme et lit son stripe_price_id depuis la DB
-function subscribeToProg(programmeId, offer){
+function subscribeToProg(programmeId){
   const prog=programmes.find(p=>p.id===programmeId);
   if(!prog){showToast('❌ Programme introuvable');return;}
   if(!currentUser){showToast('⚠️ Connecte-toi d\'abord');return;}
@@ -66,7 +66,7 @@ function subscribeToProg(programmeId, offer){
       const res=await fetch(fnUrl,{
         method:'POST',
         headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
-        body:JSON.stringify(Object.assign({price_id:priceId,programme_slug:prog.slug},offer?{offer:offer}:{}))
+        body:JSON.stringify({price_id:priceId,programme_slug:prog.slug})
       });
       const data=await res.json();
       if(data.error){showToast('❌ '+data.error);console.error(data);return;}
