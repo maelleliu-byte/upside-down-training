@@ -154,6 +154,10 @@
       '.v-pv{font-family:"Bebas Neue",sans-serif;font-size:40px;letter-spacing:1px;color:var(--c)}',
       '.v-pp{font-size:11px;color:#8a8f96}',
       '.v-pn{font-size:10.5px;color:#8a8f96;text-align:right}',
+      '.v-pm{display:flex;align-items:baseline;gap:4px;margin:10px 0 2px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08)}',
+      '.v-pmv{font-family:"Bebas Neue",sans-serif;font-size:26px;letter-spacing:.5px;color:var(--c)}',
+      '.v-pml{margin-left:auto;text-align:right;font-size:11.5px;font-weight:700;color:#e8e8e8}',
+      '.v-pml span{font-weight:400;color:#8a8f96;font-size:10.5px}',
       '.v-cta{display:block;width:100%;margin-top:12px;background:var(--c);font-weight:700;font-size:14px;border:none;border-radius:11px;padding:14px;text-align:center;cursor:pointer;font-family:inherit}',
       '.v-cta.v-off{background:#2a2b2e;color:#8a8f96;cursor:default}',
       '.v-cta.v-ok{background:transparent;border:1px solid var(--c);color:var(--c)}',
@@ -224,7 +228,18 @@
       week +
       '<div class="v-price"><div class="v-pr"><div><span class="v-pv">' + price + '</span><span class="v-pp">' + (oneshot || p.is_free ? '' : ' /mois') + '</span></div>' +
       '<div class="v-pn">' + (oneshot ? 'Paiement unique<br>Accès au programme complet' : 'Sans engagement<br>Résiliable à tout moment') + '</div></div>' +
+      memberLine(p) +
       cta + link + '</div></div>';
+  }
+
+  /* tarif affiché pour un public précis (ex. adhérents Sandglass, réglé à la box) : programmes.offers */
+  function memberLine(p) {
+    var of = Array.isArray(p.offers) ? p.offers : ((rowOf(p.slug) || {}).offers || []);
+    if (!Array.isArray(of)) return '';
+    return of.filter(function (o) { return o && o.display && o.price_monthly; }).map(function (o) {
+      return '<div class="v-pm"><span class="v-pmv">' + (Math.round(+o.price_monthly * 100) / 100) + '€</span><span class="v-pp"> /mois</span>' +
+        '<span class="v-pml">' + esc(o.label || '') + (o.note ? '<br><span>' + esc(o.note) + '</span>' : '') + '</span></div>';
+    }).join('');
   }
 
   function copyLink(slug, btn) {
