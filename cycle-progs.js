@@ -194,6 +194,7 @@
       '.cp-sea-leg i{width:10px;height:10px;border-radius:3px;display:inline-block}',
       '.cp-sea-leg span{color:var(--muted)}',
       '.cp-panel{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}',
+      '.cp-modes{display:flex!important;gap:6px;margin:0!important}',
       '.cp-band{background:var(--card);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:0 14px 14px 0;padding:10px 12px}',
       '.cp-band-t{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}',
       '.cp-band-t .n{font-family:"Bebas Neue",sans-serif;font-size:24px;letter-spacing:1.5px}',
@@ -633,19 +634,21 @@
       var set = $('cp-set');
       if (set) {
         set.classList.add('cp-card'); set.classList.remove('cp-set');
-        var sm = set.querySelector('summary'); if (sm) sm.innerHTML = '<span class="h">Réglages</span><span class="x">nom, dates, durée, couleur, vue, PDF, supprimer</span>';
+        var sm = set.querySelector('summary'); if (sm) sm.innerHTML = '<span class="h">Réglages</span><span class="x">nom, dates, durée, couleur, PDF, supprimer</span>';
         var body = set.querySelector('.cp-set-body'); if (body) body.className = 'b';
         var nameRow = $('cycle-name') && $('cycle-name').parentElement;
         var modeRow = $('mode-btn-cycle') && $('mode-btn-cycle').parentElement;
         if (body) {
           if (nameRow) body.insertBefore(nameRow, body.firstChild);
           var after = nameRow ? nameRow.nextSibling : body.firstChild;
-          [modeRow, $('cycle-config-cycle'), $('cycle-config-session')].forEach(function (n) { if (n) body.insertBefore(n, after); });
+          [$('cycle-config-cycle'), $('cycle-config-session')].forEach(function (n) { if (n) body.insertBefore(n, after); });
         }
         var asg = $('cp-assign'); if (asg) asg.style.display = 'none';
         ['cycle-name', 'cycle-weeks', 'cycle-start-date'].forEach(function (i) { var el = $(i); if (el) el.addEventListener(i === 'cycle-name' ? 'input' : 'change', function () { renderPanel(); }); });
         set.open = false;
         pn.appendChild(set);
+        // Vue Cycle / Vue Session : toujours visibles, juste sous le bandeau du cycle
+        if (modeRow) { modeRow.classList.add('cp-modes'); $('cp-band').insertAdjacentElement('afterend', modeRow); }
       }
     }
     return pn;
