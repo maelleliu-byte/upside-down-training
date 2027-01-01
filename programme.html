@@ -49,7 +49,7 @@
   <div class="foot">Upside Down Training · CrossFit Sandglass</div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="/vitrine.js?v=20261121e"></script>
+<script src="/vitrine.js?v=20270101a"></script>
 <script>
 (async function () {
   var SUPABASE_URL = 'https://tltqtpbaaxiwwpvuzszt.supabase.co';
@@ -77,13 +77,19 @@
 
   /* /p/<lien> → un programme ; /programmes → tous */
   var m = location.pathname.match(/^\/p\/([^\/?#]+)/);
-  var one = m ? V.slugFromLink(decodeURIComponent(m[1])) : null;
+  var asked = m ? decodeURIComponent(m[1]) : null;
+  var one = asked ? V.slugFromLink(asked) : null;
+  /* lien réservé (ex. /p/running-sandglass) : tarif préférentiel */
+  if (asked && !one) { try { var off = await V.loadOffer(asked, sb); if (off) one = off.slug; } catch (e) { } }
+  /* un lien normal (/p/running, /programmes) affiche le prix normal */
+  if (!asked || !(V.offerFor(one) && V.offerFor(one).link === asked.toLowerCase())) V.clearOffer();
   var list = one ? rows.filter(function (p) { return p.slug === one; }) : rows;
 
   window.udtStart = function (slug) {
     var c = V.cfgOf(slug);
-    try { localStorage.setItem('udt_pending_prog', c ? c.link : slug); } catch (e) { }
-    var url = '/?prog=' + encodeURIComponent(c ? c.link : slug);
+    var lk = (V.offerFor(slug) || {}).link || (c ? c.link : slug);
+    try { localStorage.setItem('udt_pending_prog', lk); } catch (e) { }
+    var url = '/?prog=' + encodeURIComponent(lk);
     if (window.UDT_EMBED) {
       /* depuis le site principal : on ouvre l'app en pleine page */
       url = V.PUBLIC_BASE + url;

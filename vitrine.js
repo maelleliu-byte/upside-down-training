@@ -90,6 +90,25 @@
     try { if (typeof programmes !== 'undefined' && Array.isArray(programmes)) return programmes; } catch (e) { }
     return [];
   }
+  /* ---------- tarif d'un lien réservé (ex. /p/running-sandglass) ----------
+     L'offre n'est jamais listée publiquement : on la demande pour le lien ouvert. */
+  var OFFER = null;
+  try { OFFER = JSON.parse(localStorage.getItem('udt_offer') || 'null'); } catch (e) { OFFER = null; }
+  async function loadOffer(link, client) {
+    client = client || (typeof sb !== 'undefined' ? sb : null);
+    if (!link || !client) return null;
+    try {
+      var r = await client.rpc('vitrine_offer', { p_link: String(link) });
+      var o = r && !r.error && r.data && r.data[0];
+      if (!o) return null;
+      OFFER = { link: String(link).toLowerCase(), slug: o.slug, code: o.code, label: o.label, price: +o.price_monthly, base: +o.base_price };
+      try { localStorage.setItem('udt_offer', JSON.stringify(OFFER)); } catch (e) { }
+      return OFFER;
+    } catch (e) { return null; }
+  }
+  function offerFor(slug) { return OFFER && OFFER.slug === slug ? OFFER : null; }
+  function clearOffer() { OFFER = null; try { localStorage.removeItem('udt_offer'); } catch (e) { } }
+
   function rowOf(slug) { var r = allRows(); for (var i = 0; i < r.length; i++) if (r[i].slug === slug) return r[i]; return null; }
   function photoURL(ph) { if (!ph) return ''; return /^(https?:)?\//.test(ph) ? ph : '/' + ph; }
   function titleHTML(t) {
@@ -118,6 +137,7 @@
     var r = allRows();
     for (var i = 0; i < r.length; i++) if (String(r[i].vitrine_link || '').toLowerCase() === link || r[i].slug === link) return r[i].slug;
     for (var k in VITRINE) if (VITRINE[k].link === link || k === link) return k;
+    if (OFFER && OFFER.link === link) return OFFER.slug;
     return null;
   }
   function linkOf(slug) { var c = cfgOf(slug); return c ? PUBLIC_BASE + '/p/' + c.link : ''; }
@@ -194,7 +214,11 @@
     var col = p.color || '#e8ff47';
     var oneshot = p.type === 'oneshot';
     var val = oneshot ? p.price_oneshot : p.price_monthly;
+    var off = !oneshot && !p.is_free ? offerFor(p.slug) : null;
+    if (off) val = off.price;
     var price = p.is_free ? 'Gratuit' : (val ? (Math.round(+val * 100) / 100) + '€' : '—');
+    var cAct = opts.ctaAction || '';
+    if (off && /subscribeToProg\('[^']+'\)/.test(cAct)) cAct = cAct.replace(/\)$/, ",'" + off.code + "')");
     var hasStripe = !!(p.stripe_price_id || p.has_stripe);
     var base = opts.base || '/';
     var hero = c.photo
@@ -211,7 +235,7 @@
     if (opts.access) cta = '<button class="v-cta v-ok" onclick="' + (opts.openAction || '') + '">✓ Accès actif · ouvrir la programmation</button>';
     else if (p.is_free) cta = '<button class="v-cta" style="color:' + (isLight(col) ? '#0b0b0c' : '#fff') + '" onclick="' + (opts.ctaAction || '') + '">Accéder gratuitement</button>';
     else if (!hasStripe) cta = '<button class="v-cta v-off" disabled>Bientôt disponible</button>';
-    else cta = '<button class="v-cta" style="color:' + (isLight(col) ? '#0b0b0c' : '#fff') + '" onclick="' + (opts.ctaAction || '') + '">' +
+    else cta = '<button class="v-cta" style="color:' + (isLight(col) ? '#0b0b0c' : '#fff') + '" onclick="' + cAct + '">' +
       (oneshot ? 'Acheter le programme' : 'Commencer mes ' + TRIAL_DAYS + ' jours gratuits') + '</button>';
     var link = opts.staff ? '<button class="v-link" onclick="udtVitrine.copyLink(\'' + p.slug + '\',this)">🔗 Copier le lien · ' + esc(linkOf(p.slug).replace(/^https?:\/\//, '')) + '</button>' : '';
     return '<div class="v-card" id="v-' + esc(p.slug) + '" style="--c:' + col + ';--ct:' + rgba(col, 0.12) + '">' +
@@ -223,7 +247,7 @@
       '<div class="v-sec"><div class="v-cap">CE QUE TU TROUVES DEDANS</div>' + c.features.map(function (f) { return '<div class="v-ft"><i></i>' + esc(f) + '</div>'; }).join('') + '</div>' +
       week +
       '<div class="v-price"><div class="v-pr"><div><span class="v-pv">' + price + '</span><span class="v-pp">' + (oneshot || p.is_free ? '' : ' /mois') + '</span></div>' +
-      '<div class="v-pn">' + (oneshot ? 'Paiement unique<br>Accès au programme complet' : 'Sans engagement<br>Résiliable à tout moment') + '</div></div>' +
+      '<div class="v-pn">' + (off ? '<b style="color:var(--c)">' + esc(off.label) + '</b><br>au lieu de ' + (Math.round(off.base * 100) / 100) + '€ · sans engagement' : (oneshot ? 'Paiement unique<br>Accès au programme complet' : 'Sans engagement<br>Résiliable à tout moment')) + '</div></div>' +
       cta + link + '</div></div>';
   }
 
@@ -368,14 +392,17 @@
       if (!slug) slug = slugFromLink(localStorage.getItem('udt_pending_prog'));
       localStorage.removeItem('udt_pending_prog');
     } catch (e) { }
-    if (slug) open(slug);
-    return !!slug;
+    if (slug) { open(slug); return true; }
+    var raw = null;
+    try { var q2 = new URLSearchParams(location.search); raw = q2.get('prog'); } catch (e) { }
+    if (raw) loadOffer(raw).then(function (o) { if (o) open(o.slug); });
+    return false;
   }
 
   window.udtVitrine = {
     VITRINE: VITRINE, ORDER: VITRINE_ORDER, TRIAL_DAYS: TRIAL_DAYS, PUBLIC_BASE: PUBLIC_BASE,
     css: css, cardHTML: cardHTML, cfgOf: cfgOf, slugFromLink: slugFromLink, linkOf: linkOf,
     orderIndex: orderIndex, inVitrine: inVitrine, setRows: setRows, titleHTML: titleHTML, photoURL: photoURL, copyLink: copyLink, open: open, render: render, openProg: openProg,
-    consumePending: consumePending, isStaff: isStaff, mountBrowser: mountBrowser
+    consumePending: consumePending, loadOffer: loadOffer, offerFor: offerFor, clearOffer: clearOffer, isStaff: isStaff, mountBrowser: mountBrowser
   };
 })();

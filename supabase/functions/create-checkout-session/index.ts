@@ -46,13 +46,13 @@ serve(async (req) => {
       }
     }
 
-    const { price_id, programme_slug } = await req.json();
+    const { price_id, programme_slug, offer } = await req.json();
     if (!price_id) return json({ error: 'price_id required' }, 400);
 
     // Récupérer le programme + studio
     const { data: programme } = await supabase
       .from('programmes')
-      .select('id, slug, studio_id')
+      .select('id, slug, studio_id, price_monthly, stripe_product_id, offers')
       .eq('stripe_price_id', price_id)
       .maybeSingle();
 
@@ -152,6 +152,32 @@ serve(async (req) => {
       cancel_url: cancelUrl,
       allow_promotion_codes: true,
     };
+
+    // Offre d'un lien réservé (ex. /p/running-sandglass → 10 €/mois au lieu de 30 €) :
+    // même prix Stripe + un coupon « pour toujours » de la différence, limité au produit.
+    if (offer && !isOneshot && programme) {
+      const o = (Array.isArray(programme.offers) ? programme.offers : []).find((x: any) => x && x.code === offer);
+      const base = Number(programme.price_monthly);
+      const target = o ? Number(o.price_monthly) : NaN;
+      if (!o || !Number.isFinite(base) || !Number.isFinite(target) || target <= 0 || target >= base) {
+        return json({ error: 'Offre inconnue pour ce programme' }, 400);
+      }
+      const amountOff = Math.round((base - target) * 100);
+      const couponId = `udt-${programme.slug}-${o.code}-${amountOff}`.toLowerCase().replace(/[^a-z0-9_-]/g, '-');
+      try {
+        connectOptions ? await stripe.coupons.retrieve(couponId, {}, connectOptions) : await stripe.coupons.retrieve(couponId);
+      } catch (_e) {
+        const params: any = {
+          id: couponId, amount_off: amountOff, currency: 'eur', duration: 'forever',
+          name: String(o.label || 'Tarif préférentiel').slice(0, 40),
+          ...(programme.stripe_product_id ? { applies_to: { products: [programme.stripe_product_id] } } : {}),
+        };
+        connectOptions ? await stripe.coupons.create(params, connectOptions) : await stripe.coupons.create(params);
+      }
+      delete baseParams.allow_promotion_codes;
+      baseParams.discounts = [{ coupon: couponId }];
+      baseParams.metadata.offer = o.code;
+    }
 
     const session = isOneshot
       ? await stripe.checkout.sessions.create(
