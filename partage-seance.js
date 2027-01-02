@@ -517,6 +517,52 @@
     return [head(D), fileStats(W)].concat(line, r, [foot(D)]);
   }
 
+  /* ---------- séance de base (prescription) à la place des stats du fichier ---------- */
+  // « 4 SETS REST 2:00 » + « 600m » + « 100%|VITESSE CRITIQUE|RUN| » → 4 SETS · 2:00 REST · 4:00 /KM · 3:48 /KM
+  function myPace(pct, a, b) { // allure perso à pct % de la VC (PR de l'athlète connecté)
+    try {
+      var A = String(a).trim(), B = String(b).trim(), crit = function (x) { return /VITESSE\s*CRITIQUE/i.test(x); };
+      var fmt = crit(A) ? A : crit(B) ? B : null, mv = fmt === A ? B : A; if (!fmt) return null;
+      if (typeof _CRIT_MOD !== 'undefined' && _CRIT_MOD[mv.toLowerCase().replace(/\s+/g, '')]) mv = _CRIT_MOD[mv.toLowerCase().replace(/\s+/g, '')];
+      var pr = typeof findPRByName === 'function' ? findPRByName(mv, 'Vitesse Critique') : null;
+      var kmh = pr && +pr.value; if (!(kmh > 0)) return null;
+      return mmss(3600 / (parseFloat(String(pct).replace(',', '.')) / 100 * kmh));
+    } catch (e) { return null; }
+  }
+  function planOf(D) {
+    var lines = String(D.s.content || '').split(/<br\s*\/?>|\n/i).map(function (r) { return decode(r.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim(); });
+    var sets = null, rest = null, reps = [], skip = /^(WARM ?UP|ÉCHAUFFEMENT|ECHAUFFEMENT|RECUP|RÉCUP|COOL ?DOWN|RETOUR AU CALME)/i, zone = '';
+    lines.forEach(function (l) {
+      if (!l) return;
+      if (/^_{3,}/.test(l)) { zone = ''; return; }
+      if (skip.test(l)) { zone = 'skip'; return; }
+      if (zone === 'skip' || reps.length >= 6) return;
+      var f = l.match(/^(\d+)\s*(SETS?|ROUNDS?|TOURS?|SÉRIES?|SERIES?)\b/i);
+      if (f && sets == null) { sets = +f[1]; var r = l.match(/\b(?:REST|REPOS|RÉCUP|RECUP)\s*:?\s*(\d+:\d{2}|\d+\s*(?:s|sec|min)\b)/i); if (r) rest = r[1].replace(/\s+/g, ''); return; }
+      var d = l.match(/^(\d+(?:[.,]\d+)?)\s*(m|km)$/i);
+      if (d && sets != null) { reps.push({ d: d[1].replace('.', ',') + ' ' + d[2].toUpperCase(), tgt: null }); return; }
+      if (reps.length && !reps[reps.length - 1].tgt) {
+        var m = l.match(/(\d+(?:[.,]\d+)?)\s*%\s*\|([^|]*)\|([^|]*)\|/), last = reps[reps.length - 1];
+        if (m) { var pc = D.own ? myPace(m[1], m[2], m[3]) : null; last.tgt = pc ? { v: pc, u: '/KM' } : { v: m[1].replace('.', ','), u: '% ' + (/VITESSE/i.test(m[2] + m[3]) ? 'VC' : /PUISSANCE/i.test(m[2] + m[3]) ? 'PC' : '') }; return; }
+        var rp = l.match(/^RPE\s*([\d\/,\-]+)/i); if (rp) { last.tgt = { v: rp[1], u: 'RPE' }; return; }
+        var pa = l.match(/(\d+:\d{2})\s*\/\s*km/i); if (pa) { last.tgt = { v: pa[1], u: '/KM' }; return; }
+      }
+    });
+    if (sets == null || !reps.length) return null;
+    return { sets: sets, rest: rest, reps: reps };
+  }
+  function planStats(P) {
+    var it = [{ v: String(P.sets), l: 'Sets' }];
+    if (P.rest) it.push({ v: P.rest, l: 'Rest' });
+    P.reps.slice(0, 4 - it.length).forEach(function (r, i) { it.push({ v: r.tgt ? r.tgt.v : r.d, u: r.tgt ? r.tgt.u : '', l: (i ? '+ ' : '') + (r.tgt ? r.d : 'Distance') }); });
+    return { t: 'stats', items: it };
+  }
+  function fcSeanceBlocks(D, W) { // même fiche que « Courbe + récap », la séance de base à la place des stats du fichier
+    var B = fcRecapBlocks(D, W), P = planOf(D);
+    if (!P) return B;
+    return B.map(function (b) { return b.t === 'stats' ? planStats(P) : b; });
+  }
+
   /* ---------- panneau ---------- */
   var STATE = null;
   // couleurs d'accent proposées (teal UDT par défaut, puis les couleurs de l'app)
@@ -555,6 +601,7 @@
     var o = [{ id: 'recap', l: 'Récap' }, { id: 'seance', l: 'Séance' }, { id: 'srecap', l: 'Séance + récap' }, { id: 'mix', l: 'Séance + score' }];
     if (STATE.watch) {
       var w = [{ id: 'fc', l: 'Courbe FC' }, { id: 'fcrecap', l: 'Courbe + récap' }];
+      if (planOf(STATE.D)) w.push({ id: 'fcseance', l: 'Courbe + séance' });
       if (STATE.watch.gps && STATE.watch.gps.length > 10) w.push({ id: 'trace', l: 'Tracé' });
       o = w.concat(o);
     }
@@ -565,6 +612,7 @@
     var D = STATE.D;
     if (id === 'fc' && STATE.watch) return fcBlocks(D, STATE.watch);
     if (id === 'fcrecap' && STATE.watch) return fcRecapBlocks(D, STATE.watch);
+    if (id === 'fcseance' && STATE.watch) return fcSeanceBlocks(D, STATE.watch);
     if (id === 'trace' && STATE.watch) return traceBlocks(D, STATE.watch);
     if (id === 'seance') return seanceBlocks(D, false);
     if (id === 'srecap') return seanceRecapBlocks(D, STATE.watch);
@@ -680,6 +728,7 @@
     if (!STATE.own) { var fl = ov.querySelector('.ps-file label'); if (fl) fl.style.display = 'none'; }
     try {
       STATE.D = await loadData(sid, STATE.aid);
+      STATE.D.own = !!STATE.own;
       var st = await loadFit(sid, STATE.aid, STATE.D.s.source_block_id);
       if (st) { STATE.watch = st.W; STATE.cur = 'fcrecap'; document.getElementById('ps-fs').textContent = describe(st.name, st.W) + (STATE.own ? ' Déjà enregistré avec ta séance.' : ''); }
       else if (!STATE.own) document.getElementById('ps-fs').textContent = 'Pas de fichier de montre sur cette séance.';
